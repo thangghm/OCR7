@@ -92,7 +92,16 @@ function validateAuthorization(value: unknown): APIModelInput['authorization'] {
     const type = input.type as AuthorizationType
     const headerName = string(input.headerName, 'authorization header', 200)
     if (/[\r\n:]/.test(headerName)) throw new ContractValidationError('Authorization header is invalid')
-    return { type, headerName, secret: validateSecretChange(input.secret) }
+    const valueEncoding = input.valueEncoding
+    if (valueEncoding !== undefined && valueEncoding !== 'raw' && valueEncoding !== 'base64') {
+        throw new ContractValidationError('Basic authorization encoding is invalid')
+    }
+    return {
+        type,
+        headerName,
+        secret: validateSecretChange(input.secret),
+        ...(type === 'Basic' && valueEncoding ? { valueEncoding } : {}),
+    }
 }
 
 export function validateModelInput(value: unknown): APIModelInput {
@@ -141,13 +150,21 @@ export function validateLegacyModel(value: unknown): APIModel {
                 type: auth.type as AuthorizationType,
                 value: string(auth.value, 'legacy authorization value', MAX_HEADER_LENGTH, true),
                 headerName: string(auth.headerName, 'legacy authorization header', 200),
+                ...(auth.valueEncoding === 'raw' || auth.valueEncoding === 'base64'
+                    ? { valueEncoding: auth.valueEncoding as 'raw' | 'base64' }
+                    : {}),
             }
         })()
 
     const normalized = validateModelInput({
         ...input,
         authorization: authorization
-            ? { type: authorization.type, headerName: authorization.headerName, secret: { action: 'remove' } }
+            ? {
+                type: authorization.type,
+                headerName: authorization.headerName,
+                secret: { action: 'remove' },
+                valueEncoding: authorization.valueEncoding,
+            }
             : null,
     })
     const id = validateModelId(input.id)

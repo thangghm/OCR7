@@ -40,7 +40,7 @@ interface RegisterAppIpcOptions {
     models: ModelRepository
     apiRequests: APIRequestRegistry
     apiService: APIServiceMain
-    applyStartWithSystem: () => void
+    applyStartWithSystem: (enabled?: boolean) => void
 }
 
 type HandlerDisposer = () => void
@@ -123,8 +123,8 @@ export function registerAppIpc(options: RegisterAppIpcOptions): HandlerDisposer 
     handle('settings:get', 'main', () => options.settings.get())
     handle('settings:set', 'main', (_event, key, value) => {
         const update = validateSettingUpdate(key, value)
+        if (update.key === 'startWithSystem') options.applyStartWithSystem(update.value as boolean)
         const settings = options.settings.set(update.key, update.value)
-        if (update.key === 'startWithSystem') options.applyStartWithSystem()
         return settings
     })
 

@@ -1,305 +1,264 @@
-/**
- * cURL Parser Utility
- *
- * Parses a cURL command string and extracts:
- * - URL
- * - HTTP Method
- * - Headers
- * - Authorization
- * - Body/Data
- */
+/** Strict parser for the documented OCR7 cURL import subset. */
+
+import type { APIAuthorization } from '../../shared/contracts.ts'
+import { detectImagePlaceholder } from '../../shared/imagePayload.ts'
 
 export interface ParsedCURL {
     url: string
     method: string
     headers: Record<string, string>
-    authorization: {
-        type: 'Bearer' | 'Basic' | 'API-Key' | 'None'
-        value: string
-        headerName: string
-    } | null
+    authorization: APIAuthorization | null
     body: string | null
     contentType: string | null
     isValid: boolean
     error?: string
 }
 
-/**
- * Extract a quoted or unquoted token starting at `startIndex`.
- * Supports single quotes, double quotes, and shell-escaped quotes.
- */
-function extractToken(cmd: string, startIndex: number): { value: string; nextIndex: number } | null {
-    const length = cmd.length
-    let i = startIndex
-
-    // Skip leading whitespace
-    while (i < length && /\s/.test(cmd[i])) i++
-    if (i >= length) return null
-
-    const quote = cmd[i]
-
-    if (quote === '"' || quote === "'") {
-        i++ // skip opening quote
-        let value = ''
-        while (i < length) {
-            const ch = cmd[i]
-            if (ch === '\\' && i + 1 < length) {
-                // Escaped character
-                value += cmd[i + 1]
-                i += 2
-                continue
-            }
-            if (ch === quote) {
-                i++ // skip closing quote
-                return { value, nextIndex: i }
-            }
-            value += ch
-            i++
-        }
-        // Unclosed quote — return what we have
-        return { value, nextIndex: i }
-    }
-
-    // Unquoted token — read until next whitespace
-    let value = ''
-    while (i < length && !/\s/.test(cmd[i])) {
-        value += cmd[i]
-        i++
-    }
-    return { value, nextIndex: i }
+interface TokenizeResult {
+    tokens: string[]
+    error?: string
 }
 
-/**
- * Parse a cURL command string into structured data
- */
-export function parseCURL(curlCommand: string): ParsedCURL {
-    const result: ParsedCURL = {
+function tokenize(command: string): TokenizeResult {
+    const tokens: string[] = []
+    let token = ''
+    let quote: 'single' | 'double' | null = null
+    let tokenStarted = false
+
+    for (let index = 0; index < command.length; index++) {
+        const character = command[index]
+        const next = command[index + 1]
+
+        if (quote === 'single') {
+            if (character === "'") quote = null
+            else token += character
+            tokenStarted = true
+            continue
+        }
+
+        if (quote === 'double') {
+            if (character === '"') {
+                quote = null
+            } else if (character === '\\' && next !== undefined) {
+                if (next === '\n' || next === '\r') {
+                    if (next === '\r' && command[index + 2] === '\n') index++
+                    index++
+                } else if ('"\\$`'.includes(next)) {
+                    token += next
+                    index++
+                } else {
+                    token += character
+                }
+            } else {
+                token += character
+            }
+            tokenStarted = true
+            continue
+        }
+
+        if (character === "'") {
+            quote = 'single'
+            tokenStarted = true
+        } else if (character === '"') {
+            quote = 'double'
+            tokenStarted = true
+        } else if (character === '\\' && next !== undefined) {
+            if (next === '\n' || next === '\r') {
+                if (next === '\r' && command[index + 2] === '\n') index++
+                index++
+            } else {
+                token += next
+                tokenStarted = true
+                index++
+            }
+        } else if (/\s/.test(character)) {
+            if (tokenStarted) {
+                tokens.push(token)
+                token = ''
+                tokenStarted = false
+            }
+        } else {
+            token += character
+            tokenStarted = true
+        }
+    }
+
+    if (quote) return { tokens: [], error: `Unclosed ${quote} quote` }
+    if (tokenStarted) tokens.push(token)
+    return { tokens }
+}
+
+function invalid(error: string): ParsedCURL {
+    return {
         url: '',
         method: 'GET',
         headers: {},
         authorization: null,
         body: null,
         contentType: null,
-        isValid: false
+        isValid: false,
+        error,
+    }
+}
+
+function parseAuthorizationHeader(headerName: string, value: string): APIAuthorization {
+    if (/^bearer\s+/i.test(value)) {
+        return { type: 'Bearer', value: value.replace(/^bearer\s+/i, ''), headerName }
+    }
+    if (/^basic\s+/i.test(value)) {
+        return {
+            type: 'Basic',
+            value: value.replace(/^basic\s+/i, ''),
+            headerName,
+            valueEncoding: 'base64',
+        }
+    }
+    return { type: 'API-Key', value, headerName }
+}
+
+function splitLongOption(token: string): { option: string; inlineValue?: string } {
+    const equals = token.indexOf('=')
+    if (equals < 0) return { option: token }
+    return { option: token.slice(0, equals), inlineValue: token.slice(equals + 1) }
+}
+
+function nextValue(tokens: string[], index: number, option: string, inlineValue?: string): { value?: string; nextIndex: number; error?: string } {
+    if (inlineValue !== undefined) return { value: inlineValue, nextIndex: index }
+    if (index + 1 >= tokens.length) return { nextIndex: index, error: `${option} requires a value` }
+    return { value: tokens[index + 1], nextIndex: index + 1 }
+}
+
+/**
+ * Supported: URL/--url, -X/--request, -H/--header, -d/--data/--data-raw/
+ * --data-binary with inline content, -u/--user, and -L/--location.
+ * Multipart, config files, uploads, @file and unknown options are rejected.
+ */
+export function parseCURL(curlCommand: string): ParsedCURL {
+    const tokenized = tokenize(curlCommand.trim())
+    if (tokenized.error) return invalid(tokenized.error)
+    const tokens = tokenized.tokens
+    if (!tokens.length || tokens[0].toLowerCase() !== 'curl') {
+        return invalid('Command must start with "curl"')
     }
 
-    try {
-        // Clean up the command - remove line continuations and normalize whitespace
-        let cmd = curlCommand
-            .replace(/\\\r?\n/g, ' ')   // Remove line continuations
-            .replace(/\s+/g, ' ')        // Normalize whitespace
-            .trim()
+    const result = invalid('cURL command does not contain an HTTP(S) URL')
+    result.error = undefined
+    let hasData = false
+    let explicitAuthorization = false
 
-        // Check if it starts with 'curl'
-        if (!cmd.toLowerCase().startsWith('curl')) {
-            result.error = 'Command must start with "curl"'
-            return result
+    for (let index = 1; index < tokens.length; index++) {
+        const token = tokens[index]
+        if (/^https?:\/\//i.test(token)) {
+            if (result.url) return invalid('Multiple URLs are not supported')
+            result.url = token
+            continue
         }
 
-        // Remove 'curl' prefix
-        cmd = cmd.substring(4).trim()
+        if (!token.startsWith('-')) return invalid(`Unexpected cURL argument: ${token}`)
+        const { option, inlineValue } = splitLongOption(token)
 
-        // Extract URL (can be quoted or unquoted)
-        const urlPatterns = [
-            // Quoted URL at beginning
-            /^['"]([^'"]+)['"]/,
-            // URL after all flags (common pattern)
-            /(?:^|\s)['"]?(https?:\/\/[^\s'"]+)['"]?/,
-            // Unquoted URL
-            /(?:^|\s)(https?:\/\/[^\s]+)/
-        ]
+        if (['-F', '--form', '--form-string'].includes(option)) {
+            return invalid('Multipart/form-data cURL import is not supported; use a JSON body with {{file}} or {{base64}}')
+        }
+        if (['-T', '--upload-file', '-K', '--config', '--data-urlencode'].includes(option)) {
+            return invalid(`${option} is not supported by cURL import`)
+        }
+        if (option === '-L' || option === '--location') continue
 
-        for (const pattern of urlPatterns) {
-            const match = cmd.match(pattern)
-            if (match) {
-                result.url = match[1]
-                break
+        if (option === '--url') {
+            const item = nextValue(tokens, index, option, inlineValue)
+            if (item.error) return invalid(item.error)
+            if (!/^https?:\/\//i.test(item.value!)) return invalid('URL must use HTTP or HTTPS')
+            result.url = item.value!
+            index = item.nextIndex
+            continue
+        }
+
+        if (option === '-X' || option === '--request') {
+            const item = nextValue(tokens, index, option, inlineValue)
+            if (item.error) return invalid(item.error)
+            result.method = item.value!.toUpperCase()
+            index = item.nextIndex
+            continue
+        }
+
+        if (option === '-H' || option === '--header') {
+            const item = nextValue(tokens, index, option, inlineValue)
+            if (item.error) return invalid(item.error)
+            const colon = item.value!.indexOf(':')
+            if (colon <= 0) return invalid('Header must use the "Name: value" format')
+            const key = item.value!.slice(0, colon).trim()
+            const value = item.value!.slice(colon + 1).trim()
+            const lowerKey = key.toLowerCase()
+            if (lowerKey === 'authorization') {
+                result.authorization = parseAuthorizationHeader(key, value)
+                explicitAuthorization = true
+            } else if (/api[-_]?key/i.test(lowerKey)) {
+                result.authorization = { type: 'API-Key', value, headerName: key }
+                explicitAuthorization = true
+            } else {
+                result.headers[key] = value
             }
+            if (lowerKey === 'content-type') result.contentType = value
+            index = item.nextIndex
+            continue
         }
 
-        // Extract HTTP Method: -X or --request
-        const methodMatch = cmd.match(/(?:-X|--request)\s+['"']?(\w+)['"']?/i)
-        if (methodMatch) {
-            result.method = methodMatch[1].toUpperCase()
-        } else if (cmd.includes('-d') || cmd.includes('--data') || cmd.includes('--data-raw') || cmd.includes('--data-binary') || cmd.includes('-F') || cmd.includes('--form')) {
-            result.method = 'POST'  // Default to POST if data/form is present
+        if (['-d', '--data', '--data-raw', '--data-binary'].includes(option)) {
+            const item = nextValue(tokens, index, option, inlineValue)
+            if (item.error) return invalid(item.error)
+            if (item.value!.startsWith('@')) {
+                return invalid('@file input is not supported; use {{file}} or {{base64}} in an inline body')
+            }
+            result.body = result.body === null ? item.value! : `${result.body}&${item.value}`
+            hasData = true
+            index = item.nextIndex
+            continue
         }
 
-        // Extract Headers: -H or --header
-        const headerRegex = /(?:-H|--header)\s/gi
-        while (headerRegex.exec(cmd) !== null) {
-            const token = extractToken(cmd, headerRegex.lastIndex)
-            if (token) {
-                headerRegex.lastIndex = token.nextIndex
-                const headerStr = token.value
-                const colonIndex = headerStr.indexOf(':')
-                if (colonIndex > 0) {
-                    const key = headerStr.substring(0, colonIndex).trim()
-                    const value = headerStr.substring(colonIndex + 1).trim()
-                    result.headers[key] = value
-
-                    // Check for Authorization header
-                    if (key.toLowerCase() === 'authorization') {
-                        result.authorization = parseAuthorizationHeader(key, value)
-                    }
-
-                    // Check for Content-Type
-                    if (key.toLowerCase() === 'content-type') {
-                        result.contentType = value
-                    }
-
-                    // Check for API Key headers (common patterns)
-                    if (key.toLowerCase().includes('api-key') ||
-                        key.toLowerCase().includes('x-api-key') ||
-                        key.toLowerCase().includes('apikey')) {
-                        result.authorization = {
-                            type: 'API-Key',
-                            value: value,
-                            headerName: key
-                        }
-                    }
+        if (option === '-u' || option === '--user') {
+            const item = nextValue(tokens, index, option, inlineValue)
+            if (item.error) return invalid(item.error)
+            if (!explicitAuthorization) {
+                result.authorization = {
+                    type: 'Basic',
+                    value: item.value!,
+                    headerName: 'Authorization',
+                    valueEncoding: 'raw',
                 }
             }
+            index = item.nextIndex
+            continue
         }
 
-        // Extract Body/Data: -d, --data, --data-raw, --data-binary
-        const dataFlagRegex = /(?:-d|--data|--data-raw|--data-binary)\s/gi
-        while (dataFlagRegex.exec(cmd) !== null) {
-            const token = extractToken(cmd, dataFlagRegex.lastIndex)
-            if (token) {
-                dataFlagRegex.lastIndex = token.nextIndex
-                if (result.body) {
-                    result.body += '&' + token.value
-                } else {
-                    result.body = token.value
-                }
-            }
-        }
-
-        // Extract Form data: -F, --form
-        const formFlagRegex = /(?:-F|--form)\s/gi
-        while (formFlagRegex.exec(cmd) !== null) {
-            const token = extractToken(cmd, formFlagRegex.lastIndex)
-            if (token) {
-                formFlagRegex.lastIndex = token.nextIndex
-                // Convert curl form syntax to a simple body representation
-                // e.g. file=@image.png -> {{file}} hint
-                if (result.body) {
-                    result.body += '\n' + token.value
-                } else {
-                    result.body = token.value
-                }
-            }
-        }
-
-        // Extract user credentials: -u or --user (for Basic auth)
-        const userMatch = cmd.match(/(?:-u|--user)\s+['"']?([^'"\s]+)['"']?/i)
-        if (userMatch && !result.authorization) {
-            const credentials = userMatch[1]
-            result.authorization = {
-                type: 'Basic',
-                value: credentials,
-                headerName: 'Authorization'
-            }
-        }
-
-        // Validate result
-        result.isValid = result.url.length > 0
-
-        // Auto-detect Content-Type if not present and body looks like JSON
-        if (!result.contentType && result.body) {
-            const trimmedBody = result.body.trim()
-            if ((trimmedBody.startsWith('{') && trimmedBody.endsWith('}')) ||
-                (trimmedBody.startsWith('[') && trimmedBody.endsWith(']'))) {
-                result.contentType = 'application/json'
-                result.headers['Content-Type'] = 'application/json'
-            }
-        }
-
-    } catch (error) {
-        result.error = `Parse error: ${(error as Error).message}`
+        return invalid(`Unsupported cURL option: ${option}`)
     }
 
+    if (!result.url) return invalid('cURL command does not contain an HTTP(S) URL')
+    if (hasData && result.method === 'GET') result.method = 'POST'
+    if (!result.contentType && result.body) {
+        const trimmed = result.body.trim()
+        if ((trimmed.startsWith('{') && trimmed.endsWith('}'))
+            || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+            result.contentType = 'application/json'
+            result.headers['Content-Type'] = 'application/json'
+        }
+    }
+    result.isValid = true
     return result
 }
 
-/**
- * Parse Authorization header value
- */
-function parseAuthorizationHeader(headerName: string, value: string): ParsedCURL['authorization'] {
-    const lowerValue = value.toLowerCase()
-
-    if (lowerValue.startsWith('bearer ')) {
-        return {
-            type: 'Bearer',
-            value: value.substring(7).trim(),
-            headerName
-        }
-    }
-
-    if (lowerValue.startsWith('basic ')) {
-        return {
-            type: 'Basic',
-            value: value.substring(6).trim(),
-            headerName
-        }
-    }
-
-    // Unknown auth type, treat as API key
-    return {
-        type: 'API-Key',
-        value: value,
-        headerName
-    }
-}
-
-/**
- * Extract image placeholder info from body
- * Looks for {{file}}, {{base64}}, or {{IMG}} placeholders
- */
 export function findImagePlaceholder(body: string | null): {
     hasPlaceholder: boolean
     type: 'file' | 'base64' | null
-    path: string | null
+    path: null
 } {
-    if (!body) {
-        return { hasPlaceholder: false, type: null, path: null }
-    }
-
-    // Check for {{file}} placeholder
-    const fileMatch = body.match(/\{\{file\}\}/i)
-    if (fileMatch) {
-        return { hasPlaceholder: true, type: 'file', path: null }
-    }
-
-    // Check for {{base64}} placeholder
-    const base64Match = body.match(/\{\{base64\}\}/i)
-    if (base64Match) {
-        return { hasPlaceholder: true, type: 'base64', path: null }
-    }
-
-    // Check for {{IMG}} placeholder (alias for file/data URI)
-    const imgMatch = body.match(/\{\{IMG\}\}/i)
-    if (imgMatch) {
-        return { hasPlaceholder: true, type: 'file', path: null }
-    }
-
-    // Check for @file syntax (curl file upload)
-    const atFileMatch = body.match(/@([^\s,}'"]+)/)
-    if (atFileMatch) {
-        return { hasPlaceholder: true, type: 'file', path: atFileMatch[1] }
-    }
-
-    return { hasPlaceholder: false, type: null, path: null }
+    const type = detectImagePlaceholder(body)
+    return { hasPlaceholder: type !== null, type, path: null }
 }
 
-/**
- * Mask sensitive values for display
- */
 export function maskSensitiveValue(value: string, showChars: number = 4): string {
-    if (value.length <= showChars * 2) {
-        return '•'.repeat(value.length)
-    }
+    if (value.length <= showChars * 2) return '•'.repeat(value.length)
     const start = value.substring(0, showChars)
     const end = value.substring(value.length - showChars)
     const masked = '•'.repeat(Math.min(value.length - showChars * 2, 20))

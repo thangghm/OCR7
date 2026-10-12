@@ -26,6 +26,7 @@ interface StoredAuthorization {
     type: APIAuthorization['type']
     headerName: string
     encryptedValue: string | null
+    valueEncoding?: APIAuthorization['valueEncoding']
 }
 
 interface StoredAPIModel extends Omit<APIModel, 'authorization'> {
@@ -134,6 +135,7 @@ export class ModelRepository {
                     type: model.authorization.type,
                     headerName: model.authorization.headerName,
                     hasSecret: Boolean(model.authorization.encryptedValue),
+                    valueEncoding: model.authorization.valueEncoding,
                 }
                 : null,
             contentType: model.contentType,
@@ -155,6 +157,7 @@ export class ModelRepository {
                     type: model.authorization.type,
                     headerName: model.authorization.headerName,
                     value: this.secrets.decrypt(model.authorization.encryptedValue),
+                    valueEncoding: model.authorization.valueEncoding,
                 }
             } catch {
                 throw new ModelRepositoryError(
@@ -221,6 +224,7 @@ export class ModelRepository {
                 type: input.authorization.type,
                 headerName: input.authorization.headerName,
                 encryptedValue,
+                valueEncoding: input.authorization.valueEncoding,
             }
         }
         return { ...input, id, createdAt, authorization }
@@ -234,6 +238,7 @@ export class ModelRepository {
                     type: model.authorization.type,
                     headerName: model.authorization.headerName,
                     encryptedValue: model.authorization.value ? this.encrypt(model.authorization.value) : null,
+                    valueEncoding: model.authorization.valueEncoding,
                 }
                 : null,
         }

@@ -44,6 +44,19 @@ for (const placeholder of ['{{file}}', '{{IMG}}', '{{base64}}']) {
     })
 }
 
+test('preserves a WebP data URL in file placeholders', async () => {
+    const webpBase64 = 'UklGRg=='
+    const webpDataUrl = `data:image/webp;base64,${webpBase64}`
+    const result = await apiServiceMain.recognize(
+        makeModel({ body: '{"image":"{{FiLe}}","bytes":"{{BASE64}}"}' }),
+        webpDataUrl,
+    )
+
+    assert.equal(result.success, true)
+    const body = JSON.parse(fetch.mock.calls[0].arguments[1].body)
+    assert.deepEqual(body, { image: webpDataUrl, bytes: webpBase64 })
+})
+
 for (const fixture of responseCases) {
     test(`extracts OCR text from ${fixture.name}`, async () => {
         fetch.mock.mockImplementation(async () => Response.json(fixture.data))
@@ -51,6 +64,34 @@ for (const fixture of responseCases) {
         assert.deepEqual(result, { text: fixture.expected, success: true })
     })
 }
+
+test('missing configured response path is an explicit failure', async () => {
+    fetch.mock.mockImplementation(async () => Response.json({ result: {} }))
+    const result = await apiServiceMain.recognize(makeModel({ responsePath: 'result.text' }), pngDataUrl)
+
+    assert.deepEqual(result, {
+        text: '',
+        success: false,
+        error: {
+            code: 'RESPONSE_INVALID',
+            message: 'Configured response path was not found or was empty',
+        },
+    })
+})
+
+test('unrecognized JSON is not returned as OCR text', async () => {
+    fetch.mock.mockImplementation(async () => Response.json({ status: 'ok', usage: { tokens: 12 } }))
+    const result = await apiServiceMain.recognize(makeModel(), pngDataUrl)
+
+    assert.deepEqual(result, {
+        text: '',
+        success: false,
+        error: {
+            code: 'RESPONSE_INVALID',
+            message: 'API response did not contain recognizable OCR text',
+        },
+    })
+})
 
 test('invalid JSON fails before sending a request', async () => {
     const result = await apiServiceMain.recognize(makeModel({ body: '{broken' }), pngDataUrl)
@@ -107,7 +148,7 @@ test('rejects declared oversized responses before reading their body', async () 
 })
 
 test('rejects images over the API payload limit before fetch', async () => {
-    const oversized = 'A'.repeat(Math.ceil((MAX_API_IMAGE_BYTES + 1) * 4 / 3))
+    const oversized = `data:image/png;base64,${'A'.repeat(Math.ceil((MAX_API_IMAGE_BYTES + 1) * 4 / 3))}`
     const result = await apiServiceMain.recognize(makeModel(), oversized)
     assert.equal(result.success, false)
     assert.equal(result.error.code, 'LIMIT_EXCEEDED')

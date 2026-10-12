@@ -8,9 +8,17 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { Header, ControlBar, ProgressBar, ResultArea, ActionBar, SettingsModal } from './components'
 import { ocrService, OCR_CANCELLED_MESSAGE, OCRProgress } from './services/OCRService'
 import { OCRJobController, OCRJobEngine } from './services/OCRJobController'
+import {
+    beginOCRResult,
+    completeOCRResult,
+    displayOCRResult,
+    editOCRResult,
+    failOCRResult,
+    OCRTextState,
+    TextCase,
+} from './features/ocr/resultState'
+import { selectedModelAfterDeletion } from './features/models/modelSelection'
 import './App.css'
-
-type TextCase = 'none' | 'sentence' | 'upper' | 'lower'
 
 
 function App() {
@@ -19,14 +27,14 @@ function App() {
     // State
     const [language, setLanguage] = useState('auto')
     const [model, setModel] = useState('tesseract')
-    const [resultText, setResultText] = useState('')
-    const [originalText, setOriginalText] = useState('')  // Store original OCR result
+    const [textState, setTextState] = useState<OCRTextState>(beginOCRResult)
     const [isProcessing, setIsProcessing] = useState(false)
     const [progress, setProgress] = useState(0)
     const [activeCase, setActiveCase] = useState<TextCase>('none')
     const [statusText, setStatusText] = useState('')
     const [isSettingsOpen, setIsSettingsOpen] = useState(false)
     const [modelsVersion, setModelsVersion] = useState(0)  // Track model changes
+    const resultText = displayOCRResult(textState, activeCase)
 
 
     // Refs
@@ -66,7 +74,8 @@ function App() {
             setIsProcessing(true)
             setProgress(0)
             setStatusText('Initializing...')
-            setResultText('')
+            setTextState(beginOCRResult())
+            setActiveCase('none')
 
             // Check if using API model or Tesseract
             if (engine === 'api') {
@@ -86,8 +95,7 @@ function App() {
                 }
 
                 console.log('[App] processImageWithOCR: API Complete')
-                setOriginalText(result.text)
-                setResultText(result.text)
+                setTextState(completeOCRResult(result.text))
 
             } else {
                 // Tesseract OCR
@@ -102,8 +110,7 @@ function App() {
                 if (!jobs.isCurrent(job.id)) return
 
                 console.log('[App] processImageWithOCR: Complete, confidence:', result.confidence)
-                setOriginalText(result.text)
-                setResultText(result.text)
+                setTextState(completeOCRResult(result.text))
             }
 
             if (!jobs.complete(job.id)) return
@@ -118,9 +125,9 @@ function App() {
             const message = error instanceof Error ? error.message : 'OCR failed'
             console.warn('[App] processImageWithOCR: Job failed', { jobId: job.id, engine })
             if (message === OCR_CANCELLED_MESSAGE) {
-                setResultText('')
+                setTextState(beginOCRResult())
             } else {
-                setResultText(`Error: ${message}`)
+                setTextState(failOCRResult(message))
             }
             setIsProcessing(false)
             setProgress(0)
@@ -139,7 +146,7 @@ function App() {
 
         const handleCaptureError = (error: string) => {
             console.warn('[App] Capture failed')
-            setResultText(`Capture error: ${error}`)
+            setTextState(failOCRResult(`Capture error: ${error}`))
         }
 
         const unsubscribeComplete = window.electron?.capture?.onComplete(handleCaptureComplete)
@@ -171,30 +178,8 @@ function App() {
 
     const handleCaseChange = (textCase: TextCase) => {
         console.log('[App] handleCaseChange:', textCase)
+        if (textState.errorMessage) return
         setActiveCase(textCase)
-
-        // Apply text case transformation using original text
-        const textToTransform = originalText || resultText
-        if (textToTransform) {
-            let transformed = textToTransform
-            switch (textCase) {
-                case 'none':
-                    // Restore original text
-                    transformed = originalText || resultText
-                    break
-                case 'upper':
-                    transformed = textToTransform.toUpperCase()
-                    break
-                case 'lower':
-                    transformed = textToTransform.toLowerCase()
-                    break
-                case 'sentence':
-                    transformed = textToTransform.charAt(0).toUpperCase() + textToTransform.slice(1).toLowerCase()
-                    break
-            }
-            setResultText(transformed)
-            console.log('[App] handleCaseChange: Text transformed')
-        }
     }
 
     const handleUploadClick = () => {
@@ -214,7 +199,7 @@ function App() {
         // Validate file type
         const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/bmp', 'image/webp']
         if (!validTypes.includes(file.type)) {
-            setResultText(`Error: Unsupported file type. Please use PNG, JPG, BMP, or WEBP.`)
+            setTextState(failOCRResult('Unsupported file type. Please use PNG, JPG, BMP, or WEBP.'))
             return
         }
 
@@ -227,7 +212,7 @@ function App() {
         }
         reader.onerror = () => {
             console.error('[App] handleFileChange: Failed to read file')
-            setResultText('Error: Failed to read file')
+            setTextState(failOCRResult('Failed to read file'))
         }
         reader.readAsDataURL(file)
 
@@ -262,6 +247,20 @@ function App() {
     const handleCopy = () => {
         console.log('[App] handleCopy: Text copied')
         window.electron?.closeAfterCopy()
+    }
+
+    const handleResultTextChange = (text: string) => {
+        setTextState(state => editOCRResult(state, text))
+        setActiveCase('none')
+    }
+
+    const handleModelsChange = (change: { type: 'saved' | 'deleted'; modelId?: string }) => {
+        setModelsVersion(version => version + 1)
+        if (change.type === 'deleted' && change.modelId === modelRef.current) {
+            const nextModel = selectedModelAfterDeletion(modelRef.current, change.modelId)
+            modelRef.current = nextModel
+            setModel(nextModel)
+        }
     }
 
     return (
@@ -299,7 +298,7 @@ function App() {
 
             <ResultArea
                 text={resultText}
-                onTextChange={setResultText}
+                onTextChange={handleResultTextChange}
                 onCopy={handleCopy}
             />
 
@@ -314,7 +313,8 @@ function App() {
             <SettingsModal
                 isOpen={isSettingsOpen}
                 onClose={handleSettingsClose}
-                onModelsChange={() => setModelsVersion(v => v + 1)}
+                selectedModelId={model}
+                onModelsChange={handleModelsChange}
             />
         </div>
     )

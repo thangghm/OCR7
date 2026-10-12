@@ -350,8 +350,8 @@ async function captureRegion(x: number, y: number, width: number, height: number
     }
 }
 
-function applyStartWithSystem(): void {
-    const enabled = store.get('startWithSystem', false)
+function applyStartWithSystem(value?: boolean): void {
+    const enabled = value ?? store.get('startWithSystem', false)
     console.log('[Main] applyStartWithSystem:', enabled)
     app.setLoginItemSettings({
         openAtLogin: enabled,

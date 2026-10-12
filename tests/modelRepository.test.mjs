@@ -89,6 +89,54 @@ test('edit credential supports explicit keep, replace, and remove states', () =>
     assert.equal(models.getRuntimeModel('model_fixture').authorization, null)
 })
 
+test('Basic encoding and custom header survive migration and edit round-trips', () => {
+    const basic = legacyModel({
+        authorization: {
+            type: 'Basic',
+            value: 'demo:päss',
+            headerName: 'X-Upstream-Authorization',
+            valueEncoding: 'raw',
+        },
+    })
+    const store = new MemoryStore({ apiModels: [basic] })
+    const models = repository(store)
+    models.initialize()
+
+    assert.deepEqual(models.getEditorData('model_fixture').authorization, {
+        type: 'Basic',
+        headerName: 'X-Upstream-Authorization',
+        hasSecret: true,
+        valueEncoding: 'raw',
+    })
+
+    models.update('model_fixture', input({ action: 'keep' }, {
+        authorization: {
+            type: 'Basic',
+            headerName: 'X-New-Authorization',
+            valueEncoding: 'base64',
+            secret: { action: 'keep' },
+        },
+    }))
+    assert.deepEqual(models.getRuntimeModel('model_fixture').authorization, {
+        type: 'Basic',
+        value: 'demo:päss',
+        headerName: 'X-New-Authorization',
+        valueEncoding: 'base64',
+    })
+})
+
+test('selecting no authorization removes the old authorization configuration', () => {
+    const store = new MemoryStore({ apiModels: [legacyModel()] })
+    const models = repository(store)
+    models.initialize()
+
+    models.update('model_fixture', input(undefined, { authorization: null }))
+
+    assert.equal(models.getEditorData('model_fixture').authorization, null)
+    assert.equal(models.getRuntimeModel('model_fixture').authorization, null)
+    assert.equal(store.value.apiModels[0].authorization, null)
+})
+
 test('migration failure preserves legacy data for recovery', () => {
     const original = { apiModels: [legacyModel()] }
     const store = new MemoryStore(original)

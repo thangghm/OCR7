@@ -17,12 +17,14 @@ import './SettingsModal.css'
 interface SettingsModalProps {
     isOpen: boolean
     onClose: () => void
-    onModelsChange?: () => void  // Called when models are added/updated/deleted
+    selectedModelId: string
+    onModelsChange?: (change: { type: 'saved' | 'deleted'; modelId?: string }) => void
 }
 
 export function SettingsModal({
     isOpen,
     onClose,
+    selectedModelId,
     onModelsChange
 }: SettingsModalProps) {
     const [isAdding, setIsAdding] = useState(false)
@@ -33,6 +35,7 @@ export function SettingsModal({
     const [parseError, setParseError] = useState('')
     const [apiModels, setApiModels] = useState<APIModelSummary[]>([])
     const [isLoading, setIsLoading] = useState(false)
+    const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
 
     // General settings
     const [closeAfterCopy, setCloseAfterCopy] = useState(false)
@@ -46,6 +49,7 @@ export function SettingsModal({
     const [editAuthType, setEditAuthType] = useState<'Bearer' | 'Basic' | 'API-Key' | 'None'>('Bearer')
     const [editAuthValue, setEditAuthValue] = useState('')
     const [editAuthHeaderName, setEditAuthHeaderName] = useState('Authorization')
+    const [editAuthValueEncoding, setEditAuthValueEncoding] = useState<'raw' | 'base64'>('raw')
     const [hasStoredSecret, setHasStoredSecret] = useState(false)
     const [removeStoredSecret, setRemoveStoredSecret] = useState(false)
     const [editResponsePath, setEditResponsePath] = useState('')  // e.g. "pages.0.markdown"
@@ -67,21 +71,27 @@ export function SettingsModal({
                 setStartWithSystem(settings.startWithSystem)
                 console.log('[SettingsModal] Loaded settings:', settings)
             }
-        } catch {
+        } catch (error) {
             console.warn('[SettingsModal] Failed to load settings')
+            setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to load settings' })
         } finally {
             setIsLoadingSettings(false)
         }
     }
 
     const handleToggleSetting = async (key: 'closeAfterCopy' | 'startWithSystem', value: boolean) => {
+        const previous = key === 'closeAfterCopy' ? closeAfterCopy : startWithSystem
         try {
+            setFeedback(null)
             if (key === 'closeAfterCopy') setCloseAfterCopy(value)
             if (key === 'startWithSystem') setStartWithSystem(value)
             await window.electron?.settings?.set(key, value)
             console.log('[SettingsModal] Setting updated:', key, '=', value)
-        } catch {
+        } catch (error) {
+            if (key === 'closeAfterCopy') setCloseAfterCopy(previous)
+            if (key === 'startWithSystem') setStartWithSystem(previous)
             console.warn('[SettingsModal] Failed to update setting')
+            setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to update setting' })
         }
     }
 
@@ -92,8 +102,9 @@ export function SettingsModal({
                 setApiModels(models)
                 console.log('[SettingsModal] Loaded models:', models.length)
             }
-        } catch {
+        } catch (error) {
             console.warn('[SettingsModal] Failed to load models')
+            setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to load models' })
         }
     }
 
@@ -103,31 +114,15 @@ export function SettingsModal({
     const handleOverlayClick = (e: React.MouseEvent) => {
         if (e.target === e.currentTarget) {
             onClose()
-            // Reset form on close
-            setIsAdding(false)
-            setParsedCurl(null)
-            setParseError('')
-            setModelName('')
-            setCurlText('')
+            handleReset()
         }
     }
 
     const toggleAddMode = () => {
         if (isAdding) {
-            // Cancel mode
-            setIsAdding(false)
-            setParsedCurl(null)
-            setParseError('')
-            setModelName('')
-            setCurlText('')
-            setEditingModelId(null)
-            setHasStoredSecret(false)
-            setRemoveStoredSecret(false)
+            handleReset()
         } else {
-            // Enter add mode
-            setEditingModelId(null)
-            setHasStoredSecret(false)
-            setRemoveStoredSecret(false)
+            handleReset()
             setIsAdding(true)
         }
     }
@@ -159,10 +154,12 @@ export function SettingsModal({
                     setEditAuthType(result.authorization.type)
                     setEditAuthValue(result.authorization.value)
                     setEditAuthHeaderName(result.authorization.headerName)
+                    setEditAuthValueEncoding(result.authorization.valueEncoding ?? 'raw')
                 } else {
                     setEditAuthType('None')
                     setEditAuthValue('')
                     setEditAuthHeaderName('Authorization')
+                    setEditAuthValueEncoding('raw')
                 }
                 setHasStoredSecret(false)
                 setRemoveStoredSecret(false)
@@ -173,7 +170,7 @@ export function SettingsModal({
         }
     }
 
-    const handleReset = () => {
+    function handleReset() {
         setIsAdding(false)
         setEditingModelId(null)
         setParsedCurl(null)
@@ -186,9 +183,11 @@ export function SettingsModal({
         setEditAuthType('Bearer')
         setEditAuthValue('')
         setEditAuthHeaderName('Authorization')
+        setEditAuthValueEncoding('raw')
         setHasStoredSecret(false)
         setRemoveStoredSecret(false)
         setEditResponsePath('')
+        setFeedback(null)
     }
 
     const handleSaveModel = async () => {
@@ -196,6 +195,7 @@ export function SettingsModal({
 
         setIsLoading(true)
         try {
+            setFeedback(null)
             const placeholder = findImagePlaceholder(editBody)
             const modelData: APIModelInput = {
                 name: modelName.trim(),
@@ -206,6 +206,7 @@ export function SettingsModal({
                 authorization: editAuthType !== 'None' ? {
                     type: editAuthType,
                     headerName: editAuthHeaderName || 'Authorization',
+                    ...(editAuthType === 'Basic' ? { valueEncoding: editAuthValueEncoding } : {}),
                     secret: editAuthValue
                         ? { action: 'replace', value: editAuthValue }
                         : removeStoredSecret
@@ -221,18 +222,22 @@ export function SettingsModal({
 
             if (editingModelId) {
                 // Update existing model
-                await window.electron.models.update(editingModelId, modelData)
+                const updated = await window.electron.models.update(editingModelId, modelData)
+                setApiModels(models => models.map(model => model.id === updated.id ? updated : model))
+                onModelsChange?.({ type: 'saved', modelId: updated.id })
                 console.log('[SettingsModal] Model updated successfully')
             } else {
                 // Add new model
-                await window.electron.models.add(modelData)
+                const added = await window.electron.models.add(modelData)
+                setApiModels(models => [...models, added])
+                onModelsChange?.({ type: 'saved', modelId: added.id })
                 console.log('[SettingsModal] Model saved successfully')
             }
-            await loadModels()
-            onModelsChange?.()  // Notify parent
             handleReset()
-        } catch {
+            setFeedback({ kind: 'success', message: 'API model saved' })
+        } catch (error) {
             console.warn('[SettingsModal] Failed to save model')
+            setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to save model' })
         } finally {
             setIsLoading(false)
         }
@@ -240,12 +245,20 @@ export function SettingsModal({
 
     const handleDeleteModel = async (modelId: string) => {
         try {
-            await window.electron.models.delete(modelId)
+            setFeedback(null)
+            const models = await window.electron.models.delete(modelId)
             console.log('[SettingsModal] Model deleted:', modelId)
-            await loadModels()
-            onModelsChange?.()  // Notify parent
-        } catch {
+            setApiModels(models)
+            onModelsChange?.({ type: 'deleted', modelId })
+            setFeedback({
+                kind: 'success',
+                message: selectedModelId === modelId
+                    ? 'Selected model deleted; switched to Default (Tesseract)'
+                    : 'API model deleted',
+            })
+        } catch (error) {
             console.warn('[SettingsModal] Failed to delete model')
+            setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to delete model' })
         }
     }
 
@@ -265,19 +278,26 @@ export function SettingsModal({
             setHasStoredSecret(model.authorization?.hasSecret ?? false)
             setEditAuthType(model.authorization?.type ?? 'None')
             setEditAuthHeaderName(model.authorization?.headerName ?? 'Authorization')
+            setEditAuthValueEncoding(model.authorization?.valueEncoding ?? 'raw')
             setParsedCurl({
                 url: model.url,
                 method: model.method,
                 headers: model.headers,
                 authorization: model.authorization
-                    ? { type: model.authorization.type, value: '', headerName: model.authorization.headerName }
+                    ? {
+                        type: model.authorization.type,
+                        value: '',
+                        headerName: model.authorization.headerName,
+                        valueEncoding: model.authorization.valueEncoding,
+                    }
                     : null,
                 body: model.body,
                 contentType: model.contentType,
                 isValid: true
             })
-        } catch {
+        } catch (error) {
             console.warn('[SettingsModal] Failed to load model for editing')
+            setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to load model for editing' })
         }
     }
 
@@ -290,6 +310,14 @@ export function SettingsModal({
     return (
         <div className="settings-overlay" onClick={handleOverlayClick}>
             <div className="settings-content">
+                {feedback && (
+                    <div
+                        className={`settings-feedback ${feedback.kind}`}
+                        role={feedback.kind === 'error' ? 'alert' : 'status'}
+                    >
+                        {feedback.message}
+                    </div>
+                )}
                 {/* General Section */}
                 <div className="general-section">
                     <div className="section-header">
@@ -401,6 +429,9 @@ export function SettingsModal({
                                                 Use <code>{'{{file}}'}</code> or <code>{'{{base64}}'}</code> for image.
                                             </span>
                                         </div>
+                                        <span className="curl-support-note">
+                                            Supports URL, method, headers, inline data, Basic auth and redirects. Multipart and @file input are rejected.
+                                        </span>
                                         <textarea
                                             className="styled-textarea curl-textarea"
                                             placeholder="Paste your cURL command here..."
@@ -478,7 +509,11 @@ export function SettingsModal({
                                             <select
                                                 className="auth-type-select"
                                                 value={editAuthType}
-                                                onChange={(e) => setEditAuthType(e.target.value as 'Bearer' | 'Basic' | 'API-Key' | 'None')}
+                                                onChange={(e) => {
+                                                    const type = e.target.value as 'Bearer' | 'Basic' | 'API-Key' | 'None'
+                                                    setEditAuthType(type)
+                                                    if (type === 'Basic') setEditAuthValueEncoding('raw')
+                                                }}
                                             >
                                                 <option value="Bearer">Bearer</option>
                                                 <option value="Basic">Basic</option>
@@ -486,18 +521,38 @@ export function SettingsModal({
                                                 <option value="None">None</option>
                                             </select>
                                             {editAuthType !== 'None' && (
-                                                <input
-                                                    type="password"
-                                                    className="styled-input auth-value-input"
-                                                    value={editAuthValue}
-                                                    onChange={(e) => {
-                                                        setEditAuthValue(e.target.value)
-                                                        if (e.target.value) setRemoveStoredSecret(false)
-                                                    }}
-                                                    placeholder={hasStoredSecret ? 'Leave blank to keep stored credential' : 'Enter token or API key'}
-                                                />
+                                                <>
+                                                    <input
+                                                        type="text"
+                                                        className="styled-input auth-header-input"
+                                                        value={editAuthHeaderName}
+                                                        onChange={(e) => setEditAuthHeaderName(e.target.value)}
+                                                        placeholder="Header name"
+                                                        aria-label="Authorization header name"
+                                                    />
+                                                    <input
+                                                        type="password"
+                                                        className="styled-input auth-value-input"
+                                                        value={editAuthValue}
+                                                        onChange={(e) => {
+                                                            setEditAuthValue(e.target.value)
+                                                            if (e.target.value) setRemoveStoredSecret(false)
+                                                        }}
+                                                        placeholder={hasStoredSecret ? 'Leave blank to keep stored credential' : 'Enter token or API key'}
+                                                    />
+                                                </>
                                             )}
                                         </div>
+                                        {editAuthType === 'Basic' && (
+                                            <label className="basic-auth-encoding">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={editAuthValueEncoding === 'base64'}
+                                                    onChange={(e) => setEditAuthValueEncoding(e.target.checked ? 'base64' : 'raw')}
+                                                />
+                                                Value is already Base64 encoded
+                                            </label>
+                                        )}
                                         {editAuthType !== 'None' && hasStoredSecret && !editAuthValue && (
                                             <button
                                                 type="button"

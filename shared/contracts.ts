@@ -46,12 +46,14 @@ export interface AppSettings {
 export type AppSettingKey = keyof AppSettings
 
 export type AuthorizationType = 'Bearer' | 'Basic' | 'API-Key' | 'None'
+export type BasicValueEncoding = 'raw' | 'base64'
 export type ImagePlaceholder = 'file' | 'base64' | null
 
 export interface APIAuthorization {
     type: AuthorizationType
     value: string
     headerName: string
+    valueEncoding?: BasicValueEncoding
 }
 
 /** Full model used only inside the main process. */
@@ -83,6 +85,7 @@ export interface APIModelEditorAuthorization {
     type: AuthorizationType
     headerName: string
     hasSecret: boolean
+    valueEncoding?: BasicValueEncoding
 }
 
 /** Editable configuration returned to the renderer without credential material. */
@@ -109,6 +112,7 @@ export interface APIModelInputAuthorization {
     type: AuthorizationType
     headerName: string
     secret: SecretChange
+    valueEncoding?: BasicValueEncoding
 }
 
 export interface APIModelInput {

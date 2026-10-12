@@ -22,14 +22,60 @@ test('imports a multiline request and preserves an explicit method', () => {
     assert.equal(parsed.body, '{"image":"{{file}}"}')
 })
 
+test('preserves spaces, JSON escapes, and Unicode inside a single-quoted payload', () => {
+    const body = String.raw`{"prompt":"Đọc  hai dòng\nCô ấy nói: \"xin chào\"","image":"{{BASE64}}"}`
+    const parsed = parseCURL(`curl '${endpoint}' --data-raw '${body}'`)
+
+    assert.equal(parsed.isValid, true)
+    assert.equal(parsed.body, body)
+    assert.deepEqual(JSON.parse(parsed.body), {
+        prompt: 'Đọc  hai dòng\nCô ấy nói: "xin chào"',
+        image: '{{BASE64}}',
+    })
+})
+
 test('imports a custom API key header without losing its name', () => {
     const parsed = parseCURL(`curl ${endpoint} -H 'x-api-key: fixture-key'`)
     assert.deepEqual(parsed.authorization, { type: 'API-Key', value: 'fixture-key', headerName: 'x-api-key' })
 })
 
+test('distinguishes raw Basic credentials from an encoded Authorization header', () => {
+    const raw = parseCURL(`curl ${endpoint} -u 'demo:päss'`)
+    const encoded = parseCURL(`curl ${endpoint} -H 'Authorization: Basic ZGVtbzpwYXNzd29yZA=='`)
+
+    assert.deepEqual(raw.authorization, {
+        type: 'Basic',
+        value: 'demo:päss',
+        headerName: 'Authorization',
+        valueEncoding: 'raw',
+    })
+    assert.deepEqual(encoded.authorization, {
+        type: 'Basic',
+        value: 'ZGVtbzpwYXNzd29yZA==',
+        headerName: 'Authorization',
+        valueEncoding: 'base64',
+    })
+})
+
 test('rejects commands without curl or without a URL', () => {
     assert.equal(parseCURL(`wget ${endpoint}`).isValid, false)
     assert.equal(parseCURL('curl -X POST').isValid, false)
+})
+
+test('rejects unclosed quotes instead of importing a truncated request', () => {
+    const parsed = parseCURL(`curl '${endpoint}' --data '{"image":"{{file}}"}`)
+    assert.equal(parsed.isValid, false)
+    assert.match(parsed.error, /Unclosed single quote/)
+})
+
+test('rejects multipart and local file reads with actionable errors', () => {
+    const multipart = parseCURL(`curl ${endpoint} -F 'image=@capture.png'`)
+    const localFile = parseCURL(`curl ${endpoint} --data-binary '@payload.json'`)
+
+    assert.equal(multipart.isValid, false)
+    assert.match(multipart.error, /Multipart\/form-data.*not supported/)
+    assert.equal(localFile.isValid, false)
+    assert.match(localFile.error, /@file input is not supported/)
 })
 
 for (const [placeholder, type] of [['{{base64}}', 'base64'], ['{{file}}', 'file'], ['{{IMG}}', 'file']]) {
