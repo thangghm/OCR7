@@ -70,7 +70,7 @@ class APIService {
                     try {
                         // Parse and re-stringify to ensure valid JSON
                         JSON.parse(body)
-                    } catch (e) {
+                    } catch {
                         console.error('[APIService] Invalid JSON body:', body.substring(0, 200))
                         throw new Error('Invalid JSON in request body')
                     }

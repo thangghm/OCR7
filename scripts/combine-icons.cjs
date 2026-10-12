@@ -25,7 +25,6 @@ function parseIco(filePath) {
   const buf = fs.readFileSync(filePath);
 
   // Read header
-  const reserved = buf.readUInt16LE(0);
   const type = buf.readUInt16LE(2);
   const count = buf.readUInt16LE(4);
 

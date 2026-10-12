@@ -339,7 +339,7 @@ ipcMain.on('window:minimize', () => {
  */
 ipcMain.on('window:expand', () => {
     if (!mainWindow) return
-    const [_width, height] = mainWindow.getSize()
+    const [, height] = mainWindow.getSize()
     if (height <= 300) {
         console.log('[Main] IPC window:expand: Expanding window to 450x500')
         mainWindow.setSize(450, 500)
