@@ -1,0 +1,131 @@
+/* ResultArea Component Styles */
+
+.result-area {
+    flex: 1;
+    position: relative;
+    margin: 0px 10px;
+    /* Consistent 8px vertical spacing with ControlBar and ActionBar */
+    background-color: white;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    min-height: 100px;
+    display: flex;
+    flex-direction: column;
+}
+
+.result-text {
+    flex: 1;
+    width: 100%;
+    padding: 5px 8px 5px 8px;
+    font-size: 13px;
+    font-family: inherit;
+    line-height: 1.4;
+    color: var(--text-primary);
+    background: transparent;
+    border: none;
+    resize: none;
+    outline: none;
+}
+
+.result-text::placeholder {
+    color: var(--text-secondary);
+}
+
+.copy-btn {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background-color: white;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    opacity: 0.7;
+}
+
+.copy-btn:hover {
+    opacity: 1;
+    border-color: var(--primary-action);
+    color: var(--primary-action);
+}
+
+.copy-btn.copied {
+    border-color: #10b981;
+    color: #10b981;
+    opacity: 1;
+}
+
+.copy-btn-tooltip {
+    position: absolute;
+    bottom: 40px;
+    right: 8px;
+    padding: 4px 8px;
+    background-color: #1f2937;
+    color: white;
+    font-size: 11px;
+    border-radius: 4px;
+    white-space: nowrap;
+    animation: fadeInOut 1.5s ease forwards;
+}
+
+@keyframes fadeInOut {
+    0% {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+
+    15% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    85% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+/* Processing State */
+.result-processing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    gap: 12px;
+}
+
+.processing-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.progress-bar {
+    width: 100%;
+    max-width: 200px;
+    height: 4px;
+    background-color: #e5e7eb;
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background-color: var(--primary-action);
+    border-radius: 2px;
+    transition: width 0.3s ease;
+}

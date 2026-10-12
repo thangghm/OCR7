@@ -1,0 +1,92 @@
+/* ActionBar Component Styles */
+
+.action-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    background-color: var(--background-main);
+    /* Removed border-top for cleaner look */
+}
+
+/* Format Buttons */
+.format-buttons {
+    display: flex;
+    gap: 4px;
+}
+
+.format-btn {
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: inherit;
+    color: var(--text-primary);
+    background-color: white;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.format-btn:hover:not(:disabled) {
+    border-color: #9ca3af;
+    background-color: #f9fafb;
+}
+
+.format-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.format-btn.active {
+    background-color: var(--text-primary);
+    color: white;
+    border-color: var(--text-primary);
+}
+
+/* Action Buttons */
+.action-buttons {
+    display: flex;
+    gap: 6px;
+}
+
+.action-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 32px;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: inherit;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.action-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.upload-btn {
+    background-color: white;
+    color: var(--text-primary);
+    border-color: #d1d5db;
+}
+
+.upload-btn:hover:not(:disabled) {
+    border-color: #9ca3af;
+    background-color: #f9fafb;
+}
+
+.capture-btn {
+    background-color: var(--primary-action);
+    color: white;
+}
+
+.capture-btn:hover:not(:disabled) {
+    background-color: #2563eb;
+}

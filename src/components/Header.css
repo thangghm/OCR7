@@ -1,0 +1,90 @@
+/* Header Component Styles */
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 8px;
+    background-color: var(--background-header);
+    color: white;
+    -webkit-app-region: drag;
+    min-height: 32px;
+    border-radius: var(--window-radius) var(--window-radius) 0 0;
+}
+
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.header-logo {
+    height: 20px;
+    width: auto;
+}
+
+.header-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: #999;
+}
+
+.header-badge {
+    font-size: 9px;
+    font-weight: 500;
+    background-color: #666;
+    color: #ccc;
+    padding: 1px 4px;
+    border-radius: 2px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    -webkit-app-region: no-drag;
+    position: relative;
+    z-index: 10;
+}
+
+.header-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background: transparent;
+    border: none;
+    border-radius: 4px;
+    color: #aaa;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    -webkit-app-region: no-drag;
+    pointer-events: auto;
+}
+
+.header-btn:hover,
+.header-btn.active {
+    background-color: rgba(255, 255, 255, 0.15);
+    color: white;
+}
+
+.header-divider {
+    width: 1px;
+    height: 16px;
+    background-color: #444;
+    margin: 0 4px;
+}
+
+.window-control {
+    width: 24px;
+    height: 24px;
+}
+
+.close-btn:hover {
+    background-color: #e53935;
+    color: white;
+}

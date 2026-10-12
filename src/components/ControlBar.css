@@ -1,0 +1,50 @@
+/* ControlBar Component Styles */
+
+.control-bar {
+    display: flex;
+    gap: 8px;
+    padding: 8px 10px;
+    background-color: var(--background-main);
+}
+
+.control-item {
+    flex: 1;
+}
+
+.control-item.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.control-select {
+    width: 100%;
+    padding: 6px 28px 6px 10px;
+    font-size: 12px;
+    font-family: inherit;
+    color: var(--text-primary);
+    background-color: white;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+    background-position: right 6px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+}
+
+.control-select:hover {
+    border-color: #9ca3af;
+}
+
+.control-select:focus {
+    outline: none;
+    border-color: var(--primary-action);
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.control-select:disabled {
+    background-color: #f3f4f6;
+    color: #9ca3af;
+    cursor: not-allowed;
+}

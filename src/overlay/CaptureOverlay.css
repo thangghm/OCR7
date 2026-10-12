@@ -1,0 +1,177 @@
+/* Capture Overlay Styles */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+
+* {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.capture-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    cursor: none;
+    /* Hide default cursor, we'll use custom crosshair */
+    user-select: none;
+    background: rgba(0, 0, 0, 0.25);
+}
+
+/* Custom Crosshair Cursor */
+.capture-overlay::before,
+.capture-overlay::after {
+    content: '';
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+}
+
+/* Instructions */
+.capture-instructions {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    color: white;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+}
+
+.capture-instructions span:first-child {
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+}
+
+.capture-hint {
+    font-size: 14px;
+    opacity: 0.7;
+    font-weight: 400;
+}
+
+/* Mask overlay */
+.capture-mask {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;
+}
+
+.mask-top,
+.mask-bottom {
+    flex-shrink: 0;
+    background: rgba(0, 0, 0, 0.45);
+    width: 100%;
+    transition: height 0.02s ease-out;
+}
+
+.mask-bottom {
+    flex: 1;
+}
+
+.mask-middle {
+    display: flex;
+    flex-shrink: 0;
+}
+
+.mask-left,
+.mask-right {
+    flex-shrink: 0;
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.mask-right {
+    flex: 1;
+}
+
+/* Selection box */
+.selection-box {
+    flex-shrink: 0;
+    border: 1px dashed rgba(255, 255, 255, 0.8);
+    border-radius: 0;
+    background: transparent;
+    position: relative;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+    transition: box-shadow 0.02s ease-out;
+}
+
+/* Corner handles - hidden for minimal style */
+.corner {
+    display: none;
+}
+
+.corner.top-left {
+    top: -5px;
+    left: -5px;
+}
+
+.corner.top-right {
+    top: -5px;
+    right: -5px;
+}
+
+.corner.bottom-left {
+    bottom: -5px;
+    left: -5px;
+}
+
+.corner.bottom-right {
+    bottom: -5px;
+    right: -5px;
+}
+
+/* Coordinates display - more stylish */
+.capture-coords {
+    position: fixed;
+    padding: 6px 10px;
+    background: rgba(15, 15, 15, 0.9);
+    color: white;
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: 6px;
+    pointer-events: none;
+    white-space: nowrap;
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    letter-spacing: 0.02em;
+}
+
+/* Custom crosshair - minimal style */
+.crosshair {
+    position: fixed;
+    pointer-events: none;
+    z-index: 10000;
+}
+
+.crosshair-h,
+.crosshair-v {
+    position: fixed;
+    background: rgba(255, 255, 255, 0.6);
+    pointer-events: none;
+}
+
+.crosshair-h {
+    width: 100vw;
+    height: 1px;
+    left: 0;
+}
+
+.crosshair-v {
+    width: 1px;
+    height: 100vh;
+    top: 0;
+}
+
+/* Hide center circle for minimal crosshair */
+.crosshair-center {
+    display: none;
+}

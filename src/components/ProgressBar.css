@@ -1,0 +1,60 @@
+/* ProgressBar Component Styles */
+
+.progress-container {
+    padding: 3px 10px;
+    /* Reduced vertical padding */
+    background-color: var(--background-main);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    /* Fixed small height */
+}
+
+/* Label */
+.progress-label {
+    font-size: 9px;
+    /* Reduced font size */
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    min-width: 60px;
+}
+
+/* Bar Wrapper */
+.progress-bar-wrapper {
+    flex: 1;
+    /* Grow to fill space */
+    height: 4px;
+    /* Thinner bar */
+    background-color: #e5e7eb;
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background-color: var(--primary-action);
+    border-radius: 2px;
+    transition: width 0.2s ease;
+}
+
+/* Stop Button */
+.progress-stop-btn {
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    color: var(--accent-error);
+    border: none;
+    cursor: pointer;
+    transition: color 0.15s ease;
+    border-radius: 4px;
+}
+
+.progress-stop-btn:hover {
+    background-color: rgba(220, 38, 38, 0.1);
+    color: #dc2626;
+}

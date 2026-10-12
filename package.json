@@ -1,0 +1,71 @@
+{
+    "name": "ocr7-app",
+    "description": "OCR7 Application",
+    "author": "Nodehub.studio",
+    "private": true,
+    "version": "1.0.5",
+    "type": "module",
+    "main": "dist-electron/main.js",
+    "scripts": {
+        "dev": "vite",
+        "build": "tsc && vite build && electron-builder",
+        "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
+        "preview": "vite preview",
+        "electron:dev": "concurrently -k \"cross-env BROWSER=none vite\" \"wait-on http://localhost:5173 && electron .\""
+    },
+    "dependencies": {
+        "electron-store": "^11.0.2",
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "tesseract.js": "^7.0.0"
+    },
+    "devDependencies": {
+        "@types/react": "^18.3.18",
+        "@types/react-dom": "^18.3.5",
+        "@typescript-eslint/eslint-plugin": "^8.21.0",
+        "@typescript-eslint/parser": "^8.21.0",
+        "@vitejs/plugin-react": "^4.3.4",
+        "concurrently": "^9.1.2",
+        "cross-env": "^7.0.3",
+        "electron": "^34.0.0",
+        "electron-builder": "^25.1.8",
+        "eslint": "^9.18.0",
+        "eslint-plugin-react-hooks": "^5.1.0",
+        "eslint-plugin-react-refresh": "^0.4.18",
+        "rcedit": "^5.0.2",
+        "typescript": "~5.7.3",
+        "vite": "^6.0.7",
+        "vite-plugin-electron": "^0.28.8",
+        "vite-plugin-electron-renderer": "^0.14.6",
+        "wait-on": "^8.0.2"
+    },
+    "build": {
+        "appId": "com.ocr7.app",
+        "productName": "OCR7",
+        "directories": {
+            "output": "release"
+        },
+        "files": [
+            "dist",
+            "dist-electron",
+            "imgs"
+        ],
+        "afterPack": "./scripts/afterPack.cjs",
+        "win": {
+            "target": [
+                "nsis"
+            ],
+            "icon": "imgs/icon.ico",
+            "signAndEditExecutable": false
+        },
+        "nsis": {
+            "shortcutName": "OCR7",
+            "createDesktopShortcut": true,
+            "createStartMenuShortcut": true,
+            "installerIcon": "imgs/icon.ico",
+            "uninstallerIcon": "imgs/icon.ico",
+            "installerHeaderIcon": "imgs/icon.ico",
+            "artifactName": "OCR7 Setup ${version}.exe"
+        }
+    }
+}
