@@ -38,8 +38,8 @@ export function ResultArea({
             setCopied(true)
             setTimeout(() => setCopied(false), 1500)
             onCopy?.()
-        } catch (err) {
-            console.error('[ResultArea] handleCopy: Failed to copy:', err)
+        } catch {
+            console.warn('[ResultArea] handleCopy: Failed to copy')
         }
     }
 

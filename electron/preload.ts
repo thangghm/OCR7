@@ -10,6 +10,7 @@
  */
 
 import { contextBridge, ipcRenderer } from 'electron'
+import { subscribeToIpc, Unsubscribe } from './ipcSubscription'
 
 console.log('[Preload] Initializing preload script')
 
@@ -75,23 +76,17 @@ contextBridge.exposeInMainWorld('electron', {
         /**
          * Listen for capture complete event
          */
-        onComplete: (callback: (imageData: string) => void): void => {
+        onComplete: (callback: (imageData: string) => void): Unsubscribe => {
             console.log('[Preload] capture.onComplete: Registering callback')
-            ipcRenderer.on('capture:complete', (_event, imageData) => {
-                console.log('[Preload] capture.onComplete: Received image')
-                callback(imageData)
-            })
+            return subscribeToIpc(ipcRenderer, 'capture:complete', callback)
         },
 
         /**
          * Listen for capture error event
          */
-        onError: (callback: (error: string) => void): void => {
+        onError: (callback: (error: string) => void): Unsubscribe => {
             console.log('[Preload] capture.onError: Registering callback')
-            ipcRenderer.on('capture:error', (_event, error) => {
-                console.log('[Preload] capture.onError: Received error:', error)
-                callback(error)
-            })
+            return subscribeToIpc(ipcRenderer, 'capture:error', callback)
         }
     },
 
@@ -165,9 +160,14 @@ contextBridge.exposeInMainWorld('electron', {
      * API call from main process (avoids CORS)
      */
     api: {
-        call: async (modelId: string, imageData: string): Promise<unknown> => {
-            console.log('[Preload] api.call:', modelId)
-            return await ipcRenderer.invoke('api:call', modelId, imageData)
+        call: async (jobId: string, modelId: string, imageData: string): Promise<unknown> => {
+            console.log('[Preload] api.call: Starting request', { jobId, modelId })
+            return await ipcRenderer.invoke('api:call', jobId, modelId, imageData)
+        },
+
+        cancel: (jobId: string): void => {
+            console.log('[Preload] api.cancel:', jobId)
+            ipcRenderer.send('api:cancel', jobId)
         }
     },
 

@@ -14,8 +14,8 @@ interface CaptureAPI {
     start: () => void
     selectRegion: (x: number, y: number, width: number, height: number) => void
     cancel: () => void
-    onComplete: (callback: (imageData: string) => void) => void
-    onError: (callback: (error: string) => void) => void
+    onComplete: (callback: (imageData: string) => void) => () => void
+    onError: (callback: (error: string) => void) => () => void
 }
 
 interface SettingsAPI {
@@ -50,7 +50,8 @@ interface ModelsAPI {
 }
 
 interface ApiAPI {
-    call: (modelId: string, imageData: string) => Promise<{ text: string; success: boolean; error?: string }>
+    call: (jobId: string, modelId: string, imageData: string) => Promise<{ text: string; success: boolean; error?: string }>
+    cancel: (jobId: string) => void
 }
 
 interface ElectronAPI {

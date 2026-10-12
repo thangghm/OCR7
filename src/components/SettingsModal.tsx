@@ -64,8 +64,8 @@ export function SettingsModal({
                 setStartWithSystem(settings.startWithSystem)
                 console.log('[SettingsModal] Loaded settings:', settings)
             }
-        } catch (error) {
-            console.error('[SettingsModal] Failed to load settings:', error)
+        } catch {
+            console.warn('[SettingsModal] Failed to load settings')
         } finally {
             setIsLoadingSettings(false)
         }
@@ -77,8 +77,8 @@ export function SettingsModal({
             if (key === 'startWithSystem') setStartWithSystem(value)
             await window.electron?.settings?.set(key, value)
             console.log('[SettingsModal] Setting updated:', key, '=', value)
-        } catch (error) {
-            console.error('[SettingsModal] Failed to update setting:', error)
+        } catch {
+            console.warn('[SettingsModal] Failed to update setting')
         }
     }
 
@@ -89,8 +89,8 @@ export function SettingsModal({
                 setApiModels(models)
                 console.log('[SettingsModal] Loaded models:', models.length)
             }
-        } catch (error) {
-            console.error('[SettingsModal] Failed to load models:', error)
+        } catch {
+            console.warn('[SettingsModal] Failed to load models')
         }
     }
 
@@ -125,9 +125,8 @@ export function SettingsModal({
 
     const handleParse = () => {
         if (curlText.trim()) {
-            console.log('[SettingsModal] Parsing cURL:', curlText)
             const result = parseCURL(curlText)
-            console.log('[SettingsModal] Parse result:', result)
+            console.log('[SettingsModal] Parsed cURL configuration', { isValid: result.isValid, method: result.method })
 
             if (result.isValid) {
                 setParsedCurl(result)
@@ -210,8 +209,8 @@ export function SettingsModal({
             await loadModels()
             onModelsChange?.()  // Notify parent
             handleReset()
-        } catch (error) {
-            console.error('[SettingsModal] Failed to save model:', error)
+        } catch {
+            console.warn('[SettingsModal] Failed to save model')
         } finally {
             setIsLoading(false)
         }
@@ -223,8 +222,8 @@ export function SettingsModal({
             console.log('[SettingsModal] Model deleted:', modelId)
             await loadModels()
             onModelsChange?.()  // Notify parent
-        } catch (error) {
-            console.error('[SettingsModal] Failed to delete model:', error)
+        } catch {
+            console.warn('[SettingsModal] Failed to delete model')
         }
     }
 

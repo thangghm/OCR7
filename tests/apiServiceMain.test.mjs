@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
-import { apiServiceMain } from '../electron/services/APIServiceMain.ts'
+import {
+    APIServiceMain,
+    MAX_API_IMAGE_BYTES,
+    MAX_API_RESPONSE_BYTES,
+    apiServiceMain,
+} from '../electron/services/APIServiceMain.ts'
 import { authCases, endpoint, makeModel, pngBase64, pngDataUrl, responseCases } from './fixtures/ocr.mjs'
 
 beforeEach(t => {
@@ -61,4 +66,60 @@ test('HTTP failure returns an error instead of OCR text', async () => {
     assert.equal(result.success, false)
     assert.equal(result.text, '')
     assert.match(result.error, /401/)
+})
+
+test('external cancellation aborts an in-flight response body', async () => {
+    const controller = new AbortController()
+    fetch.mock.mockImplementation(async () => new Response(new ReadableStream({ start() {} }), {
+        headers: { 'Content-Type': 'application/json' },
+    }))
+    const request = apiServiceMain.recognize(makeModel(), pngDataUrl, undefined, { signal: controller.signal })
+    controller.abort()
+    const result = await request
+    assert.deepEqual(result, { text: '', success: false, error: 'API request cancelled' })
+})
+
+test('timeout remains active while the response body is pending', async () => {
+    fetch.mock.mockImplementation(async () => new Response(new ReadableStream({ start() {} }), {
+        headers: { 'Content-Type': 'application/json' },
+    }))
+    const service = new APIServiceMain()
+    const result = await service.recognize(makeModel(), pngDataUrl, undefined, { timeoutMs: 10 })
+    assert.deepEqual(result, { text: '', success: false, error: 'API request timed out after 10 ms' })
+})
+
+test('rejects declared oversized responses before reading their body', async () => {
+    fetch.mock.mockImplementation(async () => new Response('{}', {
+        headers: { 'Content-Length': String(MAX_API_RESPONSE_BYTES + 1) },
+    }))
+    const result = await apiServiceMain.recognize(makeModel(), pngDataUrl)
+    assert.equal(result.success, false)
+    assert.match(result.error, /10 MB/)
+})
+
+test('rejects images over the API payload limit before fetch', async () => {
+    const oversized = 'A'.repeat(Math.ceil((MAX_API_IMAGE_BYTES + 1) * 4 / 3))
+    const result = await apiServiceMain.recognize(makeModel(), oversized)
+    assert.equal(result.success, false)
+    assert.match(result.error, /20 MB/)
+    assert.equal(fetch.mock.callCount(), 0)
+})
+
+test('logs and returned errors never expose request or provider secrets', async () => {
+    const marker = 'DO_NOT_LOG_SECRET_MARKER'
+    fetch.mock.mockImplementation(async () => new Response(marker, { status: 403 }))
+    const model = makeModel({
+        url: `${endpoint}?token=${marker}`,
+        body: JSON.stringify({ image: '{{file}}', prompt: marker }),
+        authorization: { type: 'Bearer', value: marker, headerName: 'Authorization' },
+    })
+    const result = await apiServiceMain.recognize(model, pngDataUrl)
+    const logText = ['log', 'warn', 'error']
+        .flatMap(level => console[level].mock.calls)
+        .flatMap(call => call.arguments)
+        .map(value => typeof value === 'string' ? value : JSON.stringify(value))
+        .join(' ')
+
+    assert.equal(logText.includes(marker), false)
+    assert.equal(JSON.stringify(result).includes(marker), false)
 })

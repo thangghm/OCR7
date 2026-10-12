@@ -1,47 +1,21 @@
-/**
- * OCR Service
- * 
- * Wrapper for Tesseract.js OCR engine.
- * Provides text extraction from images with progress tracking.
- */
+/** Lifecycle-safe wrapper around the Tesseract worker. */
+import Tesseract from 'tesseract.js'
+import type { RecognizeResult, Worker } from 'tesseract.js'
 
-import Tesseract, { Worker, RecognizeResult } from 'tesseract.js'
-
-// Language code mapping
-// Supports both 2-letter (ISO 639-1) and 3-letter (ISO 639-2/Tesseract) codes
 const LANGUAGE_MAP: Record<string, string> = {
-    'auto': 'eng',
-    'en': 'eng',
-    'eng': 'eng',
-    'vi': 'vie',
-    'vie': 'vie',
-    'ja': 'jpn',
-    'jpn': 'jpn',
-    'ko': 'kor',
-    'kor': 'kor',
-    'zh': 'chi_sim',
-    'chi': 'chi_sim',
-    'zh-tw': 'chi_tra',
-    'chi_tra': 'chi_tra',
-    'fr': 'fra',
-    'fra': 'fra',
-    'de': 'deu',
-    'deu': 'deu',
-    'es': 'spa',
-    'spa': 'spa',
-    'ru': 'rus',
-    'rus': 'rus',
-    'pt': 'por',
-    'por': 'por',
-    'it': 'ita',
-    'ita': 'ita',
-    'th': 'tha',
-    'tha': 'tha',
+    auto: 'eng', en: 'eng', eng: 'eng', vi: 'vie', vie: 'vie',
+    ja: 'jpn', jpn: 'jpn', ko: 'kor', kor: 'kor', zh: 'chi_sim',
+    chi: 'chi_sim', 'zh-tw': 'chi_tra', chi_tra: 'chi_tra',
+    fr: 'fra', fra: 'fra', de: 'deu', deu: 'deu', es: 'spa',
+    spa: 'spa', ru: 'rus', rus: 'rus', pt: 'por', por: 'por',
+    it: 'ita', ita: 'ita', th: 'tha', tha: 'tha',
 }
+
+export const OCR_CANCELLED_MESSAGE = 'OCR was cancelled'
 
 export interface OCRProgress {
     status: string
-    progress: number  // 0-100
+    progress: number
 }
 
 export interface OCRResult {
@@ -49,148 +23,143 @@ export interface OCRResult {
     confidence: number
 }
 
+export interface OCRWorker {
+    recognize: Worker['recognize']
+    terminate: Worker['terminate']
+}
+
 type ProgressCallback = (progress: OCRProgress) => void
+type WorkerFactory = (language: string) => Promise<OCRWorker>
 
-class OCRService {
-    private worker: Worker | null = null
-    private currentLanguage: string = 'eng'
-    private isInitialized: boolean = false
-    private isTerminating: boolean = false
+interface Initialization {
+    generation: number
+    language: string
+    promise: Promise<OCRWorker>
+}
 
-    constructor() {
-        console.log('[OCRService] Created new OCRService instance')
+const defaultWorkerFactory: WorkerFactory = async language => Tesseract.createWorker(language, 1)
+
+export class OCRService {
+    private readonly createWorker: WorkerFactory
+    private worker: OCRWorker | null = null
+    private workerLanguage: string | null = null
+    private initialization: Initialization | null = null
+    private termination: Promise<void> | null = null
+    private generation = 0
+
+    constructor(createWorker: WorkerFactory = defaultWorkerFactory) {
+        this.createWorker = createWorker
     }
 
-    /**
-     * Initialize Tesseract worker with specified language
-     * @param language - Language code (e.g., 'en', 'vi', 'auto')
-     */
     async initializeWorker(language: string = 'auto'): Promise<void> {
+        if (this.termination) await this.termination
         const langCode = LANGUAGE_MAP[language] || 'eng'
-        const oem = 1 // LSTM only
 
-        console.log(`[OCRService] initializeWorker: language=${language}, langCode=${langCode}`)
-
-        // If already initialized with same language, reuse worker
-        if (this.isInitialized && this.currentLanguage === langCode && this.worker) {
-            console.log('[OCRService] initializeWorker: Reusing existing worker')
+        if (this.worker && this.workerLanguage === langCode) return
+        if (this.initialization?.language === langCode && this.initialization.generation === this.generation) {
+            await this.initialization.promise
             return
         }
 
-        // Terminate existing worker if different language
-        if (this.worker) {
-            console.log('[OCRService] initializeWorker: Terminating old worker')
+        if (this.worker || this.initialization) {
             await this.terminate()
+            return this.initializeWorker(language)
         }
 
-        try {
-            console.log('[OCRService] initializeWorker: Creating new worker')
-
-            const workerOptions = {
-                logger: (m: { status: string; progress: number }) => {
-                    console.log('[OCRService] Worker log:', m)
-                }
+        const generation = this.generation
+        const promise = this.createWorker(langCode).then(async worker => {
+            if (generation !== this.generation) {
+                await this.safeTerminate(worker)
+                throw new Error(OCR_CANCELLED_MESSAGE)
             }
+            this.worker = worker
+            this.workerLanguage = langCode
+            return worker
+        }).catch(error => {
+            if (generation !== this.generation || this.isCancellation(error)) {
+                throw new Error(OCR_CANCELLED_MESSAGE)
+            }
+            throw new Error('Failed to initialize OCR engine')
+        }).finally(() => {
+            if (this.initialization?.generation === generation) this.initialization = null
+        })
 
-            this.worker = await Tesseract.createWorker(langCode, oem, workerOptions)
-
-            this.currentLanguage = langCode
-            this.isInitialized = true
-            this.isTerminating = false
-            console.log('[OCRService] initializeWorker: Worker ready')
-        } catch (error) {
-            console.error('[OCRService] initializeWorker: Failed to create worker:', error)
-            throw new Error(`Failed to initialize OCR engine: ${error}`)
-        }
+        this.initialization = { generation, language: langCode, promise }
+        await promise
     }
 
-    /**
-     * Recognize text from image
-     * @param imageData - Base64 encoded image or image URL
-     * @param onProgress - Optional callback for progress updates
-     * @returns OCR result with text and confidence
-     */
     async recognize(
         imageData: string,
-        onProgress?: ProgressCallback
+        onProgress?: ProgressCallback,
+        language: string = 'auto'
     ): Promise<OCRResult> {
-        console.log('[OCRService] recognize: Starting OCR')
-
-        if (!this.worker || !this.isInitialized) {
-            console.log('[OCRService] recognize: Worker not initialized, initializing now')
-            await this.initializeWorker()
-        }
-
-        if (this.isTerminating) {
-            throw new Error('OCR was cancelled')
-        }
+        await this.initializeWorker(language)
+        const worker = this.worker
+        const generation = this.generation
+        if (!worker) throw new Error(OCR_CANCELLED_MESSAGE)
 
         try {
-            // Report starting
             onProgress?.({ status: 'Initializing...', progress: 5 })
-
-            const result: RecognizeResult = await this.worker!.recognize(imageData, {
-                // Progress callback from Tesseract
-            }, {
-                text: true,
-            })
-
-            // Simulate progress updates since Tesseract.js v5 doesn't have inline progress
-            onProgress?.({ status: 'Processing...', progress: 50 })
-
-            if (this.isTerminating) {
-                throw new Error('OCR was cancelled')
+            const result: RecognizeResult = await worker.recognize(imageData, {}, { text: true })
+            if (generation !== this.generation || worker !== this.worker) {
+                throw new Error(OCR_CANCELLED_MESSAGE)
             }
 
             onProgress?.({ status: 'Extracting text...', progress: 90 })
-
             const text = result.data.text.trim()
             const confidence = result.data.confidence
-
-            console.log(`[OCRService] recognize: Complete. Confidence: ${confidence}%, Length: ${text.length}`)
             onProgress?.({ status: 'Complete', progress: 100 })
-
-            return {
-                text,
-                confidence
-            }
+            return { text, confidence }
         } catch (error) {
-            if (this.isTerminating) {
-                console.log('[OCRService] recognize: OCR was cancelled')
-                throw new Error('OCR was cancelled')
+            if (generation !== this.generation || this.isCancellation(error)) {
+                throw new Error(OCR_CANCELLED_MESSAGE)
             }
-            console.error('[OCRService] recognize: Error:', error)
-            throw new Error(`OCR failed: ${error}`)
+            throw new Error('OCR failed')
         }
     }
 
-    /**
-     * Terminate the worker and clean up resources
-     */
-    async terminate(): Promise<void> {
-        console.log('[OCRService] terminate: Cleaning up')
-        this.isTerminating = true
+    terminate(): Promise<void> {
+        if (this.termination) return this.termination
 
-        if (this.worker) {
-            try {
-                await this.worker.terminate()
-                console.log('[OCRService] terminate: Worker terminated')
-            } catch (error) {
-                console.error('[OCRService] terminate: Error terminating worker:', error)
+        this.generation++
+        const worker = this.worker
+        const initialization = this.initialization
+        this.worker = null
+        this.workerLanguage = null
+
+        const operation = (async () => {
+            if (worker) await this.safeTerminate(worker)
+            if (initialization) {
+                try {
+                    await initialization.promise
+                } catch {
+                    // The cancelled initialization terminates its worker before rejecting.
+                }
             }
-            this.worker = null
-        }
+        })()
 
-        this.isInitialized = false
+        const tracked = operation.finally(() => {
+            if (this.termination === tracked) this.termination = null
+        })
+        this.termination = tracked
+        return tracked
     }
 
-    /**
-     * Check if service is ready
-     */
     isReady(): boolean {
-        return this.isInitialized && this.worker !== null && !this.isTerminating
+        return this.worker !== null && this.initialization === null && this.termination === null
+    }
+
+    private async safeTerminate(worker: OCRWorker): Promise<void> {
+        try {
+            await worker.terminate()
+        } catch {
+            // Job identity still blocks stale results if native termination fails.
+        }
+    }
+
+    private isCancellation(error: unknown): boolean {
+        return error instanceof Error && error.message === OCR_CANCELLED_MESSAGE
     }
 }
 
-// Export singleton instance
 export const ocrService = new OCRService()

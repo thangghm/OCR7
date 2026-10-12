@@ -1,9 +1,4 @@
-/**
- * API OCR Service — Main Process
- *
- * Makes HTTP requests to external OCR APIs from the main process
- * to avoid CORS restrictions in the renderer.
- */
+/** External OCR API transport owned by the Electron main process. */
 
 export interface APIModel {
     id: string
@@ -34,238 +29,261 @@ export interface APIResult {
     error?: string
 }
 
+export interface APIRequestOptions {
+    signal?: AbortSignal
+    timeoutMs?: number
+}
+
 type ProgressCallback = (progress: APIProgress) => void
 
-const API_TIMEOUT_MS = 60000 // 60 seconds
+export const API_TIMEOUT_MS = 60_000
+export const MAX_API_IMAGE_BYTES = 20 * 1024 * 1024
+export const MAX_API_RESPONSE_BYTES = 10 * 1024 * 1024
 
-class APIServiceMain {
+class SafeAPIError extends Error {}
+
+export class APIServiceMain {
     async recognize(
         model: APIModel,
         imageData: string,
-        onProgress?: ProgressCallback
+        onProgress?: ProgressCallback,
+        options: APIRequestOptions = {}
     ): Promise<APIResult> {
-        console.log('[APIServiceMain] recognize: Starting API call to', model.name)
+        const startedAt = Date.now()
+        const controller = new AbortController()
+        const timeoutMs = options.timeoutMs ?? API_TIMEOUT_MS
+        let timedOut = false
+
+        const handleExternalAbort = () => controller.abort()
+        options.signal?.addEventListener('abort', handleExternalAbort, { once: true })
+        if (options.signal?.aborted) controller.abort()
+
+        const timeoutId = setTimeout(() => {
+            timedOut = true
+            controller.abort()
+        }, timeoutMs)
 
         try {
             onProgress?.({ status: 'Preparing request...', progress: 10 })
-
             const base64Data = this.extractBase64(imageData)
-            const headers: Record<string, string> = { ...model.headers }
-
-            if (model.authorization && model.authorization.type !== 'None') {
-                const authValue = this.buildAuthHeader(model.authorization)
-                headers[model.authorization.headerName || 'Authorization'] = authValue
+            if (Buffer.byteLength(base64Data, 'base64') > MAX_API_IMAGE_BYTES) {
+                throw new SafeAPIError('Image exceeds the 20 MB API limit')
             }
 
-            if (model.contentType && !headers['Content-Type']) {
+            const headers: Record<string, string> = { ...model.headers }
+            if (model.authorization && model.authorization.type !== 'None') {
+                headers[model.authorization.headerName || 'Authorization'] = this.buildAuthHeader(model.authorization)
+            }
+            if (model.contentType && !this.hasHeader(headers, 'content-type')) {
                 headers['Content-Type'] = model.contentType
             }
-
-            onProgress?.({ status: 'Sending to API...', progress: 30 })
 
             let body: string | null = null
             if (model.body) {
                 body = this.replaceImagePlaceholder(model.body, base64Data)
-
-                if (headers['Content-Type']?.includes('application/json')) {
+                if (this.getHeader(headers, 'content-type')?.includes('application/json')) {
                     try {
                         JSON.parse(body)
                     } catch {
-                        console.error('[APIServiceMain] Invalid JSON body:', body.substring(0, 200))
-                        throw new Error('Invalid JSON in request body')
+                        throw new SafeAPIError('Invalid JSON in request body')
                     }
                 }
             }
 
-            console.log('[APIServiceMain] Request:', model.method, model.url)
-            console.log('[APIServiceMain] Headers:', Object.keys(headers))
-            console.log('[APIServiceMain] Body preview:', body?.substring(0, 300))
-
-            const controller = new AbortController()
-            const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS)
+            onProgress?.({ status: 'Sending to API...', progress: 30 })
+            console.log('[APIServiceMain] recognize: request started', {
+                modelId: model.id,
+                method: model.method,
+                imageBytes: Buffer.byteLength(base64Data, 'base64'),
+            })
 
             const response = await fetch(model.url, {
                 method: model.method,
                 headers,
                 body: body || undefined,
-                signal: controller.signal
+                signal: controller.signal,
             })
 
-            clearTimeout(timeoutId)
-
             onProgress?.({ status: 'Processing response...', progress: 70 })
+            const responseText = await this.readResponseText(response, controller.signal)
+            if (!response.ok) throw new SafeAPIError(`API request failed with status ${response.status}`)
 
-            if (!response.ok) {
-                const errorText = await response.text()
-                console.error('[APIServiceMain] API error:', response.status, errorText)
-                throw new Error(`API error ${response.status}: ${errorText.substring(0, 200)}`)
+            let responseData: unknown
+            try {
+                responseData = JSON.parse(responseText)
+            } catch {
+                throw new SafeAPIError('API returned invalid JSON')
             }
-
-            const responseData = await response.json()
-            console.log('[APIServiceMain] Response received')
 
             onProgress?.({ status: 'Extracting text...', progress: 90 })
-
-            let text: string
-            if (model.responsePath) {
-                console.log('[APIServiceMain] Using response path:', model.responsePath)
-                text = this.extractByPath(responseData, model.responsePath)
-                if (!text) {
-                    console.warn('[APIServiceMain] Custom path empty, falling back')
-                    text = this.extractTextFromResponse(responseData)
-                }
-            } else {
-                text = this.extractTextFromResponse(responseData)
-            }
-
+            let text = model.responsePath ? this.extractByPath(responseData, model.responsePath) : ''
+            if (!text) text = this.extractTextFromResponse(responseData)
             onProgress?.({ status: 'Complete', progress: 100 })
 
+            console.log('[APIServiceMain] recognize: request completed', {
+                modelId: model.id,
+                status: response.status,
+                durationMs: Date.now() - startedAt,
+                responseBytes: Buffer.byteLength(responseText),
+            })
             return { text, success: true }
         } catch (error) {
-            console.error('[APIServiceMain] Error:', error)
-            return {
-                text: '',
-                success: false,
-                error: (error as Error).message
+            let message = 'API request failed'
+            let reason = 'network'
+            if (timedOut) {
+                message = `API request timed out after ${timeoutMs} ms`
+                reason = 'timeout'
+            } else if (options.signal?.aborted) {
+                message = 'API request cancelled'
+                reason = 'cancelled'
+            } else if (error instanceof SafeAPIError) {
+                message = error.message
+                reason = 'validation'
             }
+
+            console.warn('[APIServiceMain] recognize: request failed', {
+                modelId: model.id,
+                reason,
+                durationMs: Date.now() - startedAt,
+            })
+            return { text: '', success: false, error: message }
+        } finally {
+            clearTimeout(timeoutId)
+            options.signal?.removeEventListener('abort', handleExternalAbort)
+        }
+    }
+
+    private async readResponseText(response: Response, signal: AbortSignal): Promise<string> {
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+        const declaredLength = Number(response.headers.get('content-length'))
+        if (Number.isFinite(declaredLength) && declaredLength > MAX_API_RESPONSE_BYTES) {
+            throw new SafeAPIError('API response exceeds the 10 MB limit')
+        }
+        if (!response.body) return ''
+
+        const reader = response.body.getReader()
+        const decoder = new TextDecoder()
+        let byteCount = 0
+        let result = ''
+        const cancelReader = () => { void reader.cancel() }
+        signal.addEventListener('abort', cancelReader, { once: true })
+
+        try {
+            while (true) {
+                const { done, value } = await reader.read()
+                if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+                if (done) break
+                byteCount += value.byteLength
+                if (byteCount > MAX_API_RESPONSE_BYTES) {
+                    await reader.cancel()
+                    throw new SafeAPIError('API response exceeds the 10 MB limit')
+                }
+                result += decoder.decode(value, { stream: true })
+            }
+            return result + decoder.decode()
+        } finally {
+            signal.removeEventListener('abort', cancelReader)
+            reader.releaseLock()
         }
     }
 
     private extractBase64(imageData: string): string {
-        if (imageData.startsWith('data:')) {
-            const commaIndex = imageData.indexOf(',')
-            return commaIndex >= 0 ? imageData.substring(commaIndex + 1) : imageData
-        }
-        return imageData
+        if (!imageData.startsWith('data:')) return imageData
+        const commaIndex = imageData.indexOf(',')
+        return commaIndex >= 0 ? imageData.substring(commaIndex + 1) : imageData
     }
 
     private buildAuthHeader(auth: NonNullable<APIModel['authorization']>): string {
-        switch (auth.type) {
-            case 'Bearer':
-                return `Bearer ${auth.value}`
-            case 'Basic':
-                return `Basic ${auth.value}`
-            case 'API-Key':
-                return auth.value
-            default:
-                return auth.value
-        }
+        if (auth.type === 'Bearer') return `Bearer ${auth.value}`
+        if (auth.type === 'Basic') return `Basic ${auth.value}`
+        return auth.value
     }
 
     private replaceImagePlaceholder(body: string, base64Data: string): string {
-        let result = body
-        if (body.includes('{{base64}}')) {
-            result = result.replace(/\{\{base64\}\}/g, base64Data)
-        }
-        if (body.includes('{{file}}')) {
-            result = result.replace(/\{\{file\}\}/g, `data:image/png;base64,${base64Data}`)
-        }
-        if (body.includes('{{IMG}}')) {
-            result = result.replace(/\{\{IMG\}\}/gi, `data:image/png;base64,${base64Data}`)
-        }
-        return result
+        return body
+            .replace(/\{\{base64\}\}/g, base64Data)
+            .replace(/\{\{file\}\}/g, `data:image/png;base64,${base64Data}`)
+            .replace(/\{\{IMG\}\}/gi, `data:image/png;base64,${base64Data}`)
+    }
+
+    private hasHeader(headers: Record<string, string>, name: string): boolean {
+        return Object.keys(headers).some(key => key.toLowerCase() === name)
+    }
+
+    private getHeader(headers: Record<string, string>, name: string): string | undefined {
+        const key = Object.keys(headers).find(candidate => candidate.toLowerCase() === name)
+        return key ? headers[key] : undefined
     }
 
     private extractByPath(data: unknown, path: string): string {
         const parts = path.split('.')
         let current: unknown = data
-
         for (let i = 0; i < parts.length; i++) {
             const part = parts[i]
             if (current === null || current === undefined) return ''
-
             if (part === '*' && Array.isArray(current)) {
                 const remainingPath = parts.slice(i + 1).join('.')
-                const results = current
+                return current
                     .map(item => remainingPath ? this.extractByPath(item, remainingPath) : String(item))
                     .filter(Boolean)
-                return results.join('\n\n')
+                    .join('\n\n')
             }
-
             if (/^\d+$/.test(part)) {
-                const index = parseInt(part, 10)
-                if (Array.isArray(current)) {
-                    current = current[index]
-                } else {
-                    return ''
-                }
+                if (!Array.isArray(current)) return ''
+                current = current[Number(part)]
             } else {
-                if (typeof current === 'object' && !Array.isArray(current)) {
-                    current = (current as Record<string, unknown>)[part]
-                } else {
-                    return ''
-                }
+                if (typeof current !== 'object' || Array.isArray(current)) return ''
+                current = (current as Record<string, unknown>)[part]
             }
         }
-
         if (typeof current === 'string') return current
-        if (current !== null && current !== undefined) return JSON.stringify(current, null, 2)
-        return ''
+        return current === null || current === undefined ? '' : JSON.stringify(current, null, 2)
     }
 
     private extractTextFromResponse(data: unknown): string {
         if (!data) return ''
         if (typeof data === 'string') return data
-
         if (typeof data === 'object' && !Array.isArray(data)) {
             const obj = data as Record<string, unknown>
-
-            if ('pages' in obj && Array.isArray(obj.pages)) {
+            if (Array.isArray(obj.pages)) {
                 const pages = obj.pages as Array<{ markdown?: string; text?: string; content?: string }>
-                const texts = pages.map(p => p.markdown || p.text || p.content || '').filter(Boolean)
-                if (texts.length > 0) return texts.join('\n\n---\n\n')
+                const texts = pages.map(page => page.markdown || page.text || page.content || '').filter(Boolean)
+                if (texts.length) return texts.join('\n\n---\n\n')
             }
-
-            if ('choices' in obj && Array.isArray(obj.choices)) {
+            if (Array.isArray(obj.choices)) {
                 const choices = obj.choices as Array<{ message?: { content?: string }; text?: string }>
                 if (choices[0]?.message?.content) return choices[0].message.content
                 if (choices[0]?.text) return choices[0].text
             }
-
-            if ('candidates' in obj && Array.isArray(obj.candidates)) {
+            if (Array.isArray(obj.candidates)) {
                 const candidates = obj.candidates as Array<{ content?: { parts?: Array<{ text?: string }> } }>
                 if (candidates[0]?.content?.parts?.[0]?.text) return candidates[0].content.parts[0].text
             }
-
-            if ('content' in obj && Array.isArray(obj.content)) {
+            if (Array.isArray(obj.content)) {
                 const content = obj.content as Array<{ type?: string; text?: string }>
-                const texts = content.filter(c => c.type === 'text' || c.text).map(c => c.text).filter(Boolean) as string[]
-                if (texts.length > 0) return texts.join('\n')
+                const texts = content.filter(item => item.type === 'text' || item.text).map(item => item.text).filter(Boolean)
+                if (texts.length) return texts.join('\n')
             }
-
-            const textFields = ['text', 'content', 'result', 'output', 'extracted_text', 'ocr_text', 'markdown']
-            for (const field of textFields) {
+            for (const field of ['text', 'content', 'result', 'output', 'extracted_text', 'ocr_text', 'markdown']) {
+                const value = obj[field]
+                if (typeof value === 'string' && value.trim()) return value
+            }
+            for (const field of ['data', 'response']) {
                 if (field in obj) {
-                    const value = obj[field]
-                    if (typeof value === 'string' && value.trim()) return value
+                    const nested = this.extractTextFromResponse(obj[field])
+                    if (nested && nested !== JSON.stringify(obj[field])) return nested
                 }
             }
-
-            if ('data' in obj) {
-                const nested = this.extractTextFromResponse(obj.data)
-                if (nested && nested !== JSON.stringify(obj.data)) return nested
-            }
-
-            if ('response' in obj) {
-                const nested = this.extractTextFromResponse(obj.response)
-                if (nested && nested !== JSON.stringify(obj.response)) return nested
-            }
         }
-
         if (Array.isArray(data)) {
-            const texts = data
-                .map(item => {
-                    if (typeof item === 'string') return item
-                    if (typeof item === 'object' && item !== null) {
-                        const o = item as Record<string, unknown>
-                        return (o.text || o.content || o.markdown || '') as string
-                    }
-                    return ''
-                })
-                .filter(Boolean)
-            if (texts.length > 0) return texts.join('\n')
+            const texts = data.map(item => {
+                if (typeof item === 'string') return item
+                if (typeof item !== 'object' || item === null) return ''
+                const obj = item as Record<string, unknown>
+                return obj.text || obj.content || obj.markdown || ''
+            }).filter(Boolean)
+            if (texts.length) return texts.join('\n')
         }
-
         return JSON.stringify(data, null, 2)
     }
 }

@@ -10,6 +10,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Store from 'electron-store'
 import { apiServiceMain } from './services/APIServiceMain'
+import { APIRequestRegistry } from './services/APIRequestRegistry'
 
 // [Main] App initialization: Starting Electron main process
 console.log('[Main] App initialization: Starting Electron main process')
@@ -27,6 +28,7 @@ let overlayWindows: BrowserWindow[] = []
 let isCapturing = false
 let tray: Tray | null = null
 let isQuitting = false
+const apiRequests = new APIRequestRegistry()
 
 // Vite dev server URL (used in development mode)
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL']
@@ -572,10 +574,10 @@ ipcMain.on('capture:region', async (_event, x: number, y: number, width: number,
             mainWindow?.webContents.send('capture:error', 'No screen sources found')
         }
     } catch (error) {
-        console.error('[Main] capture:region: Error:', error)
+        console.error('[Main] capture:region: Capture failed')
         isCapturing = false
         mainWindow?.show()
-        mainWindow?.webContents.send('capture:error', (error as Error).message)
+        mainWindow?.webContents.send('capture:error', error instanceof Error ? error.message : 'Screen capture failed')
     }
 })
 
@@ -618,8 +620,8 @@ ipcMain.handle('settings:set', (_event, key: keyof AppSettings, value: unknown) 
 /**
  * IPC: Call external OCR API from main process (avoids CORS in renderer)
  */
-ipcMain.handle('api:call', async (_event, modelId: string, imageData: string) => {
-    console.log('[Main] IPC api:call: modelId =', modelId)
+ipcMain.handle('api:call', async (event, jobId: string, modelId: string, imageData: string) => {
+    console.log('[Main] IPC api:call: request received', { jobId, modelId })
 
     const models = modelsStore.get('apiModels', [])
     const model = models.find(m => m.id === modelId)
@@ -629,7 +631,21 @@ ipcMain.handle('api:call', async (_event, modelId: string, imageData: string) =>
         return { text: '', success: false, error: `Model not found: ${modelId}` }
     }
 
-    return await apiServiceMain.recognize(model, imageData)
+    const controller = apiRequests.start(event.sender.id, jobId)
+    const cancelWhenRendererCloses = () => apiRequests.cancelOwner(event.sender.id)
+    event.sender.once('destroyed', cancelWhenRendererCloses)
+
+    try {
+        return await apiServiceMain.recognize(model, imageData, undefined, { signal: controller.signal })
+    } finally {
+        event.sender.removeListener('destroyed', cancelWhenRendererCloses)
+        apiRequests.finish(event.sender.id, jobId, controller)
+    }
+})
+
+ipcMain.on('api:cancel', (event, jobId: string) => {
+    if (!apiRequests.cancel(event.sender.id, jobId)) return
+    console.log('[Main] IPC api:cancel: Cancelling request', { jobId })
 })
 
 /**

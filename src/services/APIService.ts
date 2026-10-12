@@ -36,7 +36,7 @@ class APIService {
         imageData: string,
         onProgress?: ProgressCallback
     ): Promise<APIResult> {
-        console.log('[APIService] recognize: Starting API call to', model.name)
+        console.log('[APIService] recognize: Starting API call', { modelId: model.id, method: model.method })
 
         try {
             onProgress?.({ status: 'Preparing request...', progress: 10 })
@@ -71,16 +71,13 @@ class APIService {
                         // Parse and re-stringify to ensure valid JSON
                         JSON.parse(body)
                     } catch {
-                        console.error('[APIService] Invalid JSON body:', body.substring(0, 200))
+                        console.warn('[APIService] recognize: Invalid JSON body')
                         throw new Error('Invalid JSON in request body')
                     }
                 }
             }
 
-            console.log('[APIService] recognize: Making request to', model.url)
-            console.log('[APIService] recognize: Method:', model.method)
-            console.log('[APIService] recognize: Headers:', headers)
-            console.log('[APIService] recognize: Body preview:', body?.substring(0, 300))
+            console.log('[APIService] recognize: Sending request', { modelId: model.id, method: model.method })
 
             // Make the API request
             const response = await fetch(model.url, {
@@ -92,9 +89,9 @@ class APIService {
             onProgress?.({ status: 'Processing response...', progress: 70 })
 
             if (!response.ok) {
-                const errorText = await response.text()
-                console.error('[APIService] recognize: API error:', response.status, errorText)
-                throw new Error(`API error ${response.status}: ${errorText.substring(0, 200)}`)
+                await response.body?.cancel()
+                console.warn('[APIService] recognize: API request failed', { modelId: model.id, status: response.status })
+                throw new Error(`API error ${response.status}`)
             }
 
             const responseData = await response.json()
@@ -123,7 +120,7 @@ class APIService {
             }
 
         } catch (error) {
-            console.error('[APIService] recognize: Error:', error)
+            console.warn('[APIService] recognize: Request failed', { modelId: model.id })
             return {
                 text: '',
                 success: false,

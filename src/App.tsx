@@ -6,7 +6,8 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Header, ControlBar, ProgressBar, ResultArea, ActionBar, SettingsModal } from './components'
-import { ocrService, OCRProgress } from './services/OCRService'
+import { ocrService, OCR_CANCELLED_MESSAGE, OCRProgress } from './services/OCRService'
+import { OCRJobController, OCRJobEngine } from './services/OCRJobController'
 import './App.css'
 
 type TextCase = 'none' | 'sentence' | 'upper' | 'lower'
@@ -32,6 +33,8 @@ function App() {
     const fileInputRef = useRef<HTMLInputElement>(null)
     const languageRef = useRef(language)
     const modelRef = useRef(model)
+    const jobControllerRef = useRef<OCRJobController | null>(null)
+    if (!jobControllerRef.current) jobControllerRef.current = new OCRJobController()
 
     // Keep refs in sync with state
     useEffect(() => {
@@ -51,7 +54,13 @@ function App() {
         console.log('[App] processImageWithOCR: Starting OCR processing')
         const currentLanguage = languageRef.current
         const currentModel = modelRef.current
-        console.log('[App] processImageWithOCR: Using language:', currentLanguage, 'model:', currentModel)
+        const engine: OCRJobEngine = currentModel !== 'tesseract' && currentModel.startsWith('model_') ? 'api' : 'tesseract'
+        const jobs = jobControllerRef.current!
+        const { job, replaced } = jobs.begin(engine)
+
+        if (replaced?.engine === 'api') window.electron.api.cancel(replaced.id)
+        if (replaced?.engine === 'tesseract') void ocrService.terminate()
+        console.log('[App] processImageWithOCR: Job started', { jobId: job.id, engine })
 
         try {
             setIsProcessing(true)
@@ -60,13 +69,16 @@ function App() {
             setResultText('')
 
             // Check if using API model or Tesseract
-            if (currentModel !== 'tesseract' && currentModel.startsWith('model_')) {
+            if (engine === 'api') {
                 // API Model - call via main process to avoid CORS
                 console.log('[App] processImageWithOCR: Using API model via main process')
                 setProgress(10)
                 setStatusText('Sending to API...')
 
-                const result = await window.electron.api.call(currentModel, imageData) as { text: string; success: boolean; error?: string }
+                jobs.markRunning(job.id)
+                const result = await window.electron.api.call(job.id, currentModel, imageData)
+
+                if (!jobs.isCurrent(job.id)) return
 
                 if (!result.success) {
                     throw new Error(result.error || 'API call failed')
@@ -79,30 +91,35 @@ function App() {
             } else {
                 // Tesseract OCR
                 console.log('[App] processImageWithOCR: Using Tesseract')
-                await ocrService.initializeWorker(currentLanguage)
-
                 const result = await ocrService.recognize(imageData, (prog: OCRProgress) => {
-                    console.log('[App] OCR Progress:', prog)
+                    if (!jobs.isCurrent(job.id)) return
+                    jobs.markRunning(job.id)
                     setProgress(prog.progress)
                     setStatusText(prog.status)
-                })
+                }, currentLanguage)
+
+                if (!jobs.isCurrent(job.id)) return
 
                 console.log('[App] processImageWithOCR: Complete, confidence:', result.confidence)
                 setOriginalText(result.text)
                 setResultText(result.text)
             }
 
+            if (!jobs.complete(job.id)) return
             setActiveCase('none')  // Reset to no formatting
             setIsProcessing(false)
             setProgress(100)
             setStatusText('')
 
         } catch (error) {
-            console.error('[App] processImageWithOCR: Error:', error)
-            if ((error as Error).message === 'OCR was cancelled') {
+            if (!jobs.isCurrent(job.id)) return
+            jobs.fail(job.id)
+            const message = error instanceof Error ? error.message : 'OCR failed'
+            console.warn('[App] processImageWithOCR: Job failed', { jobId: job.id, engine })
+            if (message === OCR_CANCELLED_MESSAGE || message === 'API request cancelled') {
                 setResultText('')
             } else {
-                setResultText(`Error: ${(error as Error).message}`)
+                setResultText(`Error: ${message}`)
             }
             setIsProcessing(false)
             setProgress(0)
@@ -120,17 +137,21 @@ function App() {
         }
 
         const handleCaptureError = (error: string) => {
-            console.error('[App] Capture error:', error)
+            console.warn('[App] Capture failed')
             setResultText(`Capture error: ${error}`)
         }
 
-        window.electron?.capture?.onComplete(handleCaptureComplete)
-        window.electron?.capture?.onError(handleCaptureError)
+        const unsubscribeComplete = window.electron?.capture?.onComplete(handleCaptureComplete)
+        const unsubscribeError = window.electron?.capture?.onError(handleCaptureError)
 
         // Cleanup on unmount
         return () => {
             console.log('[App] useEffect cleanup: Terminating OCR service')
-            ocrService.terminate()
+            unsubscribeComplete?.()
+            unsubscribeError?.()
+            const cancelled = jobControllerRef.current?.cancelActive()
+            if (cancelled?.engine === 'api') window.electron.api.cancel(cancelled.id)
+            void ocrService.terminate()
         }
     }, [processImageWithOCR])
 
@@ -187,7 +208,7 @@ function App() {
             return
         }
 
-        console.log('[App] handleFileChange: File selected:', file.name, file.type)
+        console.log('[App] handleFileChange: File selected', { type: file.type, size: file.size })
 
         // Validate file type
         const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/bmp', 'image/webp']
@@ -226,7 +247,12 @@ function App() {
 
     const handleStopClick = async () => {
         console.log('[App] handleStopClick: Stopping processing')
-        await ocrService.terminate()
+        const jobs = jobControllerRef.current!
+        const cancelled = jobs.cancelActive()
+        if (!cancelled) return
+        if (cancelled.engine === 'api') window.electron.api.cancel(cancelled.id)
+        if (cancelled.engine === 'tesseract') await ocrService.terminate()
+        jobs.settleCancellation()
         setIsProcessing(false)
         setProgress(0)
         setStatusText('')

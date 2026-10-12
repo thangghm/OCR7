@@ -55,8 +55,8 @@ export function ControlBar({
                 const models = await window.electron.models.list()
                 setApiModels(models as APIModelData[])
                 console.log('[ControlBar] Loaded API models:', models.length)
-            } catch (error) {
-                console.error('[ControlBar] Failed to load models:', error)
+            } catch {
+                console.warn('[ControlBar] Failed to load models')
             }
         }
         loadModels()
