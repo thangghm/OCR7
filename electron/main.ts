@@ -5,12 +5,16 @@
  * and sets up IPC handlers for communication with the Renderer process.
  */
 
-import { app, BrowserWindow, ipcMain, desktopCapturer, screen, Tray, Menu } from 'electron'
+import { app, BrowserWindow, ipcMain, desktopCapturer, screen, Tray, Menu, safeStorage } from 'electron'
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Store from 'electron-store'
+import type { AppSettings } from '../shared/contracts'
+import { registerAppIpc } from './ipc/registerAppIpc'
 import { apiServiceMain } from './services/APIServiceMain'
 import { APIRequestRegistry } from './services/APIRequestRegistry'
+import { encodeMigrationBackup, ModelRepository } from './services/ModelRepository'
 
 // [Main] App initialization: Starting Electron main process
 console.log('[Main] App initialization: Starting Electron main process')
@@ -33,36 +37,6 @@ const apiRequests = new APIRequestRegistry()
 // Vite dev server URL (used in development mode)
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL']
 
-// Settings store
-interface AppSettings {
-    ocrQuality: 'fast' | 'best'
-    closeAfterCopy: boolean
-    startWithSystem: boolean
-}
-
-// API Model interface (same as src/types/apiModel.ts)
-interface APIModel {
-    id: string
-    name: string
-    url: string
-    method: string
-    headers: Record<string, string>
-    body: string | null
-    authorization: {
-        type: 'Bearer' | 'Basic' | 'API-Key' | 'None'
-        value: string
-        headerName: string
-    } | null
-    contentType: string | null
-    imagePlaceholder: 'file' | 'base64' | null
-    responsePath: string | null
-    createdAt: number
-}
-
-interface ModelsStore {
-    apiModels: APIModel[]
-}
-
 const store = new Store<AppSettings>({
     defaults: {
         ocrQuality: 'fast',
@@ -71,15 +45,14 @@ const store = new Store<AppSettings>({
     }
 })
 
-const modelsStore = new Store<ModelsStore>({
+const modelsStore = new Store<Record<string, unknown>>({
     name: 'api-models',
     defaults: {
         apiModels: []
     }
 })
 
-console.log('[Main] Settings store initialized with:', store.store)
-console.log('[Main] Models store initialized with:', modelsStore.store.apiModels.length, 'models')
+console.log('[Main] Settings store initialized')
 
 // ----------------------------
 // Single Instance Lock
@@ -314,351 +287,106 @@ function closeAllOverlays(): void {
     overlayWindows = []
 }
 
-// ----------------------------
-// IPC Handlers
-// ----------------------------
-
-/**
- * IPC: ping-pong test handler
- * Used to verify IPC communication between Main and Renderer
- */
-ipcMain.handle('ping', () => {
-    console.log('[Main] IPC ping: Received ping from Renderer')
-    return 'pong'
-})
-
-/**
- * IPC: Window minimize handler
- */
-ipcMain.on('window:minimize', () => {
-    console.log('[Main] IPC window:minimize: Minimizing window')
-    mainWindow?.minimize()
-})
-
-/**
- * IPC: Window expand/collapse toggle handler
- * Toggles window height between 280 (collapsed) and 500 (expanded)
- */
-ipcMain.on('window:expand', () => {
-    if (!mainWindow) return
-    const [, height] = mainWindow.getSize()
-    if (height <= 300) {
-        console.log('[Main] IPC window:expand: Expanding window to 450x500')
-        mainWindow.setSize(450, 500)
-    } else {
-        console.log('[Main] IPC window:expand: Collapsing window to 450x280')
-        mainWindow.setSize(450, 280)
-    }
-})
-
-/**
- * IPC: Window close handler
- * Hides the window into the system tray instead of quitting.
- */
-ipcMain.on('window:close', () => {
-    console.log('[Main] IPC window:close: Hiding window to tray')
+function startCapture(): void {
+    console.log('[Main] startCapture: Starting screen capture')
     mainWindow?.hide()
-})
+    setTimeout(() => createOverlayWindows(), 100)
+}
 
-// ----------------------------
-// API Models IPC Handlers
-// ----------------------------
-
-/**
- * IPC: Get all API models
- */
-ipcMain.handle('models:list', () => {
-    console.log('[Main] IPC models:list: Getting all models')
-    return modelsStore.get('apiModels', [])
-})
-
-/**
- * IPC: Add new API model
- */
-ipcMain.handle('models:add', (_event, modelData: Omit<APIModel, 'id' | 'createdAt'>) => {
-    console.log('[Main] IPC models:add: Adding model:', modelData.name)
-
-    const models = modelsStore.get('apiModels', [])
-    const newModel: APIModel = {
-        ...modelData,
-        id: `model_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        createdAt: Date.now()
-    }
-
-    models.push(newModel)
-    modelsStore.set('apiModels', models)
-
-    console.log('[Main] IPC models:add: Model added, total:', models.length)
-    return newModel
-})
-
-/**
- * IPC: Delete API model
- */
-ipcMain.handle('models:delete', (_event, modelId: string) => {
-    console.log('[Main] IPC models:delete: Deleting model:', modelId)
-
-    const models = modelsStore.get('apiModels', [])
-    const filtered = models.filter(m => m.id !== modelId)
-    modelsStore.set('apiModels', filtered)
-
-    console.log('[Main] IPC models:delete: Model deleted, remaining:', filtered.length)
-    return filtered
-})
-
-/**
- * IPC: Get single API model
- */
-ipcMain.handle('models:get', (_event, modelId: string) => {
-    console.log('[Main] IPC models:get: Getting model:', modelId)
-
-    const models = modelsStore.get('apiModels', [])
-    return models.find(m => m.id === modelId) || null
-})
-
-/**
- * IPC: Update existing API model
- */
-ipcMain.handle('models:update', (_event, modelId: string, modelData: Omit<APIModel, 'id' | 'createdAt'>) => {
-    console.log('[Main] IPC models:update: Updating model:', modelId)
-
-    const models = modelsStore.get('apiModels', [])
-    const index = models.findIndex(m => m.id === modelId)
-
-    if (index === -1) {
-        console.error('[Main] IPC models:update: Model not found:', modelId)
-        return null
-    }
-
-    const updatedModel: APIModel = {
-        ...models[index],
-        ...modelData,
-        id: modelId, // Keep original ID
-        createdAt: models[index].createdAt // Keep original creation time
-    }
-
-    models[index] = updatedModel
-    modelsStore.set('apiModels', models)
-
-    console.log('[Main] IPC models:update: Model updated successfully')
-    return updatedModel
-})
-
-// ----------------------------
-// Capture IPC Handlers
-// ----------------------------
-
-/**
- * IPC: Start screen capture
- * Hides main window and opens overlay for region selection
- */
-ipcMain.on('capture:start', () => {
-    console.log('[Main] IPC capture:start: Starting screen capture')
-    mainWindow?.hide()
-
-    // Small delay to ensure main window is hidden before capture
-    setTimeout(() => {
-        createOverlayWindows()
-    }, 100)
-})
-
-/**
- * IPC: Cancel capture
- * Closes overlay and shows main window
- */
-ipcMain.on('capture:cancel', () => {
-    console.log('[Main] IPC capture:cancel: Canceling capture')
+function cancelCapture(): void {
+    console.log('[Main] cancelCapture: Cancelling screen capture')
     closeAllOverlays()
     mainWindow?.show()
-})
+}
 
-/**
- * IPC: Select region and capture
- * Captures the selected region of the screen (supports multi-monitor)
- */
-ipcMain.on('capture:region', async (_event, x: number, y: number, width: number, height: number) => {
-    console.log('[Main] IPC capture:region: Capturing region (global coords)', { x, y, width, height })
+async function captureRegion(x: number, y: number, width: number, height: number): Promise<void> {
+    console.log('[Main] captureRegion: Capturing region', { x, y, width, height })
 
     try {
         isCapturing = true
-        // Close all overlays first (so they're not in the capture)
         closeAllOverlays()
-
-        // Small delay to ensure overlay is gone
         await new Promise(resolve => setTimeout(resolve, 150))
 
-        // Get all displays to find which one contains the selection
         const displays = screen.getAllDisplays()
-        console.log('[Main] capture:region: Found', displays.length, 'displays')
-
-        // Find the display that contains the selection start point
         let targetDisplayIndex = 0
-        const targetDisplay = displays.find((d, idx) => {
-            const { x: dx, y: dy, width: dw, height: dh } = d.bounds
-            const contains = x >= dx && x < dx + dw && y >= dy && y < dy + dh
-            if (contains) {
-                targetDisplayIndex = idx
-                console.log('[Main] capture:region: Selection is on display', idx)
-            }
+        const targetDisplay = displays.find((display, index) => {
+            const { x: displayX, y: displayY, width: displayWidth, height: displayHeight } = display.bounds
+            const contains = x >= displayX && x < displayX + displayWidth
+                && y >= displayY && y < displayY + displayHeight
+            if (contains) targetDisplayIndex = index
             return contains
         }) || displays[0]
 
-        console.log('[Main] capture:region: Target display:', targetDisplayIndex, targetDisplay.bounds)
-
-        // Get sources - each display usually has its own source
+        if (!targetDisplay) throw new Error('No display found')
         const sources = await desktopCapturer.getSources({
             types: ['screen'],
             thumbnailSize: {
                 width: targetDisplay.bounds.width,
-                height: targetDisplay.bounds.height
-            }
+                height: targetDisplay.bounds.height,
+            },
         })
+        if (!sources.length) throw new Error('No screen sources found')
 
-        console.log('[Main] capture:region: Got', sources.length, 'sources')
-        sources.forEach((s, i) => {
-            console.log(`[Main] capture:region: Source ${i}: ${s.name}, display_id=${s.display_id}`)
-        })
+        const source = sources.find(candidate => candidate.display_id === String(targetDisplay.id))
+            ?? sources[targetDisplayIndex]
+            ?? sources[0]
+        const thumbnail = source.thumbnail
+        const thumbnailSize = thumbnail.getSize()
+        const cropX = Math.max(0, Math.min(x - targetDisplay.bounds.x, thumbnailSize.width - 1))
+        const cropY = Math.max(0, Math.min(y - targetDisplay.bounds.y, thumbnailSize.height - 1))
+        const cropWidth = Math.min(width, thumbnailSize.width - cropX)
+        const cropHeight = Math.min(height, thumbnailSize.height - cropY)
+        const croppedImage = thumbnail.crop({ x: cropX, y: cropY, width: cropWidth, height: cropHeight })
 
-        if (sources.length > 0) {
-            // Find the source matching target display
-            // On Windows, display_id might match display.id, or sources are ordered by display
-            let source = sources[0]
-
-            // Try to match by display_id first
-            const matchingSource = sources.find(s => s.display_id === String(targetDisplay.id))
-            if (matchingSource) {
-                source = matchingSource
-                console.log('[Main] capture:region: Found matching source by display_id')
-            } else if (sources.length > 1 && targetDisplayIndex < sources.length) {
-                // Fallback: try matching by index (displays and sources often share same order)
-                source = sources[targetDisplayIndex]
-                console.log('[Main] capture:region: Using source by index:', targetDisplayIndex)
-            }
-
-            const thumbnail = source.thumbnail
-            console.log('[Main] capture:region: Thumbnail size:', thumbnail.getSize())
-
-            // Calculate crop coordinates relative to the TARGET DISPLAY (not global)
-            const cropX = x - targetDisplay.bounds.x
-            const cropY = y - targetDisplay.bounds.y
-
-            console.log('[Main] capture:region: Cropping at (relative to display)', { cropX, cropY, width, height })
-
-            // Safety bounds check
-            const thumbSize = thumbnail.getSize()
-            const safeCropX = Math.max(0, Math.min(cropX, thumbSize.width - 1))
-            const safeCropY = Math.max(0, Math.min(cropY, thumbSize.height - 1))
-            const safeCropWidth = Math.min(width, thumbSize.width - safeCropX)
-            const safeCropHeight = Math.min(height, thumbSize.height - safeCropY)
-
-            console.log('[Main] capture:region: Safe crop bounds:', { safeCropX, safeCropY, safeCropWidth, safeCropHeight })
-
-            // Crop the thumbnail to the selected region
-            const croppedImage = thumbnail.crop({
-                x: safeCropX,
-                y: safeCropY,
-                width: safeCropWidth,
-                height: safeCropHeight
-            })
-            const imageDataUrl = croppedImage.toDataURL()
-
-            console.log('[Main] capture:region: Image captured, size:', croppedImage.getSize())
-
-            // Send captured image to main window
-            mainWindow?.show()
-            mainWindow?.webContents.send('capture:complete', imageDataUrl)
-            isCapturing = false
-        } else {
-            console.error('[Main] capture:region: No screen sources found')
-            mainWindow?.show()
-            mainWindow?.webContents.send('capture:error', 'No screen sources found')
-        }
-    } catch (error) {
-        console.error('[Main] capture:region: Capture failed')
-        isCapturing = false
         mainWindow?.show()
-        mainWindow?.webContents.send('capture:error', error instanceof Error ? error.message : 'Screen capture failed')
+        mainWindow?.webContents.send('capture:complete', croppedImage.toDataURL())
+        console.log('[Main] captureRegion: Image captured', { imageSize: croppedImage.getSize() })
+    } catch {
+        console.error('[Main] captureRegion: Capture failed')
+        mainWindow?.show()
+        mainWindow?.webContents.send('capture:error', 'Screen capture failed')
+    } finally {
+        isCapturing = false
     }
-})
+}
 
-// ----------------------------
-// Settings IPC Handlers
-// ----------------------------
-
-/**
- * IPC: Get all settings
- */
-ipcMain.handle('settings:get', () => {
-    console.log('[Main] IPC settings:get')
-    return store.store
-})
-
-/**
- * Applies the start-with-system login item setting.
- */
 function applyStartWithSystem(): void {
     const enabled = store.get('startWithSystem', false)
     console.log('[Main] applyStartWithSystem:', enabled)
     app.setLoginItemSettings({
         openAtLogin: enabled,
-        path: process.execPath
+        path: process.execPath,
     })
 }
 
-/**
- * IPC: Set a specific setting
- */
-ipcMain.handle('settings:set', (_event, key: keyof AppSettings, value: unknown) => {
-    console.log('[Main] IPC settings:set:', key, '=', value)
-    store.set(key, value as AppSettings[keyof AppSettings])
-    if (key === 'startWithSystem') {
-        applyStartWithSystem()
+function createModelRepository(): ModelRepository {
+    const secretProtector = {
+        isAvailable: () => safeStorage.isEncryptionAvailable(),
+        encrypt: (value: string) => safeStorage.encryptString(value).toString('base64'),
+        decrypt: (value: string) => safeStorage.decryptString(Buffer.from(value, 'base64')),
     }
-    return store.store
-})
+    const repository = new ModelRepository(
+        {
+            read: () => modelsStore.store,
+            replace: value => { modelsStore.store = value as Record<string, unknown> },
+        },
+        secretProtector,
+        snapshot => {
+            const backupPath = `${modelsStore.path}.backup-v1-${Date.now()}.enc`
+            const encrypted = encodeMigrationBackup(snapshot, secretProtector)
+            writeFileSync(backupPath, encrypted, { encoding: 'utf8', flag: 'wx' })
+            console.log('[Main] createModelRepository: Migration backup created')
+        },
+    )
+    repository.initialize()
+    return repository
+}
 
-/**
- * IPC: Call external OCR API from main process (avoids CORS in renderer)
- */
-ipcMain.handle('api:call', async (event, jobId: string, modelId: string, imageData: string) => {
-    console.log('[Main] IPC api:call: request received', { jobId, modelId })
-
-    const models = modelsStore.get('apiModels', [])
-    const model = models.find(m => m.id === modelId)
-
-    if (!model) {
-        console.error('[Main] IPC api:call: Model not found:', modelId)
-        return { text: '', success: false, error: `Model not found: ${modelId}` }
-    }
-
-    const controller = apiRequests.start(event.sender.id, jobId)
-    const cancelWhenRendererCloses = () => apiRequests.cancelOwner(event.sender.id)
-    event.sender.once('destroyed', cancelWhenRendererCloses)
-
-    try {
-        return await apiServiceMain.recognize(model, imageData, undefined, { signal: controller.signal })
-    } finally {
-        event.sender.removeListener('destroyed', cancelWhenRendererCloses)
-        apiRequests.finish(event.sender.id, jobId, controller)
-    }
-})
-
-ipcMain.on('api:cancel', (event, jobId: string) => {
-    if (!apiRequests.cancel(event.sender.id, jobId)) return
-    console.log('[Main] IPC api:cancel: Cancelling request', { jobId })
-})
-
-/**
- * IPC: Close window (for close-after-copy feature)
- * Hides the window into the system tray instead of quitting.
- */
-ipcMain.on('window:closeAfterCopy', () => {
-    console.log('[Main] IPC window:closeAfterCopy')
-    if (store.get('closeAfterCopy')) {
-        mainWindow?.hide()
-    }
-})
-
+function toggleMainWindowSize(): void {
+    if (!mainWindow) return
+    const [, height] = mainWindow.getSize()
+    mainWindow.setSize(450, height <= 300 ? 500 : 280)
+}
 // ----------------------------
 // App Lifecycle Events
 // ----------------------------
@@ -688,6 +416,32 @@ app.whenReady().then(() => {
     app.setAppUserModelId('com.ocr7.app')
     app.setName('OCR7')
     applyStartWithSystem()
+    const modelRepository = createModelRepository()
+    registerAppIpc({
+        ipcMain,
+        getMainWindow: () => mainWindow,
+        getOverlayWindows: () => [...overlayWindows],
+        minimizeMainWindow: () => mainWindow?.minimize(),
+        toggleMainWindowSize,
+        hideMainWindow: () => mainWindow?.hide(),
+        startCapture,
+        cancelCapture,
+        captureRegion,
+        closeAfterCopy: () => {
+            if (store.get('closeAfterCopy')) mainWindow?.hide()
+        },
+        settings: {
+            get: () => store.store,
+            set: (key, value) => {
+                store.set(key, value)
+                return store.store
+            },
+        },
+        models: modelRepository,
+        apiRequests,
+        apiService: apiServiceMain,
+        applyStartWithSystem,
+    })
     createWindow()
     if (!tray) createTray()
 })

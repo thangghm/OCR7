@@ -1,184 +1,77 @@
-/**
- * Electron Preload Script
- * 
- * This script runs in a sandboxed context and exposes a safe API
- * to the Renderer process via contextBridge.
- * 
- * SECURITY NOTE:
- * - Never expose the entire ipcRenderer or any Node.js APIs directly.
- * - Only expose specific, validated functions.
- */
-
 import { contextBridge, ipcRenderer } from 'electron'
+import type {
+    APIModelEditorData,
+    APIModelInput,
+    APIModelSummary,
+    APIRecognitionResult,
+    AppErrorCode,
+    AppSettingKey,
+    AppSettings,
+    ElectronAPI,
+    IPCResult,
+} from '../shared/contracts'
 import { subscribeToIpc, Unsubscribe } from './ipcSubscription'
 
-console.log('[Preload] Initializing preload script')
+class BridgeError extends Error {
+    constructor(public readonly code: AppErrorCode, message: string) {
+        super(message)
+        this.name = 'BridgeError'
+    }
+}
 
-// Expose protected methods to the Renderer process
-contextBridge.exposeInMainWorld('electron', {
-    /**
-     * Test IPC communication with ping-pong
-     * @returns Promise resolving to 'pong'
-     */
-    ping: async (): Promise<string> => {
-        console.log('[Preload] ping: Sending ping to Main process')
-        const response = await ipcRenderer.invoke('ping')
-        console.log('[Preload] ping: Received response:', response)
-        return response
-    },
+function unwrap<T>(result: IPCResult<T>): T {
+    if (result.ok) return result.value
+    throw new BridgeError(result.error.code, result.error.message)
+}
 
-    /**
-     * Window Controls
-     */
-    minimize: (): void => {
-        console.log('[Preload] minimize: Sending minimize command')
-        ipcRenderer.send('window:minimize')
-    },
+async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
+    const result = await ipcRenderer.invoke(channel, ...args) as IPCResult<T>
+    if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') {
+        throw new BridgeError('INTERNAL_ERROR', 'Invalid response from the main process')
+    }
+    return unwrap(result)
+}
 
-    expand: (): void => {
-        console.log('[Preload] expand: Sending expand command')
-        ipcRenderer.send('window:expand')
-    },
+const electronApi: ElectronAPI = {
+    ping: () => invoke<string>('ping'),
+    minimize: () => ipcRenderer.send('window:minimize'),
+    expand: () => ipcRenderer.send('window:expand'),
+    close: () => ipcRenderer.send('window:close'),
 
-    close: (): void => {
-        console.log('[Preload] close: Sending close command')
-        ipcRenderer.send('window:close')
-    },
-
-    /**
-     * Screen Capture API
-     */
     capture: {
-        /**
-         * Start screen capture - opens overlay for region selection
-         */
-        start: (): void => {
-            console.log('[Preload] capture.start: Starting screen capture')
-            ipcRenderer.send('capture:start')
-        },
-
-        /**
-         * Select region to capture
-         */
-        selectRegion: (x: number, y: number, width: number, height: number): void => {
-            console.log('[Preload] capture.selectRegion:', { x, y, width, height })
+        start: () => ipcRenderer.send('capture:start'),
+        selectRegion: (x: number, y: number, width: number, height: number) => {
             ipcRenderer.send('capture:region', x, y, width, height)
         },
-
-        /**
-         * Cancel capture and return to main window
-         */
-        cancel: (): void => {
-            console.log('[Preload] capture.cancel: Canceling capture')
-            ipcRenderer.send('capture:cancel')
-        },
-
-        /**
-         * Listen for capture complete event
-         */
-        onComplete: (callback: (imageData: string) => void): Unsubscribe => {
-            console.log('[Preload] capture.onComplete: Registering callback')
-            return subscribeToIpc(ipcRenderer, 'capture:complete', callback)
-        },
-
-        /**
-         * Listen for capture error event
-         */
-        onError: (callback: (error: string) => void): Unsubscribe => {
-            console.log('[Preload] capture.onError: Registering callback')
-            return subscribeToIpc(ipcRenderer, 'capture:error', callback)
-        }
+        cancel: () => ipcRenderer.send('capture:cancel'),
+        onComplete: (callback: (imageData: string) => void): Unsubscribe =>
+            subscribeToIpc(ipcRenderer, 'capture:complete', callback),
+        onError: (callback: (error: string) => void): Unsubscribe =>
+            subscribeToIpc(ipcRenderer, 'capture:error', callback),
     },
 
-    /**
-     * Settings API
-     */
     settings: {
-        /**
-         * Get all settings
-         */
-        get: async (): Promise<{ ocrQuality: 'fast' | 'best'; closeAfterCopy: boolean; startWithSystem: boolean }> => {
-            console.log('[Preload] settings.get: Getting settings')
-            return await ipcRenderer.invoke('settings:get')
-        },
-
-        /**
-         * Set a specific setting
-         */
-        set: async (key: string, value: unknown): Promise<{ ocrQuality: 'fast' | 'best'; closeAfterCopy: boolean; startWithSystem: boolean }> => {
-            console.log('[Preload] settings.set:', key, '=', value)
-            return await ipcRenderer.invoke('settings:set', key, value)
-        }
+        get: () => invoke<AppSettings>('settings:get'),
+        set: <K extends AppSettingKey>(key: K, value: AppSettings[K]) =>
+            invoke<AppSettings>('settings:set', key, value),
     },
 
-    /**
-     * API Models API
-     */
     models: {
-        /**
-         * Get all API models
-         */
-        list: async (): Promise<unknown[]> => {
-            console.log('[Preload] models.list: Getting all models')
-            return await ipcRenderer.invoke('models:list')
-        },
-
-        /**
-         * Add a new API model
-         */
-        add: async (modelData: unknown): Promise<unknown> => {
-            console.log('[Preload] models.add: Adding model')
-            return await ipcRenderer.invoke('models:add', modelData)
-        },
-
-        /**
-         * Delete an API model
-         */
-        delete: async (modelId: string): Promise<unknown[]> => {
-            console.log('[Preload] models.delete: Deleting model:', modelId)
-            return await ipcRenderer.invoke('models:delete', modelId)
-        },
-
-        /**
-         * Get a single API model
-         */
-        get: async (modelId: string): Promise<unknown> => {
-            console.log('[Preload] models.get: Getting model:', modelId)
-            return await ipcRenderer.invoke('models:get', modelId)
-        },
-
-        /**
-         * Update an existing API model
-         */
-        update: async (modelId: string, modelData: unknown): Promise<unknown> => {
-            console.log('[Preload] models.update: Updating model:', modelId)
-            return await ipcRenderer.invoke('models:update', modelId, modelData)
-        }
+        list: () => invoke<APIModelSummary[]>('models:list'),
+        add: (model: APIModelInput) => invoke<APIModelSummary>('models:add', model),
+        update: (id: string, model: APIModelInput) =>
+            invoke<APIModelSummary>('models:update', id, model),
+        delete: (id: string) => invoke<APIModelSummary[]>('models:delete', id),
+        get: (id: string) => invoke<APIModelEditorData | null>('models:get', id),
     },
 
-    /**
-     * API call from main process (avoids CORS)
-     */
     api: {
-        call: async (jobId: string, modelId: string, imageData: string): Promise<unknown> => {
-            console.log('[Preload] api.call: Starting request', { jobId, modelId })
-            return await ipcRenderer.invoke('api:call', jobId, modelId, imageData)
-        },
-
-        cancel: (jobId: string): void => {
-            console.log('[Preload] api.cancel:', jobId)
-            ipcRenderer.send('api:cancel', jobId)
-        }
+        call: (jobId: string, modelId: string, imageData: string) =>
+            invoke<APIRecognitionResult>('api:call', jobId, modelId, imageData),
+        cancel: (jobId: string) => ipcRenderer.send('api:cancel', jobId),
     },
 
-    /**
-     * Close window after copy (if setting is enabled)
-     */
-    closeAfterCopy: (): void => {
-        console.log('[Preload] closeAfterCopy: Requesting close')
-        ipcRenderer.send('window:closeAfterCopy')
-    }
-})
+    closeAfterCopy: () => ipcRenderer.send('window:closeAfterCopy'),
+}
 
-console.log('[Preload] Preload script initialized successfully')
-
+contextBridge.exposeInMainWorld('electron', electronApi)

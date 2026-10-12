@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+    decodeMigrationBackup,
+    encodeMigrationBackup,
+    ModelRepository,
+} from '../electron/services/ModelRepository.ts'
+
+const legacyModel = (overrides = {}) => ({
+    id: 'model_fixture',
+    name: 'Fixture model',
+    url: 'https://example.test/ocr',
+    method: 'POST',
+    headers: {},
+    body: '{"image":"{{file}}"}',
+    authorization: { type: 'Bearer', value: 'legacy-secret', headerName: 'Authorization' },
+    contentType: 'application/json',
+    imagePlaceholder: 'file',
+    responsePath: 'text',
+    createdAt: 10,
+    ...overrides,
+})
+
+const input = (secret, overrides = {}) => ({
+    name: 'Fixture model',
+    url: 'https://example.test/ocr',
+    method: 'POST',
+    headers: {},
+    body: '{"image":"{{file}}"}',
+    authorization: { type: 'Bearer', headerName: 'Authorization', secret },
+    contentType: 'application/json',
+    imagePlaceholder: 'file',
+    responsePath: 'text',
+    ...overrides,
+})
+
+class MemoryStore {
+    constructor(value) { this.value = structuredClone(value) }
+    read() { return structuredClone(this.value) }
+    replace(value) { this.value = structuredClone(value) }
+}
+
+const protector = {
+    isAvailable: () => true,
+    encrypt: value => `protected:${Buffer.from(value).toString('base64')}`,
+    decrypt: value => Buffer.from(value.slice('protected:'.length), 'base64').toString(),
+}
+
+function repository(store, backups = []) {
+    return new ModelRepository(store, protector, snapshot => backups.push(structuredClone(snapshot)), () => 20, () => 'model_new')
+}
+
+test('legacy migration backs up data, encrypts credentials, and never exposes them in list or edit DTOs', () => {
+    const store = new MemoryStore({ apiModels: [legacyModel()] })
+    const backups = []
+    const models = repository(store, backups)
+    models.initialize()
+
+    assert.deepEqual(backups, [{ apiModels: [legacyModel()] }])
+    assert.equal(store.value.schemaVersion, 2)
+    assert.equal(JSON.stringify(store.value).includes('legacy-secret'), false)
+    assert.deepEqual(models.list(), [{
+        id: 'model_fixture',
+        name: 'Fixture model',
+        method: 'POST',
+        endpointHost: 'example.test',
+        hasSecret: true,
+        createdAt: 10,
+    }])
+    const editor = models.getEditorData('model_fixture')
+    assert.equal(editor.authorization.hasSecret, true)
+    assert.equal(JSON.stringify(editor).includes('legacy-secret'), false)
+    assert.equal(models.getRuntimeModel('model_fixture').authorization.value, 'legacy-secret')
+})
+
+test('edit credential supports explicit keep, replace, and remove states', () => {
+    const store = new MemoryStore({ apiModels: [legacyModel()] })
+    const models = repository(store)
+    models.initialize()
+
+    models.update('model_fixture', input({ action: 'keep' }, { name: 'Kept' }))
+    assert.equal(models.getRuntimeModel('model_fixture').authorization.value, 'legacy-secret')
+
+    models.update('model_fixture', input({ action: 'replace', value: 'replacement-secret' }))
+    assert.equal(models.getRuntimeModel('model_fixture').authorization.value, 'replacement-secret')
+
+    models.update('model_fixture', input({ action: 'remove' }))
+    assert.equal(models.getEditorData('model_fixture').authorization.hasSecret, false)
+    assert.equal(models.getRuntimeModel('model_fixture').authorization, null)
+})
+
+test('migration failure preserves legacy data for recovery', () => {
+    const original = { apiModels: [legacyModel()] }
+    const store = new MemoryStore(original)
+    const unavailable = { isAvailable: () => false, encrypt: () => '', decrypt: () => '' }
+    const models = new ModelRepository(store, unavailable, () => assert.fail('backup cannot run without encryption'))
+
+    assert.throws(() => models.initialize(), error => error.code === 'STORAGE_UNAVAILABLE')
+    assert.deepEqual(store.value, original)
+})
+
+test('encrypted migration backup can be recovered by the same OS protector', () => {
+    const snapshot = { apiModels: [legacyModel()] }
+    const payload = encodeMigrationBackup(snapshot, protector)
+    assert.equal(payload.includes('legacy-secret'), false)
+    assert.deepEqual(decodeMigrationBackup(payload, protector), snapshot)
+})
+
+test('decrypt failure is explicit and does not rewrite the stored credential', () => {
+    const store = new MemoryStore({ apiModels: [legacyModel()] })
+    const models = repository(store)
+    models.initialize()
+    const before = structuredClone(store.value)
+    const broken = new ModelRepository(store, {
+        ...protector,
+        decrypt: () => { throw new Error('synthetic failure') },
+    }, () => {})
+    broken.initialize()
+
+    assert.throws(() => broken.getRuntimeModel('model_fixture'), error => error.code === 'SECRET_DECRYPT_FAILED')
+    assert.deepEqual(store.value, before)
+})
+
+test('schema v2 models without authorization reload without another migration', () => {
+    const store = new MemoryStore({ apiModels: [legacyModel({ authorization: null })] })
+    const models = repository(store)
+    models.initialize()
+    const migrated = structuredClone(store.value)
+    const reloaded = repository(store)
+    reloaded.initialize()
+
+    assert.equal(reloaded.list()[0].hasSecret, false)
+    assert.deepEqual(store.value, migrated)
+})

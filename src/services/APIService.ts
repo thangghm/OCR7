@@ -5,17 +5,11 @@
  * Supports {{base64}} and {{file}} placeholders for image data.
  */
 
-import { APIModel } from '../types/apiModel'
+import type { APIModel, APIRecognitionResult } from '../../shared/contracts.ts'
 
 export interface APIProgress {
     status: string
     progress: number  // 0-100
-}
-
-export interface APIResult {
-    text: string
-    success: boolean
-    error?: string
 }
 
 type ProgressCallback = (progress: APIProgress) => void
@@ -35,7 +29,7 @@ class APIService {
         model: APIModel,
         imageData: string,
         onProgress?: ProgressCallback
-    ): Promise<APIResult> {
+    ): Promise<APIRecognitionResult> {
         console.log('[APIService] recognize: Starting API call', { modelId: model.id, method: model.method })
 
         try {
@@ -119,12 +113,12 @@ class APIService {
                 success: true
             }
 
-        } catch (error) {
+        } catch {
             console.warn('[APIService] recognize: Request failed', { modelId: model.id })
             return {
                 text: '',
                 success: false,
-                error: (error as Error).message
+                error: { code: 'NETWORK_ERROR', message: 'API request failed' }
             }
         }
     }

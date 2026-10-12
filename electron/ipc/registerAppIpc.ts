@@ -1,0 +1,171 @@
+import type {
+    BrowserWindow,
+    IpcMain,
+    IpcMainEvent,
+    IpcMainInvokeEvent,
+} from 'electron'
+import type { AppSettings, IPCResult } from '../../shared/contracts.ts'
+import { err, ok } from '../../shared/contracts.ts'
+import {
+    ContractValidationError,
+    validateCaptureRegion,
+    validateImageData,
+    validateJobId,
+    validateModelId,
+    validateSettingUpdate,
+} from '../../shared/validation.ts'
+import type { APIRequestRegistry } from '../services/APIRequestRegistry'
+import type { APIServiceMain } from '../services/APIServiceMain'
+import { ModelRepository, ModelRepositoryError } from '../services/ModelRepository.ts'
+import { canUseIpc } from './security.ts'
+import type { IpcCapability } from './security.ts'
+
+interface SettingsAccess {
+    get(): AppSettings
+    set<K extends keyof AppSettings>(key: K, value: AppSettings[K]): AppSettings
+}
+
+interface RegisterAppIpcOptions {
+    ipcMain: IpcMain
+    getMainWindow: () => BrowserWindow | null
+    getOverlayWindows: () => BrowserWindow[]
+    minimizeMainWindow: () => void
+    toggleMainWindowSize: () => void
+    hideMainWindow: () => void
+    startCapture: () => void
+    cancelCapture: () => void
+    captureRegion: (x: number, y: number, width: number, height: number) => Promise<void>
+    closeAfterCopy: () => void
+    settings: SettingsAccess
+    models: ModelRepository
+    apiRequests: APIRequestRegistry
+    apiService: APIServiceMain
+    applyStartWithSystem: () => void
+}
+
+type HandlerDisposer = () => void
+
+function toError(error: unknown): IPCResult<never> {
+    if (error instanceof ContractValidationError) return err('INVALID_REQUEST', error.message)
+    if (error instanceof ModelRepositoryError) return err(error.code, error.message)
+    console.warn('[IPC] handler failed', { reason: 'internal' })
+    return err('INTERNAL_ERROR', 'The operation could not be completed')
+}
+
+function senderContext(
+    event: IpcMainEvent | IpcMainInvokeEvent,
+    getMainWindow: () => BrowserWindow | null,
+    getOverlayWindows: () => BrowserWindow[],
+) {
+    return {
+        senderId: event.sender.id,
+        senderFrameId: event.senderFrame?.routingId ?? -1,
+        mainFrameId: event.sender.mainFrame.routingId,
+        mainWindowSenderId: getMainWindow()?.webContents.id ?? null,
+        overlaySenderIds: new Set(getOverlayWindows().map(window => window.webContents.id)),
+    }
+}
+
+function authorized(
+    event: IpcMainEvent | IpcMainInvokeEvent,
+    capability: IpcCapability,
+    options: RegisterAppIpcOptions,
+): boolean {
+    const allowed = canUseIpc(capability, senderContext(event, options.getMainWindow, options.getOverlayWindows))
+    if (!allowed) console.warn('[IPC] rejected sender', { capability })
+    return allowed
+}
+
+export function registerAppIpc(options: RegisterAppIpcOptions): HandlerDisposer {
+    const { ipcMain } = options
+    const handledChannels: string[] = []
+    const listeners: Array<{ channel: string; listener: (event: IpcMainEvent, ...args: unknown[]) => void }> = []
+
+    const handle = <T>(
+        channel: string,
+        capability: IpcCapability,
+        handler: (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<T> | T,
+    ) => {
+        ipcMain.handle(channel, async (event, ...args): Promise<IPCResult<T>> => {
+            if (!authorized(event, capability, options)) return err('FORBIDDEN', 'IPC sender is not allowed')
+            try {
+                return ok(await handler(event, ...args))
+            } catch (error) {
+                return toError(error)
+            }
+        })
+        handledChannels.push(channel)
+    }
+
+    const on = (
+        channel: string,
+        capability: IpcCapability,
+        listener: (event: IpcMainEvent, ...args: unknown[]) => void,
+    ) => {
+        const secured = (event: IpcMainEvent, ...args: unknown[]) => {
+            if (!authorized(event, capability, options)) return
+            try {
+                listener(event, ...args)
+            } catch {
+                console.warn('[IPC] event rejected', { channel, reason: 'invalid-request' })
+            }
+        }
+        ipcMain.on(channel, secured)
+        listeners.push({ channel, listener: secured })
+    }
+
+    handle('ping', 'main', () => 'pong')
+    on('window:minimize', 'main', () => options.minimizeMainWindow())
+    on('window:expand', 'main', () => options.toggleMainWindowSize())
+    on('window:close', 'main', () => options.hideMainWindow())
+    on('window:closeAfterCopy', 'main', () => options.closeAfterCopy())
+
+    handle('settings:get', 'main', () => options.settings.get())
+    handle('settings:set', 'main', (_event, key, value) => {
+        const update = validateSettingUpdate(key, value)
+        const settings = options.settings.set(update.key, update.value)
+        if (update.key === 'startWithSystem') options.applyStartWithSystem()
+        return settings
+    })
+
+    handle('models:list', 'main', () => options.models.list())
+    handle('models:get', 'main', (_event, id) => options.models.getEditorData(validateModelId(id)))
+    handle('models:add', 'main', (_event, model) => options.models.add(model))
+    handle('models:update', 'main', (_event, id, model) => options.models.update(validateModelId(id), model))
+    handle('models:delete', 'main', (_event, id) => options.models.delete(validateModelId(id)))
+
+    on('capture:start', 'main', () => options.startCapture())
+    on('capture:cancel', 'overlay', () => options.cancelCapture())
+    on('capture:region', 'overlay', (_event, ...args) => {
+        const region = validateCaptureRegion(args)
+        void options.captureRegion(region.x, region.y, region.width, region.height)
+    })
+
+    handle('api:call', 'main', async (event, jobIdValue, modelIdValue, imageValue) => {
+        const jobId = validateJobId(jobIdValue)
+        const modelId = validateModelId(modelIdValue)
+        const imageData = validateImageData(imageValue)
+        const model = options.models.getRuntimeModel(modelId)
+        if (!model) throw new ModelRepositoryError('NOT_FOUND', 'API model was not found')
+
+        const controller = options.apiRequests.start(event.sender.id, jobId)
+        const cancelWhenRendererCloses = () => options.apiRequests.cancelOwner(event.sender.id)
+        event.sender.once('destroyed', cancelWhenRendererCloses)
+        try {
+            return await options.apiService.recognize(model, imageData, undefined, { signal: controller.signal })
+        } finally {
+            event.sender.removeListener('destroyed', cancelWhenRendererCloses)
+            options.apiRequests.finish(event.sender.id, jobId, controller)
+        }
+    })
+
+    on('api:cancel', 'main', (event, jobIdValue) => {
+        const jobId = validateJobId(jobIdValue)
+        options.apiRequests.cancel(event.sender.id, jobId)
+    })
+
+    return () => {
+        for (const channel of handledChannels) ipcMain.removeHandler(channel)
+        for (const { channel, listener } of listeners) ipcMain.removeListener(channel, listener)
+    }
+}

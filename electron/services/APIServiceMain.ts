@@ -1,32 +1,10 @@
 /** External OCR API transport owned by the Electron main process. */
 
-export interface APIModel {
-    id: string
-    name: string
-    url: string
-    method: string
-    headers: Record<string, string>
-    body: string | null
-    authorization: {
-        type: 'Bearer' | 'Basic' | 'API-Key' | 'None'
-        value: string
-        headerName: string
-    } | null
-    contentType: string | null
-    imagePlaceholder: 'file' | 'base64' | null
-    responsePath: string | null
-    createdAt: number
-}
+import type { APIModel, APIRecognitionResult, AppErrorCode } from '../../shared/contracts.ts'
 
 export interface APIProgress {
     status: string
     progress: number
-}
-
-export interface APIResult {
-    text: string
-    success: boolean
-    error?: string
 }
 
 export interface APIRequestOptions {
@@ -40,7 +18,14 @@ export const API_TIMEOUT_MS = 60_000
 export const MAX_API_IMAGE_BYTES = 20 * 1024 * 1024
 export const MAX_API_RESPONSE_BYTES = 10 * 1024 * 1024
 
-class SafeAPIError extends Error {}
+class SafeAPIError extends Error {
+    readonly code: AppErrorCode
+
+    constructor(code: AppErrorCode, message: string) {
+        super(message)
+        this.code = code
+    }
+}
 
 export class APIServiceMain {
     async recognize(
@@ -48,7 +33,7 @@ export class APIServiceMain {
         imageData: string,
         onProgress?: ProgressCallback,
         options: APIRequestOptions = {}
-    ): Promise<APIResult> {
+    ): Promise<APIRecognitionResult> {
         const startedAt = Date.now()
         const controller = new AbortController()
         const timeoutMs = options.timeoutMs ?? API_TIMEOUT_MS
@@ -67,7 +52,7 @@ export class APIServiceMain {
             onProgress?.({ status: 'Preparing request...', progress: 10 })
             const base64Data = this.extractBase64(imageData)
             if (Buffer.byteLength(base64Data, 'base64') > MAX_API_IMAGE_BYTES) {
-                throw new SafeAPIError('Image exceeds the 20 MB API limit')
+                throw new SafeAPIError('LIMIT_EXCEEDED', 'Image exceeds the 20 MB API limit')
             }
 
             const headers: Record<string, string> = { ...model.headers }
@@ -85,7 +70,7 @@ export class APIServiceMain {
                     try {
                         JSON.parse(body)
                     } catch {
-                        throw new SafeAPIError('Invalid JSON in request body')
+                        throw new SafeAPIError('INVALID_REQUEST', 'Invalid JSON in request body')
                     }
                 }
             }
@@ -106,13 +91,13 @@ export class APIServiceMain {
 
             onProgress?.({ status: 'Processing response...', progress: 70 })
             const responseText = await this.readResponseText(response, controller.signal)
-            if (!response.ok) throw new SafeAPIError(`API request failed with status ${response.status}`)
+            if (!response.ok) throw new SafeAPIError('PROVIDER_ERROR', `API request failed with status ${response.status}`)
 
             let responseData: unknown
             try {
                 responseData = JSON.parse(responseText)
             } catch {
-                throw new SafeAPIError('API returned invalid JSON')
+                throw new SafeAPIError('RESPONSE_INVALID', 'API returned invalid JSON')
             }
 
             onProgress?.({ status: 'Extracting text...', progress: 90 })
@@ -128,15 +113,19 @@ export class APIServiceMain {
             })
             return { text, success: true }
         } catch (error) {
+            let errorCode: AppErrorCode = 'NETWORK_ERROR'
             let message = 'API request failed'
             let reason = 'network'
             if (timedOut) {
+                errorCode = 'TIMEOUT'
                 message = `API request timed out after ${timeoutMs} ms`
                 reason = 'timeout'
             } else if (options.signal?.aborted) {
+                errorCode = 'CANCELLED'
                 message = 'API request cancelled'
                 reason = 'cancelled'
             } else if (error instanceof SafeAPIError) {
+                errorCode = error.code
                 message = error.message
                 reason = 'validation'
             }
@@ -146,7 +135,7 @@ export class APIServiceMain {
                 reason,
                 durationMs: Date.now() - startedAt,
             })
-            return { text: '', success: false, error: message }
+            return { text: '', success: false, error: { code: errorCode, message } }
         } finally {
             clearTimeout(timeoutId)
             options.signal?.removeEventListener('abort', handleExternalAbort)
@@ -157,7 +146,7 @@ export class APIServiceMain {
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
         const declaredLength = Number(response.headers.get('content-length'))
         if (Number.isFinite(declaredLength) && declaredLength > MAX_API_RESPONSE_BYTES) {
-            throw new SafeAPIError('API response exceeds the 10 MB limit')
+            throw new SafeAPIError('LIMIT_EXCEEDED', 'API response exceeds the 10 MB limit')
         }
         if (!response.body) return ''
 
@@ -176,7 +165,7 @@ export class APIServiceMain {
                 byteCount += value.byteLength
                 if (byteCount > MAX_API_RESPONSE_BYTES) {
                     await reader.cancel()
-                    throw new SafeAPIError('API response exceeds the 10 MB limit')
+                    throw new SafeAPIError('LIMIT_EXCEEDED', 'API response exceeds the 10 MB limit')
                 }
                 result += decoder.decode(value, { stream: true })
             }

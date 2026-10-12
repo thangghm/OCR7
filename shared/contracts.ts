@@ -1,0 +1,160 @@
+export type OCRJobId = string
+export type OCRJobEngine = 'tesseract' | 'api'
+export type OCRJobState = 'idle' | 'initializing' | 'running' | 'cancelling' | 'success' | 'error'
+
+export interface OCRResult {
+    text: string
+    confidence: number
+}
+
+export type AppErrorCode =
+    | 'INVALID_REQUEST'
+    | 'FORBIDDEN'
+    | 'NOT_FOUND'
+    | 'STORAGE_UNAVAILABLE'
+    | 'MIGRATION_FAILED'
+    | 'SECRET_DECRYPT_FAILED'
+    | 'NETWORK_ERROR'
+    | 'TIMEOUT'
+    | 'CANCELLED'
+    | 'PROVIDER_ERROR'
+    | 'RESPONSE_INVALID'
+    | 'LIMIT_EXCEEDED'
+    | 'INTERNAL_ERROR'
+
+export interface AppError {
+    code: AppErrorCode
+    message: string
+}
+
+export type IPCResult<T> =
+    | { ok: true; value: T }
+    | { ok: false; error: AppError }
+
+export const ok = <T>(value: T): IPCResult<T> => ({ ok: true, value })
+export const err = (code: AppErrorCode, message: string): IPCResult<never> => ({
+    ok: false,
+    error: { code, message },
+})
+
+export interface AppSettings {
+    ocrQuality: 'fast' | 'best'
+    closeAfterCopy: boolean
+    startWithSystem: boolean
+}
+
+export type AppSettingKey = keyof AppSettings
+
+export type AuthorizationType = 'Bearer' | 'Basic' | 'API-Key' | 'None'
+export type ImagePlaceholder = 'file' | 'base64' | null
+
+export interface APIAuthorization {
+    type: AuthorizationType
+    value: string
+    headerName: string
+}
+
+/** Full model used only inside the main process. */
+export interface APIModel {
+    id: string
+    name: string
+    url: string
+    method: string
+    headers: Record<string, string>
+    body: string | null
+    authorization: APIAuthorization | null
+    contentType: string | null
+    imagePlaceholder: ImagePlaceholder
+    responsePath: string | null
+    createdAt: number
+}
+
+/** Safe list item. It intentionally contains no request body, headers, URL, or secret. */
+export interface APIModelSummary {
+    id: string
+    name: string
+    method: string
+    endpointHost: string
+    hasSecret: boolean
+    createdAt: number
+}
+
+export interface APIModelEditorAuthorization {
+    type: AuthorizationType
+    headerName: string
+    hasSecret: boolean
+}
+
+/** Editable configuration returned to the renderer without credential material. */
+export interface APIModelEditorData {
+    id: string
+    name: string
+    url: string
+    method: string
+    headers: Record<string, string>
+    body: string | null
+    authorization: APIModelEditorAuthorization | null
+    contentType: string | null
+    imagePlaceholder: ImagePlaceholder
+    responsePath: string | null
+    createdAt: number
+}
+
+export type SecretChange =
+    | { action: 'keep' }
+    | { action: 'replace'; value: string }
+    | { action: 'remove' }
+
+export interface APIModelInputAuthorization {
+    type: AuthorizationType
+    headerName: string
+    secret: SecretChange
+}
+
+export interface APIModelInput {
+    name: string
+    url: string
+    method: string
+    headers: Record<string, string>
+    body: string | null
+    authorization: APIModelInputAuthorization | null
+    contentType: string | null
+    imagePlaceholder: ImagePlaceholder
+    responsePath: string | null
+}
+
+export interface APIRecognitionResult {
+    text: string
+    success: boolean
+    error?: AppError
+}
+
+export interface ElectronAPI {
+    ping: () => Promise<string>
+    minimize: () => void
+    expand: () => void
+    close: () => void
+    capture: {
+        start: () => void
+        selectRegion: (x: number, y: number, width: number, height: number) => void
+        cancel: () => void
+        onComplete: (callback: (imageData: string) => void) => () => void
+        onError: (callback: (error: string) => void) => () => void
+    }
+    settings: {
+        get: () => Promise<AppSettings>
+        set: <K extends AppSettingKey>(key: K, value: AppSettings[K]) => Promise<AppSettings>
+    }
+    models: {
+        list: () => Promise<APIModelSummary[]>
+        add: (data: APIModelInput) => Promise<APIModelSummary>
+        update: (id: string, data: APIModelInput) => Promise<APIModelSummary>
+        delete: (id: string) => Promise<APIModelSummary[]>
+        get: (id: string) => Promise<APIModelEditorData | null>
+    }
+    api: {
+        call: (jobId: OCRJobId, modelId: string, imageData: string) => Promise<APIRecognitionResult>
+        cancel: (jobId: OCRJobId) => void
+    }
+    closeAfterCopy: () => void
+}

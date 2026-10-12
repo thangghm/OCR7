@@ -1,6 +1,9 @@
 /** Lifecycle-safe wrapper around the Tesseract worker. */
 import Tesseract from 'tesseract.js'
 import type { RecognizeResult, Worker } from 'tesseract.js'
+import type { OCRResult } from '../../shared/contracts.ts'
+
+export type { OCRResult } from '../../shared/contracts.ts'
 
 const LANGUAGE_MAP: Record<string, string> = {
     auto: 'eng', en: 'eng', eng: 'eng', vi: 'vie', vie: 'vie',
@@ -16,11 +19,6 @@ export const OCR_CANCELLED_MESSAGE = 'OCR was cancelled'
 export interface OCRProgress {
     status: string
     progress: number
-}
-
-export interface OCRResult {
-    text: string
-    confidence: number
 }
 
 export interface OCRWorker {

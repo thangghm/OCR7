@@ -7,14 +7,8 @@
  */
 
 import { useState, useEffect } from 'react'
+import type { APIModelSummary } from '../../shared/contracts'
 import './ControlBar.css'
-
-interface APIModelData {
-    id: string
-    name: string
-    url: string
-    method: string
-}
 
 interface ControlBarProps {
     language: string
@@ -46,14 +40,14 @@ export function ControlBar({
     onLanguageChange,
     onModelChange
 }: ControlBarProps) {
-    const [apiModels, setApiModels] = useState<APIModelData[]>([])
+    const [apiModels, setApiModels] = useState<APIModelSummary[]>([])
 
     // Load API models on mount and when modelsVersion changes
     useEffect(() => {
         const loadModels = async () => {
             try {
                 const models = await window.electron.models.list()
-                setApiModels(models as APIModelData[])
+                setApiModels(models)
                 console.log('[ControlBar] Loaded API models:', models.length)
             } catch {
                 console.warn('[ControlBar] Failed to load models')

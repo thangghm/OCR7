@@ -81,7 +81,8 @@ function App() {
                 if (!jobs.isCurrent(job.id)) return
 
                 if (!result.success) {
-                    throw new Error(result.error || 'API call failed')
+                    if (result.error?.code === 'CANCELLED') throw new Error(OCR_CANCELLED_MESSAGE)
+                    throw new Error(result.error?.message || 'API call failed')
                 }
 
                 console.log('[App] processImageWithOCR: API Complete')
@@ -116,7 +117,7 @@ function App() {
             jobs.fail(job.id)
             const message = error instanceof Error ? error.message : 'OCR failed'
             console.warn('[App] processImageWithOCR: Job failed', { jobId: job.id, engine })
-            if (message === OCR_CANCELLED_MESSAGE || message === 'API request cancelled') {
+            if (message === OCR_CANCELLED_MESSAGE) {
                 setResultText('')
             } else {
                 setResultText(`Error: ${message}`)

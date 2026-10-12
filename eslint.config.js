@@ -4,7 +4,7 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 
-const tsFiles = ['src/**/*.{ts,tsx}', 'electron/**/*.ts', 'vite.config.ts']
+const tsFiles = ['src/**/*.{ts,tsx}', 'electron/**/*.ts', 'shared/**/*.ts', 'vite.config.ts']
 
 export default [
     {
@@ -25,7 +25,7 @@ export default [
         },
     },
     {
-        files: ['electron/**/*.ts', 'vite.config.ts', 'eslint.config.js', 'scripts/**/*.cjs', 'tests/**/*.mjs'],
+        files: ['electron/**/*.ts', 'shared/**/*.ts', 'vite.config.ts', 'eslint.config.js', 'scripts/**/*.cjs', 'tests/**/*.mjs'],
         languageOptions: { globals: globals.node },
     },
     { linterOptions: { reportUnusedDisableDirectives: 'error' } },

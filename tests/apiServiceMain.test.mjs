@@ -56,7 +56,7 @@ test('invalid JSON fails before sending a request', async () => {
     const result = await apiServiceMain.recognize(makeModel({ body: '{broken' }), pngDataUrl)
     assert.equal(result.success, false)
     assert.equal(result.text, '')
-    assert.match(result.error, /Invalid JSON/)
+    assert.deepEqual(result.error, { code: 'INVALID_REQUEST', message: 'Invalid JSON in request body' })
     assert.equal(fetch.mock.callCount(), 0)
 })
 
@@ -65,7 +65,7 @@ test('HTTP failure returns an error instead of OCR text', async () => {
     const result = await apiServiceMain.recognize(makeModel(), pngDataUrl)
     assert.equal(result.success, false)
     assert.equal(result.text, '')
-    assert.match(result.error, /401/)
+    assert.deepEqual(result.error, { code: 'PROVIDER_ERROR', message: 'API request failed with status 401' })
 })
 
 test('external cancellation aborts an in-flight response body', async () => {
@@ -76,7 +76,11 @@ test('external cancellation aborts an in-flight response body', async () => {
     const request = apiServiceMain.recognize(makeModel(), pngDataUrl, undefined, { signal: controller.signal })
     controller.abort()
     const result = await request
-    assert.deepEqual(result, { text: '', success: false, error: 'API request cancelled' })
+    assert.deepEqual(result, {
+        text: '',
+        success: false,
+        error: { code: 'CANCELLED', message: 'API request cancelled' },
+    })
 })
 
 test('timeout remains active while the response body is pending', async () => {
@@ -85,7 +89,11 @@ test('timeout remains active while the response body is pending', async () => {
     }))
     const service = new APIServiceMain()
     const result = await service.recognize(makeModel(), pngDataUrl, undefined, { timeoutMs: 10 })
-    assert.deepEqual(result, { text: '', success: false, error: 'API request timed out after 10 ms' })
+    assert.deepEqual(result, {
+        text: '',
+        success: false,
+        error: { code: 'TIMEOUT', message: 'API request timed out after 10 ms' },
+    })
 })
 
 test('rejects declared oversized responses before reading their body', async () => {
@@ -94,14 +102,16 @@ test('rejects declared oversized responses before reading their body', async () 
     }))
     const result = await apiServiceMain.recognize(makeModel(), pngDataUrl)
     assert.equal(result.success, false)
-    assert.match(result.error, /10 MB/)
+    assert.equal(result.error.code, 'LIMIT_EXCEEDED')
+    assert.match(result.error.message, /10 MB/)
 })
 
 test('rejects images over the API payload limit before fetch', async () => {
     const oversized = 'A'.repeat(Math.ceil((MAX_API_IMAGE_BYTES + 1) * 4 / 3))
     const result = await apiServiceMain.recognize(makeModel(), oversized)
     assert.equal(result.success, false)
-    assert.match(result.error, /20 MB/)
+    assert.equal(result.error.code, 'LIMIT_EXCEEDED')
+    assert.match(result.error.message, /20 MB/)
     assert.equal(fetch.mock.callCount(), 0)
 })
 

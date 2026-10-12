@@ -11,7 +11,7 @@
 
 import { useState, useEffect } from 'react'
 import { parseCURL, ParsedCURL, findImagePlaceholder } from '../utils/curlParser'
-import { APIModel } from '../types/apiModel'
+import type { APIModelInput, APIModelSummary } from '../../shared/contracts'
 import './SettingsModal.css'
 
 interface SettingsModalProps {
@@ -31,7 +31,7 @@ export function SettingsModal({
     const [curlText, setCurlText] = useState('')
     const [parsedCurl, setParsedCurl] = useState<ParsedCURL | null>(null)
     const [parseError, setParseError] = useState('')
-    const [apiModels, setApiModels] = useState<APIModel[]>([])
+    const [apiModels, setApiModels] = useState<APIModelSummary[]>([])
     const [isLoading, setIsLoading] = useState(false)
 
     // General settings
@@ -45,6 +45,9 @@ export function SettingsModal({
     const [editBody, setEditBody] = useState('')
     const [editAuthType, setEditAuthType] = useState<'Bearer' | 'Basic' | 'API-Key' | 'None'>('Bearer')
     const [editAuthValue, setEditAuthValue] = useState('')
+    const [editAuthHeaderName, setEditAuthHeaderName] = useState('Authorization')
+    const [hasStoredSecret, setHasStoredSecret] = useState(false)
+    const [removeStoredSecret, setRemoveStoredSecret] = useState(false)
     const [editResponsePath, setEditResponsePath] = useState('')  // e.g. "pages.0.markdown"
 
     // Load settings and models when modal opens
@@ -117,8 +120,14 @@ export function SettingsModal({
             setParseError('')
             setModelName('')
             setCurlText('')
+            setEditingModelId(null)
+            setHasStoredSecret(false)
+            setRemoveStoredSecret(false)
         } else {
             // Enter add mode
+            setEditingModelId(null)
+            setHasStoredSecret(false)
+            setRemoveStoredSecret(false)
             setIsAdding(true)
         }
     }
@@ -149,10 +158,14 @@ export function SettingsModal({
                 if (result.authorization) {
                     setEditAuthType(result.authorization.type)
                     setEditAuthValue(result.authorization.value)
+                    setEditAuthHeaderName(result.authorization.headerName)
                 } else {
                     setEditAuthType('None')
                     setEditAuthValue('')
+                    setEditAuthHeaderName('Authorization')
                 }
+                setHasStoredSecret(false)
+                setRemoveStoredSecret(false)
             } else {
                 setParsedCurl(null)
                 setParseError(result.error || 'Invalid cURL command')
@@ -172,6 +185,9 @@ export function SettingsModal({
         setEditBody('')
         setEditAuthType('Bearer')
         setEditAuthValue('')
+        setEditAuthHeaderName('Authorization')
+        setHasStoredSecret(false)
+        setRemoveStoredSecret(false)
         setEditResponsePath('')
     }
 
@@ -181,7 +197,7 @@ export function SettingsModal({
         setIsLoading(true)
         try {
             const placeholder = findImagePlaceholder(editBody)
-            const modelData = {
+            const modelData: APIModelInput = {
                 name: modelName.trim(),
                 url: editUrl,
                 method: editMethod,
@@ -189,8 +205,14 @@ export function SettingsModal({
                 body: editBody || null,
                 authorization: editAuthType !== 'None' ? {
                     type: editAuthType,
-                    value: editAuthValue,
-                    headerName: 'Authorization'
+                    headerName: editAuthHeaderName || 'Authorization',
+                    secret: editAuthValue
+                        ? { action: 'replace', value: editAuthValue }
+                        : removeStoredSecret
+                            ? { action: 'remove' }
+                            : hasStoredSecret
+                                ? { action: 'keep' }
+                                : { action: 'remove' }
                 } : null,
                 contentType: parsedCurl.contentType,
                 imagePlaceholder: placeholder.type,
@@ -227,28 +249,36 @@ export function SettingsModal({
         }
     }
 
-    const handleEditModel = (model: APIModel) => {
-        setIsAdding(true)
-        setEditingModelId(model.id)
-        setModelName(model.name)
-        setEditUrl(model.url)
-        setEditMethod(model.method)
-        setEditBody(model.body || '')
-        setEditResponsePath(model.responsePath || '')
-        if (model.authorization) {
-            setEditAuthType(model.authorization.type)
-            setEditAuthValue(model.authorization.value)
+    const handleEditModel = async (summary: APIModelSummary) => {
+        try {
+            const model = await window.electron.models.get(summary.id)
+            if (!model) return
+            setIsAdding(true)
+            setEditingModelId(model.id)
+            setModelName(model.name)
+            setEditUrl(model.url)
+            setEditMethod(model.method)
+            setEditBody(model.body || '')
+            setEditResponsePath(model.responsePath || '')
+            setEditAuthValue('')
+            setRemoveStoredSecret(false)
+            setHasStoredSecret(model.authorization?.hasSecret ?? false)
+            setEditAuthType(model.authorization?.type ?? 'None')
+            setEditAuthHeaderName(model.authorization?.headerName ?? 'Authorization')
+            setParsedCurl({
+                url: model.url,
+                method: model.method,
+                headers: model.headers,
+                authorization: model.authorization
+                    ? { type: model.authorization.type, value: '', headerName: model.authorization.headerName }
+                    : null,
+                body: model.body,
+                contentType: model.contentType,
+                isValid: true
+            })
+        } catch {
+            console.warn('[SettingsModal] Failed to load model for editing')
         }
-        // Create a pseudo-parsed state
-        setParsedCurl({
-            url: model.url,
-            method: model.method,
-            headers: model.headers,
-            authorization: model.authorization,
-            body: model.body,
-            contentType: model.contentType,
-            isValid: true
-        })
     }
 
     // Filter out Authorization header from display (shown separately)
@@ -320,9 +350,7 @@ export function SettingsModal({
                                 <div key={model.id} className="model-item api-model">
                                     <div className="model-info">
                                         <div className="model-name">{model.name}</div>
-                                        <div className="model-sub">{model.method} • {(() => {
-                                        try { return new URL(model.url).hostname } catch { return model.url }
-                                    })()}</div>
+                                        <div className="model-sub">{model.method} • {model.endpointHost}</div>
                                     </div>
                                     <div className="model-actions">
                                         <button
@@ -462,11 +490,23 @@ export function SettingsModal({
                                                     type="password"
                                                     className="styled-input auth-value-input"
                                                     value={editAuthValue}
-                                                    onChange={(e) => setEditAuthValue(e.target.value)}
-                                                    placeholder="Enter token or API key"
+                                                    onChange={(e) => {
+                                                        setEditAuthValue(e.target.value)
+                                                        if (e.target.value) setRemoveStoredSecret(false)
+                                                    }}
+                                                    placeholder={hasStoredSecret ? 'Leave blank to keep stored credential' : 'Enter token or API key'}
                                                 />
                                             )}
                                         </div>
+                                        {editAuthType !== 'None' && hasStoredSecret && !editAuthValue && (
+                                            <button
+                                                type="button"
+                                                className="edit-curl-btn"
+                                                onClick={() => setRemoveStoredSecret(value => !value)}
+                                            >
+                                                {removeStoredSecret ? 'Keep stored credential' : 'Remove stored credential'}
+                                            </button>
+                                        )}
 
                                         {/* Other Headers (read-only) */}
                                         {displayHeaders.length > 0 && (

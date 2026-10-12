@@ -1,8 +1,9 @@
-export type OCRJobEngine = 'tesseract' | 'api'
-export type OCRJobState = 'idle' | 'initializing' | 'running' | 'cancelling' | 'success' | 'error'
+import type { OCRJobEngine, OCRJobId, OCRJobState } from '../../shared/contracts.ts'
+
+export type { OCRJobEngine, OCRJobState } from '../../shared/contracts.ts'
 
 export interface OCRJob {
-    id: string
+    id: OCRJobId
     engine: OCRJobEngine
 }
 
@@ -19,7 +20,7 @@ export class OCRJobController {
 
     begin(engine: OCRJobEngine): StartedOCRJob {
         const replaced = this.isWorking() ? this.activeJob : null
-        const job = { id: `ocr-${Date.now()}-${++this.sequence}`, engine }
+        const job = { id: `ocr_${Date.now()}_${++this.sequence}`, engine }
         this.activeJob = job
         this.state = 'initializing'
         return { job, replaced }
