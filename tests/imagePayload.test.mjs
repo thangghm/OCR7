@@ -15,12 +15,12 @@ for (const [name, mimeType, base64] of [
         const dataUrl = `data:${mimeType};base64,${base64}`
         const image = parseImageDataUrl(dataUrl)
         const result = replaceImagePlaceholders(
-            '{"file":"{{FILE}}","img":"{{img}}","bytes":"{{BaSe64}}"}',
+            '{"file":"{{FILE}}","img":"{{img}}","bytes":"{{BaSe64}}","mime":"{{MIME}}"}',
             image,
         )
 
         assert.deepEqual(image, { dataUrl, mimeType, base64 })
-        assert.deepEqual(JSON.parse(result), { file: dataUrl, img: dataUrl, bytes: base64 })
+        assert.deepEqual(JSON.parse(result), { file: dataUrl, img: dataUrl, bytes: base64, mime: mimeType })
     })
 }
 

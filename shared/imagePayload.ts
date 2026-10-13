@@ -28,5 +28,6 @@ export function detectImagePlaceholder(body: string | null): ImagePlaceholder {
 export function replaceImagePlaceholders(body: string, image: ParsedImageData): string {
     return body
         .replace(/\{\{base64\}\}/gi, image.base64)
+        .replace(/\{\{mime\}\}/gi, image.mimeType)
         .replace(/\{\{(?:file|img)\}\}/gi, image.dataUrl)
 }

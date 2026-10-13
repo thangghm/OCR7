@@ -19,7 +19,13 @@ import type {
     APIResponseFormat,
     APISecretEncoding,
 } from '../../shared/contracts'
-import { API_PROVIDER_PRESETS, getAPIProviderPreset } from '../../shared/providerTemplates'
+import {
+    API_PROVIDER_PRESETS,
+    getAPIProviderPreset,
+    getOCRProviderTemplate,
+    OCR_PROVIDER_TEMPLATES,
+    type OCRProviderId,
+} from '../../shared/providerTemplates'
 import './SettingsModal.css'
 
 interface SettingsModalProps {
@@ -69,6 +75,8 @@ export function SettingsModal({
     onModelsChange
 }: SettingsModalProps) {
     const [isAdding, setIsAdding] = useState(false)
+    const [addModelMode, setAddModelMode] = useState<'provider' | 'curl'>('provider')
+    const [selectedProviderId, setSelectedProviderId] = useState<OCRProviderId>('openai')
     const [editingModelId, setEditingModelId] = useState<string | null>(null)
     const [modelName, setModelName] = useState('')
     const [curlText, setCurlText] = useState('')
@@ -181,7 +189,38 @@ export function SettingsModal({
         } else {
             handleReset()
             setIsAdding(true)
+            setModelName(OCR_PROVIDER_TEMPLATES[0].defaultName)
         }
+    }
+
+    const handleSelectProvider = (providerId: OCRProviderId) => {
+        const provider = getOCRProviderTemplate(providerId)
+        if (!provider) return
+        if (providerPreset !== providerId) {
+            setEditAuthValue('')
+            setHasStoredSecret(false)
+            setRemoveStoredSecret(false)
+        }
+        setSelectedProviderId(providerId)
+        setProviderPreset(providerId)
+        setModelName(provider.defaultName)
+        setFeedback(null)
+    }
+
+    const handleOpenProviderTab = () => {
+        const storedProvider = getOCRProviderTemplate(providerPreset)
+        setAddModelMode('provider')
+        if (storedProvider) {
+            setSelectedProviderId(storedProvider.id)
+            return
+        }
+        const defaultProvider = OCR_PROVIDER_TEMPLATES[0]
+        setSelectedProviderId(defaultProvider.id)
+        setProviderPreset(defaultProvider.id)
+        setModelName(defaultProvider.defaultName)
+        setEditAuthValue('')
+        setHasStoredSecret(false)
+        setRemoveStoredSecret(false)
     }
 
     const handleParse = () => {
@@ -265,6 +304,8 @@ export function SettingsModal({
 
     function handleReset() {
         setIsAdding(false)
+        setAddModelMode('provider')
+        setSelectedProviderId('openai')
         setEditingModelId(null)
         setParsedCurl(null)
         setParseError('')
@@ -370,13 +411,30 @@ export function SettingsModal({
         }
     }
 
+    const buildProviderModelInput = (): APIModelInput => {
+        const provider = getOCRProviderTemplate(selectedProviderId)
+        if (!provider) throw new Error('Choose a supported provider')
+        const secret = editAuthValue
+            ? { action: 'replace' as const, value: editAuthValue }
+            : hasStoredSecret
+                ? { action: 'keep' as const }
+                : { action: 'remove' as const }
+        return provider.createInput(modelName.trim() || provider.defaultName, secret)
+    }
+
+    const buildActiveModelInput = (): APIModelInput => addModelMode === 'provider'
+        ? buildProviderModelInput()
+        : buildModelInput()
+
     const handleSaveModel = async () => {
-        if (!parsedCurl || !modelName.trim()) return
+        const providerReady = addModelMode === 'provider' && (editAuthValue.trim() || hasStoredSecret)
+        const advancedReady = addModelMode === 'curl' && parsedCurl && modelName.trim()
+        if (!providerReady && !advancedReady) return
 
         setIsLoading(true)
         try {
             setFeedback(null)
-            const modelData = buildModelInput()
+            const modelData = buildActiveModelInput()
 
             if (editingModelId) {
                 // Update existing model
@@ -402,7 +460,9 @@ export function SettingsModal({
     }
 
     const handleTestModel = async () => {
-        if (!parsedCurl || !editUrl.trim()) return
+        const providerReady = addModelMode === 'provider' && (editAuthValue.trim() || hasStoredSecret)
+        const advancedReady = addModelMode === 'curl' && parsedCurl && editUrl.trim()
+        if (!providerReady && !advancedReady) return
         setIsTesting(true)
         setFeedback(null)
         const jobId = `ocr_test_${Date.now()}`
@@ -410,7 +470,7 @@ export function SettingsModal({
             const result = await window.electron.api.test(
                 jobId,
                 editingModelId,
-                buildModelInput(),
+                buildActiveModelInput(),
                 createAPITestImage(),
             )
             setFeedback(result.success
@@ -483,6 +543,13 @@ export function SettingsModal({
                 removeStoredSecret: false,
             })))
             setProviderPreset(model.providerPreset)
+            const provider = getOCRProviderTemplate(model.providerPreset)
+            if (provider) {
+                setAddModelMode('provider')
+                setSelectedProviderId(provider.id)
+            } else {
+                setAddModelMode('curl')
+            }
             setParsedCurl({
                 url: model.url,
                 method: model.method,
@@ -605,17 +672,95 @@ export function SettingsModal({
                     ) : (
                         /* Add Model Form */
                         <div className="add-model-form">
-                            {/* Model Name Input - Always visible */}
-                            <div className="form-group">
-                                <label>Model name</label>
-                                <input
-                                    type="text"
-                                    className="styled-input model-name-input"
-                                    placeholder="Enter a name for this model"
-                                    value={modelName}
-                                    onChange={(e) => setModelName(e.target.value)}
-                                />
+                            <div className="add-model-tabs" role="tablist" aria-label="Add model method">
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={addModelMode === 'provider'}
+                                    className={`add-model-tab ${addModelMode === 'provider' ? 'active' : ''}`}
+                                    onClick={handleOpenProviderTab}
+                                >
+                                    Providers
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={addModelMode === 'curl'}
+                                    className={`add-model-tab ${addModelMode === 'curl' ? 'active' : ''}`}
+                                    onClick={() => setAddModelMode('curl')}
+                                >
+                                    Advanced cURL
+                                </button>
                             </div>
+
+                            {addModelMode === 'provider' && (() => {
+                                const selectedProvider = getOCRProviderTemplate(selectedProviderId)
+                                const providerCredentialReady = Boolean(editAuthValue.trim() || hasStoredSecret)
+                                return selectedProvider && (
+                                    <div className="provider-setup" role="tabpanel">
+                                        <div className="provider-grid" aria-label="OCR provider">
+                                            {OCR_PROVIDER_TEMPLATES.map(provider => (
+                                                <button
+                                                    type="button"
+                                                    key={provider.id}
+                                                    className={`provider-card ${selectedProviderId === provider.id ? 'selected' : ''}`}
+                                                    onClick={() => handleSelectProvider(provider.id)}
+                                                    aria-pressed={selectedProviderId === provider.id}
+                                                >
+                                                    <span className="provider-name">{provider.name}</span>
+                                                    <span className="provider-description">{provider.description}</span>
+                                                    <span className="provider-model">{provider.defaultModel}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+
+                                        <div className="form-group provider-key-field">
+                                            <label>{selectedProvider.credentialLabel}</label>
+                                            <input
+                                                type="password"
+                                                className="styled-input auth-value-input"
+                                                value={editAuthValue}
+                                                onChange={(e) => {
+                                                    setEditAuthValue(e.target.value)
+                                                    if (e.target.value) setRemoveStoredSecret(false)
+                                                }}
+                                                placeholder={hasStoredSecret ? 'Leave blank to keep stored API key' : 'Paste API key'}
+                                                autoComplete="off"
+                                            />
+                                            {hasStoredSecret && !editAuthValue && (
+                                                <span className="provider-key-status">Stored API key will be kept.</span>
+                                            )}
+                                        </div>
+
+                                        <button
+                                            className="parse-btn"
+                                            onClick={handleTestModel}
+                                            disabled={!providerCredentialReady || isTesting || isLoading}
+                                        >
+                                            {isTesting ? 'Testing...' : 'Test provider'}
+                                        </button>
+                                        <button
+                                            className="save-model-btn"
+                                            onClick={handleSaveModel}
+                                            disabled={!providerCredentialReady || isLoading}
+                                        >
+                                            {isLoading ? 'Saving...' : (editingModelId ? 'Update Provider' : 'Add Provider')}
+                                        </button>
+                                    </div>
+                                )
+                            })()}
+
+                            {addModelMode === 'curl' && <div role="tabpanel">
+                                <div className="form-group">
+                                    <label>Model name</label>
+                                    <input
+                                        type="text"
+                                        className="styled-input model-name-input"
+                                        placeholder="Enter a name for this model"
+                                        value={modelName}
+                                        onChange={(e) => setModelName(e.target.value)}
+                                    />
+                                </div>
 
                             {/* cURL Input - Only show if not parsed yet */}
                             {!parsedCurl && (
@@ -1017,6 +1162,7 @@ export function SettingsModal({
                                     </button>
                                 </div>
                             )}
+                            </div>}
                         </div>
                     )}
                 </div>
