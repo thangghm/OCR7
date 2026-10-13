@@ -1,59 +1,115 @@
 # OCR7
 
-Ứng dụng desktop OCR dùng Electron, React và Tesseract, hỗ trợ cấu hình API OCR.
-Nhánh phát triển hiện hành: **V1.2**.
+**English** | [Tiếng Việt](README.vi.md)
 
-## Chuẩn bị
+Grab a region of your screen, pull the text out, tweak it, copy it. Translate it too if you like.
 
-- Windows để chạy Electron/capture và đóng gói NSIS.
-- Node.js **24.x** (xem `.nvmrc`), npm đi kèm Node.
-- Clone repo, checkout `V1.2`, rồi chạy:
+OCR7 is a Windows desktop app built with Electron and React. Out of the box it reads text with
+Tesseract running inside the app. When you want better accuracy you can plug in an OCR API or an
+AI vision model (OpenAI, Gemini, Claude, Mistral, DeepSeek...) using your own key.
+
+## Run it in two minutes
+
+You need Windows and Node.js 24 (the `.nvmrc` file pins it; `nvm use` works).
 
 ```sh
+git clone https://github.com/thangghm/OCR7.git
+cd OCR7
+git checkout V1.2
 npm ci
-npm run check
+npm run electron:dev
 ```
 
-`npm ci` cài đúng lockfile; cần mạng/cache cho dependencies và Electron binary.
-Node 24 dùng cho tooling/tests, không thay phiên bản Node nhúng trong Electron.
+The app starts together with Vite, so edits show up right away.
 
-## Lệnh làm việc
+> The first Tesseract run needs internet: it downloads language data from a CDN and caches it
+> afterwards. Don't promise users fully offline use yet.
 
-| Lệnh | Chức năng |
+## Using the app
+
+1. Click the capture button (blue crop icon) and drag over the area to read, or click the upload
+   button to open an image.
+2. Pick a language and a model in the top bar (Tesseract, or an API model you added).
+3. The text lands in the result box. Edit it if needed, then hit copy.
+4. Press **Translate** to translate it. Change the target language and engine in **Settings**.
+
+### Adding an API model
+
+Go to **Settings → Add New**. Two ways:
+
+- **Providers**: choose OpenAI, Gemini, Claude, Mistral, OpenRouter, Groq, DeepSeek, Google
+  Vision or OCR.space, paste the API key and you're done. Hit **Test** before saving.
+- **Advanced cURL**: paste the cURL example from a provider's docs and the app picks up the URL,
+  headers and key. Put `{{base64}}` or `{{file}}` where the image should go.
+
+API keys are encrypted with the OS `safeStorage` and are never sent back to the UI.
+
+### Translation
+
+- **MyMemory** (default): free, no key, roughly 5,000 characters per day.
+- **API model**: translate with an OpenAI/Gemini/Claude/OpenRouter/Groq/DeepSeek model you already
+  added. Better quality, but it uses that provider's quota.
+
+OCR text is sent to the service you picked, and only when you press Translate.
+
+## Where things live
+
+```
+electron/   main process: windows, capture, IPC, API calls, model storage
+  services/   APIServiceMain, TranslationServiceMain, ModelRepository...
+  ipc/        IPC channel registration and sender checks
+shared/     logic shared by main and UI (types, validation, provider templates)
+src/        React UI
+  components/ Header, ControlBar, ResultArea, ActionBar, SettingsModal...
+  features/   pure state for OCR results and translations
+  services/   Tesseract runner and job management
+tests/      Node test runner; everything mocked, no real API calls
+scripts/    packaging and benchmarks
+```
+
+Places you'll touch most:
+
+| I want to... | Edit |
 | --- | --- |
-| `npm run electron:dev` | Chạy ứng dụng Electron ở chế độ phát triển |
-| `npm run dev` | Chạy Vite và tích hợp Electron theo vite.config.ts |
-| `npm run lint` | ESLint cho TS/TSX, scripts và tests; không chấp nhận warning |
-| `npm run typecheck` | TypeScript kiểm tra renderer và main/preload/Vite config |
-| `npm test` | 109 tests baseline/P1–P6 bằng Node test runner, không gọi API thật |
-| `npm run build:app` | Build renderer/main/preload, không tạo installer |
-| `npm run check` | Lint → typecheck → tests → build bundle, dừng khi lỗi |
-| `npm run build` | Typecheck, build bundle và tạo installer Windows trong release/ |
-| `npm run test:packaging` | Kiểm tra ánh xạ version package → metadata Windows |
-| `npm run benchmark:ocr` | Đo cold/warm Tesseract trên bốn fixture tổng hợp |
-| `npm run benchmark:capture` | Đo capture theo từng màn hình; cần chạy được Electron |
+| Add a provider to the Providers tab | `shared/providerTemplates.ts` (plus a test in `tests/providerTemplates.test.mjs`) |
+| Change translation languages or behavior | `shared/translation.ts`, `electron/services/TranslationServiceMain.ts` |
+| Add a new setting | `shared/contracts.ts`, `shared/validation.ts`, defaults in `electron/main.ts` |
+| Add a new IPC channel | `electron/ipc/registerAppIpc.ts` and `electron/preload.ts` |
+| Tweak the settings UI | `src/components/SettingsModal.tsx` |
 
-Node test runner chạy trực tiếp module TS bằng type stripping; TypeScript vẫn được kiểm tra
-riêng bởi `typecheck`. Tests là `.test.mjs` dưới `tests/`; fixtures giả ở `tests/fixtures/`.
-Khi thêm test ở thư mục con, cập nhật glob của script `test` để chúng được chạy.
-Không cần test runner dependency hoặc config riêng.
+## A few house rules
 
-## Checks và giới hạn
+- Everything the renderer sends to main must be validated in `shared/validation.ts`. Never trust the UI.
+- Keep `nodeIntegration` off. The app uses `contextIsolation` and only exposes `window.electron`.
+- `electron-store` is main-process only.
+- Long-running work (OCR, API calls, translation) must be cancellable and must drop stale results
+  when a newer job starts.
+- Never log images, OCR text, keys or full URLs.
+- `overlay.html` is a separate input in `vite.config.ts` (the capture selection window). Don't remove it.
 
-Workflow [Checks](.github/workflows/checks.yml) chạy trên Windows với Node 24 khi push/PR vào
-`V1.2` hoặc `main`; cũng có thể chạy thủ công. CI dùng `npm ci` rồi chạy cùng các bước của `check`.
-Không cần secret hoặc API account cho checks. Workflow không tạo/publish installer.
+## Handy commands
 
-Tests bảo vệ baseline đến P6: disposer IPC, job identity/stale results, worker cancellation,
-API cancellation, timeout/limits, log redaction, runtime contract validation, sender capability,
-model migration/credential recovery, cURL/auth/MIME/response và edited-result state.
-R01–R11 đã được xử lý. P4 đã smoke
-capture/cancel trên hai màn hình vật lý; máy đo đều dùng scale 1.0 nên mixed DPI thật và installer
-sạch đã được smoke ở P5. Workflow `Package Windows` chạy thủ công để tạo artifact installer,
-không publish release.
+| Command | What it does |
+| --- | --- |
+| `npm run electron:dev` | Run the app in dev mode |
+| `npm run check` | Lint, typecheck, tests and bundle build. Run this before pushing |
+| `npm test` | Tests only |
+| `npm run lint` | ESLint, zero warnings allowed |
+| `npm run typecheck` | TypeScript check for the UI and main process |
+| `npm run build:app` | Build the bundles, no installer |
+| `npm run build` | Build and create the Windows installer in `release/` |
 
-Tesseract tích hợp hiện tải worker, core và dữ liệu ngôn ngữ từ CDN khi cần. Vì vậy lần dùng đầu
-cần Internet và bản cài chưa cam kết chạy hoàn toàn offline; dữ liệu ngôn ngữ được cache sau khi
-tải thành công. UI hiển thị tiến trình tải và báo người dùng kết nối mạng nếu khởi tạo thất bại.
+The `Checks` GitHub Actions workflow runs the same steps as `npm run check`. `Package Windows` is
+manual and only produces an installer artifact; it never publishes a release.
 
-Không commit cấu hình riêng, credentials, dependencies hoặc thư mục build/release.
+## Where data is stored
+
+- Installed app: `%APPDATA%\ocr7-app`
+- Dev run: `%APPDATA%\ocr7-app-dev` (kept separate, so models you add while developing don't leak into the installed app)
+
+Inside you'll find `config.json` (settings) and `api-models.json` (models, with encrypted keys).
+To reset, close the app and delete the matching folder.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
