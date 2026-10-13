@@ -11,6 +11,8 @@ import type {
     CaptureSelection,
     ElectronAPI,
     IPCResult,
+    TranslateRequest,
+    TranslateResult,
 } from '../shared/contracts'
 import { subscribeToIpc, Unsubscribe } from './ipcSubscription'
 
@@ -71,6 +73,11 @@ const electronApi: ElectronAPI = {
         cancel: (jobId: string) => ipcRenderer.send('api:cancel', jobId),
         test: (jobId: string, modelId: string | null, model: APIModelInput, imageData: string) =>
             invoke<APITestResult>('api:test', jobId, modelId, model, imageData),
+    },
+
+    translate: {
+        call: (request: TranslateRequest) => invoke<TranslateResult>('translate:call', request),
+        cancel: (jobId: string) => ipcRenderer.send('translate:cancel', jobId),
     },
 
     closeAfterCopy: () => ipcRenderer.send('window:closeAfterCopy'),

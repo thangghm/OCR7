@@ -37,10 +37,16 @@ export const err = (code: AppErrorCode, message: string): IPCResult<never> => ({
     error: { code, message },
 })
 
+export type TranslateEngine = 'mymemory' | 'model'
+
 export interface AppSettings {
     ocrQuality: 'fast' | 'best'
     closeAfterCopy: boolean
     startWithSystem: boolean
+    translateTargetLanguage: string
+    translateEngine: TranslateEngine
+    /** Saved API model used when `translateEngine` is `model`; empty when unset. */
+    translateModelId: string
 }
 
 export type AppSettingKey = keyof AppSettings
@@ -210,6 +216,20 @@ export interface APIRecognitionResult {
     error?: AppError
 }
 
+export interface TranslateRequest {
+    jobId: string
+    text: string
+    targetLang: string
+    engine: TranslateEngine
+    modelId: string | null
+}
+
+export interface TranslateResult {
+    text: string
+    success: boolean
+    error?: AppError
+}
+
 export interface ElectronAPI {
     ping: () => Promise<string>
     minimize: () => void
@@ -237,6 +257,10 @@ export interface ElectronAPI {
         call: (jobId: OCRJobId, modelId: string, imageData: string) => Promise<APIRecognitionResult>
         cancel: (jobId: OCRJobId) => void
         test: (jobId: OCRJobId, modelId: string | null, model: APIModelInput, imageData: string) => Promise<APITestResult>
+    }
+    translate: {
+        call: (request: TranslateRequest) => Promise<TranslateResult>
+        cancel: (jobId: string) => void
     }
     closeAfterCopy: () => void
 }

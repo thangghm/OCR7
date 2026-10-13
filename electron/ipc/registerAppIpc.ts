@@ -14,9 +14,12 @@ import {
     validateJobId,
     validateModelId,
     validateSettingUpdate,
+    validateTranslateJobId,
+    validateTranslateRequest,
 } from '../../shared/validation.ts'
 import type { APIRequestRegistry } from '../services/APIRequestRegistry'
 import type { APIServiceMain } from '../services/APIServiceMain'
+import type { TranslationServiceMain } from '../services/TranslationServiceMain'
 import { ModelRepository, ModelRepositoryError } from '../services/ModelRepository.ts'
 import { canUseIpc } from './security.ts'
 import type { IpcCapability } from './security.ts'
@@ -41,6 +44,7 @@ interface RegisterAppIpcOptions {
     models: ModelRepository
     apiRequests: APIRequestRegistry
     apiService: APIServiceMain
+    translationService: TranslationServiceMain
     applyStartWithSystem: (enabled?: boolean) => void
 }
 
@@ -181,6 +185,30 @@ export function registerAppIpc(options: RegisterAppIpcOptions): HandlerDisposer 
     on('api:cancel', 'main', (event, jobIdValue) => {
         const jobId = validateJobId(jobIdValue)
         options.apiRequests.cancel(event.sender.id, jobId)
+    })
+
+    handle('translate:call', 'main', async (event, requestValue) => {
+        const request = validateTranslateRequest(requestValue)
+        const model = request.engine === 'model' && request.modelId
+            ? options.models.getRuntimeModel(request.modelId)
+            : null
+        if (request.engine === 'model' && !model) {
+            throw new ModelRepositoryError('NOT_FOUND', 'Translation model was not found')
+        }
+
+        const controller = options.apiRequests.start(event.sender.id, request.jobId)
+        const cancelWhenRendererCloses = () => options.apiRequests.cancelOwner(event.sender.id)
+        event.sender.once('destroyed', cancelWhenRendererCloses)
+        try {
+            return await options.translationService.translate(request, model, { signal: controller.signal })
+        } finally {
+            event.sender.removeListener('destroyed', cancelWhenRendererCloses)
+            options.apiRequests.finish(event.sender.id, request.jobId, controller)
+        }
+    })
+
+    on('translate:cancel', 'main', (event, jobIdValue) => {
+        options.apiRequests.cancel(event.sender.id, validateTranslateJobId(jobIdValue))
     })
 
     return () => {

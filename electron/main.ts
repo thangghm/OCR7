@@ -15,6 +15,7 @@ import { findCaptureSourceByDisplayId, mapDipSelectionToThumbnail } from '../sha
 import { registerAppIpc } from './ipc/registerAppIpc'
 import { apiServiceMain } from './services/APIServiceMain'
 import { APIRequestRegistry } from './services/APIRequestRegistry'
+import { TranslationServiceMain } from './services/TranslationServiceMain'
 import { CaptureSessionController } from './services/CaptureSessionController'
 import { encodeMigrationBackup, ModelRepository } from './services/ModelRepository'
 
@@ -44,7 +45,10 @@ const store = new Store<AppSettings>({
     defaults: {
         ocrQuality: 'fast',
         closeAfterCopy: false,
-        startWithSystem: false
+        startWithSystem: false,
+        translateTargetLanguage: 'vi',
+        translateEngine: 'mymemory',
+        translateModelId: '',
     }
 })
 
@@ -448,6 +452,7 @@ app.whenReady().then(() => {
         models: modelRepository,
         apiRequests,
         apiService: apiServiceMain,
+        translationService: new TranslationServiceMain(),
         applyStartWithSystem,
     })
     createWindow()

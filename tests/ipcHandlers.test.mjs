@@ -27,7 +27,7 @@ const event = (id, frameId = 1) => ({
 
 function setup() {
     const ipcMain = new FakeIpcMain()
-    const calls = { settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0 }
+    const calls = { settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0, translate: 0, cancelled: [], translateModel: null }
     const mainWindow = { webContents: webContents(10) }
     const overlay = { webContents: webContents(20) }
     const options = {
@@ -63,7 +63,7 @@ function setup() {
         apiRequests: {
             start: () => new AbortController(),
             finish() {},
-            cancel() {},
+            cancel: (_owner, jobId) => { calls.cancelled.push(jobId) },
             cancelOwner() {},
         },
         apiService: {
@@ -71,6 +71,13 @@ function setup() {
             test: async () => {
                 calls.apiTest++
                 return { success: true, durationMs: 1, textPreview: 'fixture' }
+            },
+        },
+        translationService: {
+            translate: async (request, model) => {
+                calls.translate++
+                calls.translateModel = model
+                return { success: true, text: 'xin chao ' + request.text.length }
             },
         },
         applyStartWithSystem() {},
@@ -145,5 +152,46 @@ test('sender capabilities prevent overlays from calling main APIs and main windo
         sessionId: 'capture_fixture', displayId: 'invalid', x: 1, y: 2, width: 3, height: 4,
     })
     assert.equal(calls.capture, 0)
+    dispose()
+})
+
+test('translate:call validates input before any side effect and returns the service result', async () => {
+    const { ipcMain, calls, dispose } = setup()
+    const call = ipcMain.handlers.get('translate:call')
+    const valid = { jobId: 'tr_1', text: 'hello', targetLang: 'vi', engine: 'mymemory', modelId: null }
+
+    for (const bad of [
+        null,
+        { ...valid, jobId: 'ocr_1' },
+        { ...valid, text: '   ' },
+        { ...valid, targetLang: 'xx' },
+        { ...valid, engine: 'google' },
+        { ...valid, engine: 'model', modelId: 'not-a-model' },
+    ]) {
+        const result = await call(event(10), bad)
+        assert.equal(result.ok, false)
+        assert.equal(result.error.code, 'INVALID_REQUEST')
+    }
+    assert.equal(calls.translate, 0)
+
+    const result = await call(event(10), valid)
+    assert.deepEqual(result, { ok: true, value: { success: true, text: 'xin chao 5' } })
+    assert.equal(calls.translate, 1)
+    dispose()
+})
+
+test('translate channels reject the overlay sender and translate:cancel validates the job ID', async () => {
+    const { ipcMain, calls, dispose } = setup()
+    const valid = { jobId: 'tr_1', text: 'hello', targetLang: 'vi', engine: 'mymemory', modelId: null }
+    const forbidden = await ipcMain.handlers.get('translate:call')(event(20), valid)
+    assert.equal(forbidden.error.code, 'FORBIDDEN')
+    assert.equal(calls.translate, 0)
+
+    const cancel = ipcMain.listeners.get('translate:cancel')
+    cancel(event(20), 'tr_1')
+    cancel(event(10), 'ocr_1')
+    assert.deepEqual(calls.cancelled, [])
+    cancel(event(10), 'tr_1')
+    assert.deepEqual(calls.cancelled, ['tr_1'])
     dispose()
 })

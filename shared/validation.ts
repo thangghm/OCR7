@@ -11,12 +11,21 @@ import type {
     CaptureSelection,
     ImagePlaceholder,
     SecretChange,
+    TranslateRequest,
 } from './contracts.ts'
 import { findSecretReferences } from './apiTemplate.ts'
+import { getTranslationLanguage, MAX_TRANSLATE_TEXT_LENGTH } from './translation.ts'
 
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
 const AUTH_TYPES = new Set<AuthorizationType>(['Bearer', 'Basic', 'API-Key', 'None'])
-const SETTING_KEYS = new Set<AppSettingKey>(['ocrQuality', 'closeAfterCopy', 'startWithSystem'])
+const SETTING_KEYS = new Set<AppSettingKey>([
+    'ocrQuality',
+    'closeAfterCopy',
+    'startWithSystem',
+    'translateTargetLanguage',
+    'translateEngine',
+    'translateModelId',
+])
 const MAX_MODEL_NAME_LENGTH = 100
 const MAX_URL_LENGTH = 2_048
 const MAX_HEADERS = 50
@@ -344,8 +353,48 @@ export function validateSettingUpdate(key: unknown, value: unknown): { key: AppS
         if (value !== 'fast' && value !== 'best') throw new ContractValidationError('OCR quality is invalid')
         return { key, value }
     }
+    if (key === 'translateTargetLanguage') {
+        if (typeof value !== 'string' || !getTranslationLanguage(value)) {
+            throw new ContractValidationError('Translation language is invalid')
+        }
+        return { key, value }
+    }
+    if (key === 'translateEngine') {
+        if (value !== 'mymemory' && value !== 'model') throw new ContractValidationError('Translation engine is invalid')
+        return { key, value }
+    }
+    if (key === 'translateModelId') {
+        if (value === '') return { key, value }
+        return { key, value: validateModelId(value) }
+    }
     if (typeof value !== 'boolean') throw new ContractValidationError('Setting value must be boolean')
     return { key: key as AppSettingKey, value }
+}
+
+export function validateTranslateJobId(value: unknown): string {
+    if (typeof value !== 'string' || !/^tr_[A-Za-z0-9_-]{1,100}$/.test(value)) {
+        throw new ContractValidationError('Translation job ID is invalid')
+    }
+    return value
+}
+
+export function validateTranslateRequest(value: unknown): TranslateRequest {
+    const input = record(value, 'translation request')
+    const jobId = validateTranslateJobId(input.jobId)
+    if (typeof input.text !== 'string' || !input.text.trim()) {
+        throw new ContractValidationError('Translation text is required')
+    }
+    if (input.text.length > MAX_TRANSLATE_TEXT_LENGTH) {
+        throw new ContractValidationError(`Translation text exceeds ${MAX_TRANSLATE_TEXT_LENGTH} characters`)
+    }
+    if (typeof input.targetLang !== 'string' || !getTranslationLanguage(input.targetLang)) {
+        throw new ContractValidationError('Translation language is invalid')
+    }
+    if (input.engine !== 'mymemory' && input.engine !== 'model') {
+        throw new ContractValidationError('Translation engine is invalid')
+    }
+    const modelId = input.engine === 'model' ? validateModelId(input.modelId) : null
+    return { jobId, text: input.text, targetLang: input.targetLang, engine: input.engine, modelId }
 }
 
 export function validateCaptureSessionId(value: unknown): string {

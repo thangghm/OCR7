@@ -10,14 +10,29 @@
 import { useState } from 'react'
 import './ResultArea.css'
 
+interface ResultNotice {
+    kind: 'error' | 'info'
+    message: string
+}
+
 interface ResultAreaProps {
     text: string
+    readOnly?: boolean
+    view?: 'original' | 'translated'
+    hasTranslation?: boolean
+    notice?: ResultNotice | null
+    onViewChange?: (view: 'original' | 'translated') => void
     onTextChange?: (text: string) => void
     onCopy?: () => void
 }
 
 export function ResultArea({
     text,
+    readOnly = false,
+    view = 'original',
+    hasTranslation = false,
+    notice = null,
+    onViewChange,
     onTextChange,
     onCopy
 }: ResultAreaProps) {
@@ -42,13 +57,44 @@ export function ResultArea({
 
     return (
         <div className="result-area">
+            {hasTranslation && (
+                <div className="result-view-toggle" role="tablist" aria-label="Result view">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={view === 'original'}
+                        className={`result-view-tab ${view === 'original' ? 'active' : ''}`}
+                        onClick={() => onViewChange?.('original')}
+                    >
+                        Original
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={view === 'translated'}
+                        className={`result-view-tab ${view === 'translated' ? 'active' : ''}`}
+                        onClick={() => onViewChange?.('translated')}
+                    >
+                        Translated
+                    </button>
+                </div>
+            )}
             <textarea
                 className="result-text"
                 value={text}
+                readOnly={readOnly}
                 onChange={handleTextChange}
                 placeholder="OCR result will appear here..."
                 spellCheck={false}
             />
+            {notice && (
+                <div
+                    className={`result-notice ${notice.kind}`}
+                    role={notice.kind === 'error' ? 'alert' : 'status'}
+                >
+                    {notice.message}
+                </div>
+            )}
             {text && (
                 <>
                     <button

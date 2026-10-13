@@ -17,6 +17,15 @@ import {
     OCRTextState,
     TextCase,
 } from './features/ocr/resultState'
+import {
+    beginTranslation,
+    completeTranslation,
+    displayTranslation,
+    failTranslation,
+    IDLE_TRANSLATION,
+    isTranslationStale,
+    TranslationState,
+} from './features/ocr/translationState'
 import { selectedModelAfterDeletion } from './features/models/modelSelection'
 import './App.css'
 
@@ -32,13 +41,22 @@ function App() {
     const [statusText, setStatusText] = useState('')
     const [isSettingsOpen, setIsSettingsOpen] = useState(false)
     const [modelsVersion, setModelsVersion] = useState(0)  // Track model changes
-    const resultText = displayOCRResult(textState, activeCase)
+    const [translation, setTranslation] = useState<TranslationState>(IDLE_TRANSLATION)
+    const [resultView, setResultView] = useState<'original' | 'translated'>('original')
+    const isTranslatedView = resultView === 'translated' && translation.status === 'done'
+    // Case formatting is a derived view and applies to whichever text is on screen.
+    const resultText = isTranslatedView
+        ? displayTranslation(translation, activeCase)
+        : displayOCRResult(textState, activeCase)
 
 
     // Refs
     const fileInputRef = useRef<HTMLInputElement>(null)
     const languageRef = useRef(language)
     const modelRef = useRef(model)
+    const editedTextRef = useRef(textState.editedText)
+    const translateJobRef = useRef<string | null>(null)
+    const translateSeqRef = useRef(0)
     const jobControllerRef = useRef<OCRJobController | null>(null)
     if (!jobControllerRef.current) jobControllerRef.current = new OCRJobController()
 
@@ -50,6 +68,26 @@ function App() {
     useEffect(() => {
         modelRef.current = model
     }, [model])
+
+    useEffect(() => {
+        editedTextRef.current = textState.editedText
+    }, [textState.editedText])
+
+    const cancelTranslation = useCallback(() => {
+        const jobId = translateJobRef.current
+        translateJobRef.current = null
+        if (jobId) window.electron.translate.cancel(jobId)
+    }, [])
+
+    // A new OCR result or a manual edit invalidates the translation of the previous text.
+    useEffect(() => {
+        if (!isTranslationStale(translation, textState.editedText)) return
+        cancelTranslation()
+        setTranslation(IDLE_TRANSLATION)
+        setResultView('original')
+    }, [textState.editedText, translation, cancelTranslation])
+
+    useEffect(() => cancelTranslation, [cancelTranslation])
 
 
 
@@ -242,6 +280,58 @@ function App() {
         setStatusText('')
     }
 
+    const handleTranslateClick = async () => {
+        if (translation.status === 'translating') {
+            cancelTranslation()
+            setTranslation(IDLE_TRANSLATION)
+            return
+        }
+        const sourceText = textState.editedText
+        if (textState.errorMessage || !sourceText.trim()) return
+
+        const jobId = `tr_${Date.now()}_${++translateSeqRef.current}`
+        cancelTranslation()
+        translateJobRef.current = jobId
+        setTranslation(beginTranslation(sourceText))
+
+        const finish = (update: (state: TranslationState) => TranslationState) => {
+            if (translateJobRef.current !== jobId) return
+            translateJobRef.current = null
+            setTranslation(update)
+        }
+
+        try {
+            const settings = await window.electron.settings.get()
+            if (translateJobRef.current !== jobId) return
+            if (settings.translateEngine === 'model' && !settings.translateModelId) {
+                finish(state => failTranslation(state, editedTextRef.current, 'Choose a translation model in Settings'))
+                return
+            }
+            const result = await window.electron.translate.call({
+                jobId,
+                text: sourceText,
+                targetLang: settings.translateTargetLanguage,
+                engine: settings.translateEngine,
+                modelId: settings.translateEngine === 'model' ? settings.translateModelId : null,
+            })
+            if (result.success) {
+                const stillCurrent = translateJobRef.current === jobId && editedTextRef.current === sourceText
+                finish(state => completeTranslation(state, editedTextRef.current, result.text))
+                if (stillCurrent) setResultView('translated')
+            } else if (result.error?.code === 'CANCELLED') {
+                finish(() => IDLE_TRANSLATION)
+            } else {
+                finish(state => failTranslation(state, editedTextRef.current, result.error?.message ?? 'Translation failed'))
+            }
+        } catch (error) {
+            finish(state => failTranslation(
+                state,
+                editedTextRef.current,
+                error instanceof Error ? error.message : 'Translation failed',
+            ))
+        }
+    }
+
     const handleCopy = () => {
         console.log('[App] handleCopy: Text copied')
         window.electron?.closeAfterCopy()
@@ -296,6 +386,15 @@ function App() {
 
             <ResultArea
                 text={resultText}
+                readOnly={isTranslatedView}
+                view={resultView}
+                hasTranslation={translation.status === 'done'}
+                notice={translation.status === 'error'
+                    ? { kind: 'error', message: translation.errorMessage ?? 'Translation failed' }
+                    : translation.status === 'translating'
+                        ? { kind: 'info', message: 'Translating...' }
+                        : null}
+                onViewChange={setResultView}
                 onTextChange={handleResultTextChange}
                 onCopy={handleCopy}
             />
@@ -306,6 +405,9 @@ function App() {
                 onCaseChange={handleCaseChange}
                 onUploadClick={handleUploadClick}
                 onCaptureClick={handleCaptureClick}
+                translationStatus={translation.status}
+                canTranslate={!textState.errorMessage && Boolean(textState.editedText.trim())}
+                onTranslateClick={handleTranslateClick}
             />
 
             <SettingsModal

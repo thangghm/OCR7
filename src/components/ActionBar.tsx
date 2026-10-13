@@ -19,6 +19,9 @@ interface ActionBarProps {
     onCaseChange?: (textCase: TextCase) => void
     onUploadClick?: () => void
     onCaptureClick?: () => void
+    translationStatus?: 'idle' | 'translating' | 'done' | 'error'
+    canTranslate?: boolean
+    onTranslateClick?: () => void
 }
 
 export function ActionBar({
@@ -26,8 +29,12 @@ export function ActionBar({
     activeCase = 'sentence',
     onCaseChange,
     onUploadClick,
-    onCaptureClick
+    onCaptureClick,
+    translationStatus = 'idle',
+    canTranslate = false,
+    onTranslateClick,
 }: ActionBarProps) {
+    const isTranslating = translationStatus === 'translating'
     console.log('[ActionBar] Rendering with isProcessing:', isProcessing, 'activeCase:', activeCase)
 
     const handleCaseClick = (textCase: TextCase) => {
@@ -83,6 +90,16 @@ export function ActionBar({
             </div>
 
             <div className="action-buttons">
+                <button
+                    type="button"
+                    className={`translate-btn ${isTranslating ? 'busy' : ''} ${translationStatus === 'error' ? 'error' : ''}`}
+                    onClick={() => onTranslateClick?.()}
+                    disabled={isProcessing || (!canTranslate && !isTranslating)}
+                    title={isTranslating ? 'Stop translating' : 'Translate result'}
+                    aria-label={isTranslating ? 'Stop translating' : 'Translate result'}
+                >
+                    {isTranslating ? 'Stop' : 'Translate'}
+                </button>
                 <button
                     className="action-btn upload-btn"
                     onClick={handleUpload}

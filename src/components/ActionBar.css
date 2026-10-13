@@ -90,3 +90,35 @@
 .capture-btn:hover:not(:disabled) {
     background-color: #2563eb;
 }
+/* Translate button */
+.translate-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: inherit;
+    color: var(--text-primary);
+    background-color: white;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.translate-btn:hover:not(:disabled) {
+    border-color: #9ca3af;
+    background-color: #f9fafb;
+}
+
+.translate-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.translate-btn.busy {
+    border-color: #ef4444;
+    color: #b91c1c;
+}
+
+.translate-btn.error {
+    border-color: #fca5a5;
+}
