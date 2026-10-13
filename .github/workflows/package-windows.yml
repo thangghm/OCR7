@@ -1,0 +1,35 @@
+name: Package Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run fast checks
+        run: npm run check
+      - name: Build NSIS installer
+        run: npm run build
+      - name: Upload installer for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: OCR7-Windows-${{ github.sha }}
+          path: release/OCR7 Setup *.exe
+          if-no-files-found: error
+          retention-days: 7
