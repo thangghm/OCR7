@@ -27,7 +27,7 @@ const event = (id, frameId = 1) => ({
 
 function setup() {
     const ipcMain = new FakeIpcMain()
-    const calls = { settingWrites: 0, api: 0, capture: 0 }
+    const calls = { settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0 }
     const mainWindow = { webContents: webContents(10) }
     const overlay = { webContents: webContents(20) }
     const options = {
@@ -55,9 +55,24 @@ function setup() {
             update: () => { throw new Error('not used') },
             delete: () => [],
             getRuntimeModel: () => { throw new Error('model lookup must not run for invalid image input') },
+            createRuntimeDraft: () => {
+                calls.draft++
+                return { id: 'model_draft' }
+            },
         },
-        apiRequests: {},
-        apiService: { recognize: () => { calls.api++; throw new Error('not used') } },
+        apiRequests: {
+            start: () => new AbortController(),
+            finish() {},
+            cancel() {},
+            cancelOwner() {},
+        },
+        apiService: {
+            recognize: () => { calls.api++; throw new Error('not used') },
+            test: async () => {
+                calls.apiTest++
+                return { success: true, durationMs: 1, textPreview: 'fixture' }
+            },
+        },
         applyStartWithSystem() {},
     }
     const dispose = registerAppIpc(options)
@@ -82,6 +97,37 @@ test('malformed settings and API payloads are rejected before side effects', asy
     assert.equal(apiResult.ok, false)
     assert.equal(apiResult.error.code, 'INVALID_REQUEST')
     assert.equal(calls.api, 0)
+
+    const testResult = await ipcMain.handlers.get('api:test')(
+        event(10),
+        'ocr_fixture',
+        null,
+        {},
+        'https://example.test/not-image-data',
+    )
+    assert.equal(testResult.ok, false)
+    assert.equal(testResult.error.code, 'INVALID_REQUEST')
+    assert.equal(calls.draft, 0)
+    assert.equal(calls.apiTest, 0)
+    dispose()
+})
+
+test('connection test validates a draft and returns only the safe test result', async () => {
+    const { ipcMain, calls, dispose } = setup()
+    const result = await ipcMain.handlers.get('api:test')(
+        event(10),
+        'ocr_fixture',
+        null,
+        { fixture: true },
+        'data:image/png;base64,AA==',
+    )
+
+    assert.deepEqual(result, {
+        ok: true,
+        value: { success: true, durationMs: 1, textPreview: 'fixture' },
+    })
+    assert.equal(calls.draft, 1)
+    assert.equal(calls.apiTest, 1)
     dispose()
 })
 

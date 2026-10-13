@@ -378,7 +378,7 @@ function createModelRepository(): ModelRepository {
         },
         secretProtector,
         snapshot => {
-            const backupPath = `${modelsStore.path}.backup-v1-${Date.now()}.enc`
+            const backupPath = `${modelsStore.path}.backup-before-v3-${Date.now()}.enc`
             const encrypted = encodeMigrationBackup(snapshot, secretProtector)
             writeFileSync(backupPath, encrypted, { encoding: 'utf8', flag: 'wx' })
             console.log('[Main] createModelRepository: Migration backup created')

@@ -4,6 +4,7 @@ import type {
     APIModelInput,
     APIModelSummary,
     APIRecognitionResult,
+    APITestResult,
     AppErrorCode,
     AppSettingKey,
     AppSettings,
@@ -68,6 +69,8 @@ const electronApi: ElectronAPI = {
         call: (jobId: string, modelId: string, imageData: string) =>
             invoke<APIRecognitionResult>('api:call', jobId, modelId, imageData),
         cancel: (jobId: string) => ipcRenderer.send('api:cancel', jobId),
+        test: (jobId: string, modelId: string | null, model: APIModelInput, imageData: string) =>
+            invoke<APITestResult>('api:test', jobId, modelId, model, imageData),
     },
 
     closeAfterCopy: () => ipcRenderer.send('window:closeAfterCopy'),

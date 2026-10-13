@@ -32,6 +32,10 @@ function readPath(data: unknown, parts: string[]): PathResult {
     return readPath((data as Record<string, unknown>)[part], remaining)
 }
 
+export function readResponsePath(data: unknown, path: string): PathResult {
+    return readPath(data, path.split('.'))
+}
+
 function stringifyExtracted(value: unknown): string {
     if (Array.isArray(value)) {
         return value.map(stringifyExtracted).filter(Boolean).join('\n\n')
@@ -117,7 +121,7 @@ function automaticText(data: unknown): string {
 
 export function extractOCRText(data: unknown, responsePath: string | null): OCRTextExtraction {
     if (responsePath) {
-        const path = readPath(data, responsePath.split('.'))
+        const path = readResponsePath(data, responsePath)
         const text = path.found ? stringifyExtracted(path.value).trim() : ''
         if (!path.found || !text) {
             return {

@@ -57,7 +57,7 @@ test('legacy migration backs up data, encrypts credentials, and never exposes th
     models.initialize()
 
     assert.deepEqual(backups, [{ apiModels: [legacyModel()] }])
-    assert.equal(store.value.schemaVersion, 2)
+    assert.equal(store.value.schemaVersion, 3)
     assert.equal(JSON.stringify(store.value).includes('legacy-secret'), false)
     assert.deepEqual(models.list(), [{
         id: 'model_fixture',
@@ -169,7 +169,7 @@ test('decrypt failure is explicit and does not rewrite the stored credential', (
     assert.deepEqual(store.value, before)
 })
 
-test('schema v2 models without authorization reload without another migration', () => {
+test('schema v3 models without authorization reload without another migration', () => {
     const store = new MemoryStore({ apiModels: [legacyModel({ authorization: null })] })
     const models = repository(store)
     models.initialize()
@@ -179,4 +179,113 @@ test('schema v2 models without authorization reload without another migration', 
 
     assert.equal(reloaded.list()[0].hasSecret, false)
     assert.deepEqual(store.value, migrated)
+})
+
+test('schema v2 migrates to v3 with encrypted authorization and safe defaults', () => {
+    const v2Model = {
+        ...legacyModel(),
+        authorization: {
+            type: 'Bearer',
+            headerName: 'Authorization',
+            encryptedValue: protector.encrypt('v2-secret'),
+        },
+    }
+    const original = { schemaVersion: 2, apiModels: [v2Model] }
+    const store = new MemoryStore(original)
+    const backups = []
+    const models = repository(store, backups)
+
+    models.initialize()
+
+    assert.deepEqual(backups, [original])
+    assert.equal(store.value.schemaVersion, 3)
+    assert.deepEqual(models.getEditorData('model_fixture'), {
+        id: 'model_fixture',
+        name: 'Fixture model',
+        url: 'https://example.test/ocr',
+        method: 'POST',
+        headers: {},
+        body: '{"image":"{{file}}"}',
+        authorization: {
+            type: 'Bearer',
+            headerName: 'Authorization',
+            hasSecret: true,
+        },
+        contentType: 'application/json',
+        imagePlaceholder: 'file',
+        responsePath: 'text',
+        requestBodyType: 'template',
+        multipartFields: [],
+        responseFormat: 'json',
+        execution: { type: 'sync' },
+        secrets: [],
+        providerPreset: null,
+        createdAt: 10,
+    })
+    assert.equal(models.getRuntimeModel('model_fixture').authorization.value, 'v2-secret')
+})
+
+test('named secret slots are encrypted and support keep, replace, remove, and draft testing', () => {
+    const store = new MemoryStore({ apiModels: [] })
+    const models = repository(store)
+    models.initialize()
+    const secretInput = (secret, overrides = {}) => ({
+        ...input({ action: 'remove' }, {
+            authorization: null,
+            url: 'https://example.test/ocr?key={{secret.API_KEY}}',
+            secrets: [{
+                id: 'API_KEY',
+                label: 'Provider API key',
+                encoding: 'bearer',
+                secret,
+            }],
+        }),
+        ...overrides,
+    })
+
+    models.add(secretInput({ action: 'replace', value: 'named-secret' }))
+    assert.equal(JSON.stringify(store.value).includes('named-secret'), false)
+    assert.equal(models.getEditorData('model_new').secrets[0].hasSecret, true)
+    assert.equal(models.getRuntimeModel('model_new').secrets[0].value, 'named-secret')
+
+    const draft = models.createRuntimeDraft('model_new', secretInput({ action: 'keep' }))
+    assert.equal(draft.secrets[0].value, 'named-secret')
+
+    models.update('model_new', secretInput({ action: 'replace', value: 'replacement' }))
+    assert.equal(models.getRuntimeModel('model_new').secrets[0].value, 'replacement')
+    models.update('model_new', secretInput({ action: 'remove' }))
+    assert.equal(models.getEditorData('model_new').secrets[0].hasSecret, false)
+    assert.equal(models.getRuntimeModel('model_new').secrets[0].value, '')
+})
+
+test('malformed v3 secret storage is rejected without rewriting the saved data', () => {
+    const original = {
+        schemaVersion: 3,
+        apiModels: [{
+            ...legacyModel({ authorization: null }),
+            requestBodyType: 'template',
+            multipartFields: [],
+            responseFormat: 'json',
+            execution: { type: 'sync' },
+            secrets: null,
+            providerPreset: null,
+        }],
+    }
+    const store = new MemoryStore(original)
+    const models = repository(store)
+
+    assert.throws(() => models.initialize(), error => error.code === 'MIGRATION_FAILED')
+    assert.deepEqual(store.value, original)
+})
+
+test('a newer model schema is never downgraded or rewritten', () => {
+    const original = { schemaVersion: 4, apiModels: [] }
+    const store = new MemoryStore(original)
+    const models = repository(store)
+
+    assert.throws(
+        () => models.initialize(),
+        error => error.code === 'MIGRATION_FAILED' && /not supported/.test(error.message),
+    )
+    assert.deepEqual(store.value, original)
 })

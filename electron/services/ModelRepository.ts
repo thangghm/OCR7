@@ -5,11 +5,13 @@ import type {
     APIModelEditorData,
     APIModelInput,
     APIModelSummary,
+    APISecretSlot,
     AppErrorCode,
+    SecretChange,
 } from '../../shared/contracts.ts'
 import { validateLegacyModel, validateModelId, validateModelInput } from '../../shared/validation.ts'
 
-const MODELS_SCHEMA_VERSION = 2
+const MODELS_SCHEMA_VERSION = 3
 
 export interface SecretProtector {
     isAvailable(): boolean
@@ -29,13 +31,24 @@ interface StoredAuthorization {
     valueEncoding?: APIAuthorization['valueEncoding']
 }
 
-interface StoredAPIModel extends Omit<APIModel, 'authorization'> {
-    authorization: StoredAuthorization | null
+interface StoredSecretSlot extends Omit<APISecretSlot, 'value'> {
+    encryptedValue: string | null
 }
 
-interface ModelsStoreV2 {
+interface StoredAPIModel extends Omit<APIModel, 'authorization' | 'secrets'> {
+    authorization: StoredAuthorization | null
+    secrets: StoredSecretSlot[]
+}
+
+interface ModelsStoreV3 {
     schemaVersion: typeof MODELS_SCHEMA_VERSION
     apiModels: StoredAPIModel[]
+}
+
+interface LegacyModelsStoreV2 {
+    schemaVersion: 2
+    apiModels: Array<Omit<StoredAPIModel,
+        'requestBodyType' | 'multipartFields' | 'responseFormat' | 'execution' | 'secrets' | 'providerPreset'>>
 }
 
 export class ModelRepositoryError extends Error {
@@ -67,7 +80,7 @@ export function decodeMigrationBackup(payload: string, secrets: SecretProtector)
 }
 
 export class ModelRepository {
-    private state: ModelsStoreV2 | null = null
+    private state: ModelsStoreV3 | null = null
     private readonly store: ModelsStoreAdapter
     private readonly secrets: SecretProtector
     private readonly backupBeforeMigration: (snapshot: unknown) => void
@@ -90,16 +103,26 @@ export class ModelRepository {
 
     initialize(): void {
         const raw = this.store.read()
-        if (this.isV2(raw)) {
-            this.state = this.validateV2(raw)
+        if (this.isV3(raw)) {
+            try {
+                this.state = this.validateV3(raw)
+            } catch (error) {
+                if (error instanceof ModelRepositoryError) throw error
+                throw new ModelRepositoryError('MIGRATION_FAILED', 'Saved API models are invalid')
+            }
             return
+        }
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)
+            && 'schemaVersion' in raw && !this.isLegacyV2(raw)) {
+            throw new ModelRepositoryError('MIGRATION_FAILED', 'The saved model schema is not supported by this version')
         }
 
         const snapshot = structuredClone(raw)
-        const legacy = this.readLegacyModels(raw)
-        let migrated: ModelsStoreV2
+        let migrated: ModelsStoreV3
         try {
-            const models = legacy.map(value => this.toStored(validateLegacyModel(value)))
+            const models = this.isLegacyV2(raw)
+                ? this.migrateV2(raw)
+                : this.readLegacyModels(raw).map(value => this.toStored(validateLegacyModel(value)))
             migrated = { schemaVersion: MODELS_SCHEMA_VERSION, apiModels: models }
             this.backupBeforeMigration(snapshot)
             this.store.replace(migrated)
@@ -135,12 +158,25 @@ export class ModelRepository {
                     type: model.authorization.type,
                     headerName: model.authorization.headerName,
                     hasSecret: Boolean(model.authorization.encryptedValue),
-                    valueEncoding: model.authorization.valueEncoding,
+                    ...(model.authorization.valueEncoding
+                        ? { valueEncoding: model.authorization.valueEncoding }
+                        : {}),
                 }
                 : null,
             contentType: model.contentType,
             imagePlaceholder: model.imagePlaceholder,
             responsePath: model.responsePath,
+            requestBodyType: model.requestBodyType,
+            multipartFields: structuredClone(model.multipartFields),
+            responseFormat: model.responseFormat,
+            execution: structuredClone(model.execution),
+            secrets: model.secrets.map(secret => ({
+                id: secret.id,
+                label: secret.label,
+                encoding: secret.encoding,
+                hasSecret: Boolean(secret.encryptedValue),
+            })),
+            providerPreset: model.providerPreset,
             createdAt: model.createdAt,
         }
     }
@@ -157,7 +193,9 @@ export class ModelRepository {
                     type: model.authorization.type,
                     headerName: model.authorization.headerName,
                     value: this.secrets.decrypt(model.authorization.encryptedValue),
-                    valueEncoding: model.authorization.valueEncoding,
+                    ...(model.authorization.valueEncoding
+                        ? { valueEncoding: model.authorization.valueEncoding }
+                        : {}),
                 }
             } catch {
                 throw new ModelRepositoryError(
@@ -166,12 +204,65 @@ export class ModelRepository {
                 )
             }
         }
-        return { ...model, headers: { ...model.headers }, authorization }
+        const secrets = model.secrets.map(secret => ({
+            id: secret.id,
+            label: secret.label,
+            encoding: secret.encoding,
+            value: secret.encryptedValue ? this.decrypt(secret.encryptedValue) : '',
+        }))
+        return {
+            ...model,
+            headers: { ...model.headers },
+            multipartFields: structuredClone(model.multipartFields),
+            execution: structuredClone(model.execution),
+            authorization,
+            secrets,
+        }
+    }
+
+    createRuntimeDraft(existingId: unknown, value: unknown): APIModel {
+        const input = validateModelInput(value)
+        const existing = existingId === null
+            ? null
+            : this.getState().apiModels.find(item => item.id === validateModelId(existingId)) ?? null
+        if (existingId !== null && !existing) throw new ModelRepositoryError('NOT_FOUND', 'API model was not found')
+
+        let authorization: APIAuthorization | null = null
+        if (input.authorization && input.authorization.type !== 'None') {
+            authorization = {
+                type: input.authorization.type,
+                headerName: input.authorization.headerName,
+                value: this.resolveDraftSecret(input.authorization.secret, existing?.authorization?.encryptedValue),
+                ...(input.authorization.valueEncoding ? { valueEncoding: input.authorization.valueEncoding } : {}),
+            }
+        }
+        const secrets = (input.secrets ?? []).map(secret => ({
+            id: secret.id,
+            label: secret.label,
+            encoding: secret.encoding,
+            value: this.resolveDraftSecret(
+                secret.secret,
+                existing?.secrets.find(item => item.id === secret.id)?.encryptedValue,
+            ),
+        }))
+        return {
+            ...input,
+            requestBodyType: input.requestBodyType ?? 'template',
+            multipartFields: input.multipartFields ?? [],
+            responseFormat: input.responseFormat ?? 'json',
+            execution: input.execution ?? { type: 'sync' },
+            secrets,
+            providerPreset: input.providerPreset ?? null,
+            id: existing?.id ?? 'model_draft',
+            createdAt: existing?.createdAt ?? this.now(),
+            authorization,
+        }
     }
 
     add(value: unknown): APIModelSummary {
         const input = validateModelInput(value)
-        if (input.authorization?.secret.action === 'keep') {
+        if (input.authorization?.secret.action === 'keep'
+            || input.secrets?.some(secret => secret.secret.action === 'keep')) {
             throw new ModelRepositoryError('INVALID_REQUEST', 'A new model cannot keep an existing credential')
         }
         const model = this.fromInput(input, null, this.createId(), this.now())
@@ -224,10 +315,30 @@ export class ModelRepository {
                 type: input.authorization.type,
                 headerName: input.authorization.headerName,
                 encryptedValue,
-                valueEncoding: input.authorization.valueEncoding,
+                ...(input.authorization.valueEncoding ? { valueEncoding: input.authorization.valueEncoding } : {}),
             }
         }
-        return { ...input, id, createdAt, authorization }
+        const secrets = (input.secrets ?? []).map(secret => ({
+            id: secret.id,
+            label: secret.label,
+            encoding: secret.encoding,
+            encryptedValue: this.resolveStoredSecret(
+                secret.secret,
+                existing?.secrets.find(item => item.id === secret.id)?.encryptedValue,
+            ),
+        }))
+        return {
+            ...input,
+            requestBodyType: input.requestBodyType ?? 'template',
+            multipartFields: input.multipartFields ?? [],
+            responseFormat: input.responseFormat ?? 'json',
+            execution: input.execution ?? { type: 'sync' },
+            secrets,
+            providerPreset: input.providerPreset ?? null,
+            id,
+            createdAt,
+            authorization,
+        }
     }
 
     private toStored(model: APIModel): StoredAPIModel {
@@ -241,6 +352,35 @@ export class ModelRepository {
                     valueEncoding: model.authorization.valueEncoding,
                 }
                 : null,
+            secrets: model.secrets.map(secret => ({
+                id: secret.id,
+                label: secret.label,
+                encoding: secret.encoding,
+                encryptedValue: secret.value ? this.encrypt(secret.value) : null,
+            })),
+        }
+    }
+
+    private resolveStoredSecret(change: SecretChange, existing: string | null | undefined): string | null {
+        if (change.action === 'keep') return existing ?? null
+        if (change.action === 'remove') return null
+        return this.encrypt(change.value)
+    }
+
+    private resolveDraftSecret(change: SecretChange, existing: string | null | undefined): string {
+        if (change.action === 'replace') return change.value
+        if (change.action === 'remove') return ''
+        return existing ? this.decrypt(existing) : ''
+    }
+
+    private decrypt(value: string): string {
+        try {
+            return this.secrets.decrypt(value)
+        } catch {
+            throw new ModelRepositoryError(
+                'SECRET_DECRYPT_FAILED',
+                'A saved credential could not be unlocked. Edit the model and replace its credentials.',
+            )
         }
     }
 
@@ -260,17 +400,17 @@ export class ModelRepository {
             name: model.name,
             method: model.method,
             endpointHost: new URL(model.url).hostname,
-            hasSecret: Boolean(model.authorization?.encryptedValue),
+            hasSecret: Boolean(model.authorization?.encryptedValue || model.secrets.some(secret => secret.encryptedValue)),
             createdAt: model.createdAt,
         }
     }
 
-    private persist(state: ModelsStoreV2): void {
+    private persist(state: ModelsStoreV3): void {
         this.store.replace(state)
         this.state = state
     }
 
-    private getState(): ModelsStoreV2 {
+    private getState(): ModelsStoreV3 {
         if (!this.state) throw new ModelRepositoryError('INTERNAL_ERROR', 'Model repository is not initialized')
         return this.state
     }
@@ -283,28 +423,78 @@ export class ModelRepository {
         return models
     }
 
-    private isV2(raw: unknown): raw is ModelsStoreV2 {
+    private isLegacyV2(raw: unknown): raw is LegacyModelsStoreV2 {
+        return Boolean(raw && typeof raw === 'object' && !Array.isArray(raw)
+            && (raw as Record<string, unknown>).schemaVersion === 2)
+    }
+
+    private isV3(raw: unknown): raw is ModelsStoreV3 {
         return Boolean(raw && typeof raw === 'object' && !Array.isArray(raw)
             && (raw as Record<string, unknown>).schemaVersion === MODELS_SCHEMA_VERSION)
     }
 
-    private validateV2(raw: ModelsStoreV2): ModelsStoreV2 {
+    private migrateV2(raw: LegacyModelsStoreV2): StoredAPIModel[] {
+        if (!Array.isArray(raw.apiModels)) {
+            throw new ModelRepositoryError('MIGRATION_FAILED', 'Saved API models are invalid')
+        }
+        return raw.apiModels.map(model => {
+            if (!model || typeof model !== 'object') {
+                throw new ModelRepositoryError('MIGRATION_FAILED', 'Saved API model is invalid')
+            }
+            const candidate = {
+                ...model,
+                requestBodyType: 'template' as const,
+                multipartFields: [],
+                responseFormat: 'json' as const,
+                execution: { type: 'sync' as const },
+                secrets: [],
+                providerPreset: null,
+            }
+            this.validateStoredModel(candidate)
+            return candidate
+        })
+    }
+
+    private validateV3(raw: ModelsStoreV3): ModelsStoreV3 {
         if (!Array.isArray(raw.apiModels)) {
             throw new ModelRepositoryError('MIGRATION_FAILED', 'Saved API models are invalid')
         }
         for (const model of raw.apiModels) {
-            validateLegacyModel({
-                ...model,
-                authorization: model.authorization
-                    ? { ...model.authorization, value: '' }
-                    : null,
-            })
-            if (model.authorization
-                && model.authorization.encryptedValue !== null
-                && typeof model.authorization.encryptedValue !== 'string') {
-                throw new ModelRepositoryError('MIGRATION_FAILED', 'Saved credential is invalid')
-            }
+            this.validateStoredModel(model)
         }
         return structuredClone(raw)
+    }
+
+    private validateStoredModel(model: unknown): asserts model is StoredAPIModel {
+        if (!model || typeof model !== 'object' || Array.isArray(model)) {
+            throw new ModelRepositoryError('MIGRATION_FAILED', 'Saved API model is invalid')
+        }
+        const stored = model as StoredAPIModel
+        if (!Array.isArray(stored.secrets)) {
+            throw new ModelRepositoryError('MIGRATION_FAILED', 'Saved secret slots are invalid')
+        }
+        validateModelId(stored.id)
+        if (typeof stored.createdAt !== 'number' || !Number.isFinite(stored.createdAt) || stored.createdAt < 0) {
+            throw new ModelRepositoryError('MIGRATION_FAILED', 'Saved model creation time is invalid')
+        }
+        validateModelInput({
+            ...stored,
+            authorization: stored.authorization
+                ? { ...stored.authorization, secret: { action: 'remove' } }
+                : null,
+            secrets: stored.secrets.map(secret => ({
+                ...secret,
+                secret: { action: 'remove' },
+            })),
+        })
+        if (stored.authorization
+            && stored.authorization.encryptedValue !== null
+            && typeof stored.authorization.encryptedValue !== 'string') {
+            throw new ModelRepositoryError('MIGRATION_FAILED', 'Saved credential is invalid')
+        }
+        if (stored.secrets.some(secret => secret.encryptedValue !== null
+            && typeof secret.encryptedValue !== 'string')) {
+            throw new ModelRepositoryError('MIGRATION_FAILED', 'Saved secret slot is invalid')
+        }
     }
 }

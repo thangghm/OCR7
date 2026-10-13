@@ -11,7 +11,15 @@
 
 import { useState, useEffect } from 'react'
 import { parseCURL, ParsedCURL, findImagePlaceholder } from '../utils/curlParser'
-import type { APIModelInput, APIModelSummary } from '../../shared/contracts'
+import type {
+    APIExecutionConfig,
+    APIModelInput,
+    APIModelSummary,
+    APIRequestBodyType,
+    APIResponseFormat,
+    APISecretEncoding,
+} from '../../shared/contracts'
+import { API_PROVIDER_PRESETS, getAPIProviderPreset } from '../../shared/providerTemplates'
 import './SettingsModal.css'
 
 interface SettingsModalProps {
@@ -19,6 +27,39 @@ interface SettingsModalProps {
     onClose: () => void
     selectedModelId: string
     onModelsChange?: (change: { type: 'saved' | 'deleted'; modelId?: string }) => void
+}
+
+interface SecretDraft {
+    id: string
+    label: string
+    encoding: APISecretEncoding
+    value: string
+    hasStoredSecret: boolean
+    removeStoredSecret: boolean
+}
+
+interface HeaderDraft {
+    name: string
+    value: string
+}
+
+interface MultipartTextDraft {
+    name: string
+    value: string
+}
+
+function createAPITestImage(): string {
+    const canvas = document.createElement('canvas')
+    canvas.width = 640
+    canvas.height = 160
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Could not create the API test image')
+    context.fillStyle = '#ffffff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.fillStyle = '#000000'
+    context.font = 'bold 42px Arial'
+    context.fillText('OCR7 TEST 123', 40, 95)
+    return canvas.toDataURL('image/png')
 }
 
 export function SettingsModal({
@@ -53,6 +94,22 @@ export function SettingsModal({
     const [hasStoredSecret, setHasStoredSecret] = useState(false)
     const [removeStoredSecret, setRemoveStoredSecret] = useState(false)
     const [editResponsePath, setEditResponsePath] = useState('')  // e.g. "pages.0.markdown"
+    const [requestBodyType, setRequestBodyType] = useState<APIRequestBodyType>('template')
+    const [multipartImageField, setMultipartImageField] = useState('file')
+    const [multipartTextFields, setMultipartTextFields] = useState<MultipartTextDraft[]>([])
+    const [editHeaders, setEditHeaders] = useState<HeaderDraft[]>([])
+    const [responseFormat, setResponseFormat] = useState<APIResponseFormat>('json')
+    const [executionType, setExecutionType] = useState<'sync' | 'poll'>('sync')
+    const [operationSource, setOperationSource] = useState<'header' | 'body'>('header')
+    const [operationSelector, setOperationSelector] = useState('operation-location')
+    const [pollStatusPath, setPollStatusPath] = useState('status')
+    const [pollSuccessValues, setPollSuccessValues] = useState('succeeded,completed')
+    const [pollFailureValues, setPollFailureValues] = useState('failed,cancelled')
+    const [pollIntervalMs, setPollIntervalMs] = useState(1000)
+    const [pollMaxAttempts, setPollMaxAttempts] = useState(60)
+    const [secretSlots, setSecretSlots] = useState<SecretDraft[]>([])
+    const [providerPreset, setProviderPreset] = useState<string | null>(null)
+    const [isTesting, setIsTesting] = useState(false)
 
     // Load settings and models when modal opens
     useEffect(() => {
@@ -163,11 +220,47 @@ export function SettingsModal({
                 }
                 setHasStoredSecret(false)
                 setRemoveStoredSecret(false)
+                setEditHeaders(Object.entries(result.headers).map(([name, value]) => ({ name, value })))
+                setRequestBodyType('template')
+                setMultipartTextFields([])
+                setResponseFormat('json')
+                setExecutionType('sync')
+                setSecretSlots([])
+                setProviderPreset(null)
             } else {
                 setParsedCurl(null)
                 setParseError(result.error || 'Invalid cURL command')
             }
         }
+    }
+
+    const handleUsePreset = (presetId: string) => {
+        const preset = getAPIProviderPreset(presetId)
+        if (!preset) return
+        setParsedCurl({
+            url: '',
+            method: preset.defaults.method,
+            headers: { ...preset.defaults.headers },
+            authorization: null,
+            body: preset.defaults.body,
+            contentType: preset.defaults.contentType,
+            isValid: true,
+        })
+        setEditUrl('')
+        setEditMethod(preset.defaults.method)
+        setEditBody(preset.defaults.body ?? '')
+        setEditAuthType('None')
+        setEditAuthValue('')
+        setEditHeaders(Object.entries(preset.defaults.headers).map(([name, value]) => ({ name, value })))
+        setRequestBodyType(preset.defaults.requestBodyType ?? 'template')
+        setMultipartImageField(preset.defaults.multipartFields?.find(field => field.kind === 'image')?.name ?? 'file')
+        setMultipartTextFields(preset.defaults.multipartFields
+            ?.filter(field => field.kind === 'text')
+            .map(field => ({ name: field.name, value: field.value })) ?? [])
+        setResponseFormat(preset.defaults.responseFormat ?? 'json')
+        setExecutionType('sync')
+        setProviderPreset(preset.id)
+        setParseError('')
     }
 
     function handleReset() {
@@ -187,7 +280,94 @@ export function SettingsModal({
         setHasStoredSecret(false)
         setRemoveStoredSecret(false)
         setEditResponsePath('')
+        setEditHeaders([])
+        setRequestBodyType('template')
+        setMultipartImageField('file')
+        setMultipartTextFields([])
+        setResponseFormat('json')
+        setExecutionType('sync')
+        setOperationSource('header')
+        setOperationSelector('operation-location')
+        setPollStatusPath('status')
+        setPollSuccessValues('succeeded,completed')
+        setPollFailureValues('failed,cancelled')
+        setPollIntervalMs(1000)
+        setPollMaxAttempts(60)
+        setSecretSlots([])
+        setProviderPreset(null)
         setFeedback(null)
+    }
+
+    const listValues = (value: string) => value.split(',').map(item => item.trim()).filter(Boolean)
+
+    const buildModelInput = (): APIModelInput => {
+        if (!parsedCurl) throw new Error('Import a cURL command or choose a request template first')
+        const placeholder = requestBodyType === 'template' ? findImagePlaceholder(editBody) : { type: null }
+        const headers = Object.fromEntries(editHeaders
+            .filter(header => header.name.trim())
+            .map(header => [header.name.trim(), header.value]))
+        const contentType = Object.entries(headers)
+            .find(([name]) => name.toLowerCase() === 'content-type')?.[1] ?? null
+        const execution: APIExecutionConfig = executionType === 'sync'
+            ? { type: 'sync' }
+            : {
+                type: 'poll',
+                operationSource,
+                operationSelector,
+                statusPath: pollStatusPath,
+                successValues: listValues(pollSuccessValues),
+                failureValues: listValues(pollFailureValues),
+                intervalMs: pollIntervalMs,
+                maxAttempts: pollMaxAttempts,
+            }
+        return {
+            name: modelName.trim() || 'API test',
+            url: editUrl,
+            method: editMethod,
+            headers,
+            body: requestBodyType === 'template' ? editBody || null : null,
+            authorization: editAuthType !== 'None' ? {
+                type: editAuthType,
+                headerName: editAuthHeaderName || 'Authorization',
+                ...(editAuthType === 'Basic' ? { valueEncoding: editAuthValueEncoding } : {}),
+                secret: editAuthValue
+                    ? { action: 'replace', value: editAuthValue }
+                    : removeStoredSecret
+                        ? { action: 'remove' }
+                        : hasStoredSecret
+                            ? { action: 'keep' }
+                            : { action: 'remove' },
+            } : null,
+            contentType,
+            imagePlaceholder: placeholder.type,
+            responsePath: responseFormat === 'json' ? editResponsePath.trim() || null : null,
+            requestBodyType,
+            multipartFields: requestBodyType === 'multipart'
+                ? [
+                    { name: multipartImageField, kind: 'image', value: 'capture' },
+                    ...multipartTextFields.map(field => ({
+                        name: field.name,
+                        kind: 'text' as const,
+                        value: field.value,
+                    })),
+                ]
+                : [],
+            responseFormat,
+            execution,
+            secrets: secretSlots.map(secret => ({
+                id: secret.id,
+                label: secret.label,
+                encoding: secret.encoding,
+                secret: secret.value
+                    ? { action: 'replace', value: secret.value }
+                    : secret.removeStoredSecret
+                        ? { action: 'remove' }
+                        : secret.hasStoredSecret
+                            ? { action: 'keep' }
+                            : { action: 'remove' },
+            })),
+            providerPreset,
+        }
     }
 
     const handleSaveModel = async () => {
@@ -196,29 +376,7 @@ export function SettingsModal({
         setIsLoading(true)
         try {
             setFeedback(null)
-            const placeholder = findImagePlaceholder(editBody)
-            const modelData: APIModelInput = {
-                name: modelName.trim(),
-                url: editUrl,
-                method: editMethod,
-                headers: parsedCurl.headers,
-                body: editBody || null,
-                authorization: editAuthType !== 'None' ? {
-                    type: editAuthType,
-                    headerName: editAuthHeaderName || 'Authorization',
-                    ...(editAuthType === 'Basic' ? { valueEncoding: editAuthValueEncoding } : {}),
-                    secret: editAuthValue
-                        ? { action: 'replace', value: editAuthValue }
-                        : removeStoredSecret
-                            ? { action: 'remove' }
-                            : hasStoredSecret
-                                ? { action: 'keep' }
-                                : { action: 'remove' }
-                } : null,
-                contentType: parsedCurl.contentType,
-                imagePlaceholder: placeholder.type,
-                responsePath: editResponsePath.trim() || null
-            }
+            const modelData = buildModelInput()
 
             if (editingModelId) {
                 // Update existing model
@@ -240,6 +398,28 @@ export function SettingsModal({
             setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to save model' })
         } finally {
             setIsLoading(false)
+        }
+    }
+
+    const handleTestModel = async () => {
+        if (!parsedCurl || !editUrl.trim()) return
+        setIsTesting(true)
+        setFeedback(null)
+        const jobId = `ocr_test_${Date.now()}`
+        try {
+            const result = await window.electron.api.test(
+                jobId,
+                editingModelId,
+                buildModelInput(),
+                createAPITestImage(),
+            )
+            setFeedback(result.success
+                ? { kind: 'success', message: `API test passed in ${result.durationMs} ms: ${result.textPreview || 'response accepted'}` }
+                : { kind: 'error', message: result.error?.message || 'API test failed' })
+        } catch (error) {
+            setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'API test failed' })
+        } finally {
+            setIsTesting(false)
         }
     }
 
@@ -272,6 +452,7 @@ export function SettingsModal({
             setEditUrl(model.url)
             setEditMethod(model.method)
             setEditBody(model.body || '')
+            setEditHeaders(Object.entries(model.headers).map(([name, value]) => ({ name, value })))
             setEditResponsePath(model.responsePath || '')
             setEditAuthValue('')
             setRemoveStoredSecret(false)
@@ -279,6 +460,29 @@ export function SettingsModal({
             setEditAuthType(model.authorization?.type ?? 'None')
             setEditAuthHeaderName(model.authorization?.headerName ?? 'Authorization')
             setEditAuthValueEncoding(model.authorization?.valueEncoding ?? 'raw')
+            setRequestBodyType(model.requestBodyType)
+            setMultipartImageField(model.multipartFields.find(field => field.kind === 'image')?.name ?? 'file')
+            setMultipartTextFields(model.multipartFields
+                .filter(field => field.kind === 'text')
+                .map(field => ({ name: field.name, value: field.value })))
+            setResponseFormat(model.responseFormat)
+            setExecutionType(model.execution.type)
+            if (model.execution.type === 'poll') {
+                setOperationSource(model.execution.operationSource)
+                setOperationSelector(model.execution.operationSelector)
+                setPollStatusPath(model.execution.statusPath)
+                setPollSuccessValues(model.execution.successValues.join(','))
+                setPollFailureValues(model.execution.failureValues.join(','))
+                setPollIntervalMs(model.execution.intervalMs)
+                setPollMaxAttempts(model.execution.maxAttempts)
+            }
+            setSecretSlots(model.secrets.map(secret => ({
+                ...secret,
+                value: '',
+                hasStoredSecret: secret.hasSecret,
+                removeStoredSecret: false,
+            })))
+            setProviderPreset(model.providerPreset)
             setParsedCurl({
                 url: model.url,
                 method: model.method,
@@ -300,12 +504,6 @@ export function SettingsModal({
             setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to load model for editing' })
         }
     }
-
-    // Filter out Authorization header from display (shown separately)
-    const displayHeaders = parsedCurl ?
-        Object.entries(parsedCurl.headers).filter(([key]) =>
-            !key.toLowerCase().includes('authorization')
-        ) : []
 
     return (
         <div className="settings-overlay" onClick={handleOverlayClick}>
@@ -423,6 +621,22 @@ export function SettingsModal({
                             {!parsedCurl && (
                                 <>
                                     <div className="form-group">
+                                        <label>Start from a request template</label>
+                                        <div className="response-path-examples">
+                                            {API_PROVIDER_PRESETS.map(preset => (
+                                                <button
+                                                    type="button"
+                                                    className="example-item"
+                                                    key={preset.id}
+                                                    onClick={() => handleUsePreset(preset.id)}
+                                                    title={preset.description}
+                                                >
+                                                    {preset.name}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="form-group">
                                         <div className="curl-label-row">
                                             <label>cURL Command</label>
                                             <span className="curl-hint">
@@ -505,7 +719,7 @@ export function SettingsModal({
                                         <label>Headers & Authorization</label>
 
                                         {/* Authorization Controls */}
-                                        <div className="auth-edit-row" style={{ marginBottom: displayHeaders.length > 0 ? '10px' : '0' }}>
+                                        <div className="auth-edit-row" style={{ marginBottom: editHeaders.length > 0 ? '10px' : '0' }}>
                                             <select
                                                 className="auth-type-select"
                                                 value={editAuthType}
@@ -563,23 +777,80 @@ export function SettingsModal({
                                             </button>
                                         )}
 
-                                        {/* Other Headers (read-only) */}
-                                        {displayHeaders.length > 0 && (
-                                            <div className="headers-list">
-                                                {displayHeaders.map(([key, value]) => (
-                                                    <div key={key} className="header-item">
-                                                        <span className="header-key">{key}</span>
-                                                        <span className="header-value">
-                                                            {String(value).length > 40 ? String(value).substring(0, 40) + '...' : value}
-                                                        </span>
+                                        {editHeaders.map((header, index) => (
+                                            <div className="config-row" key={`header-${index}`}>
+                                                <input
+                                                    className="styled-input"
+                                                    value={header.name}
+                                                    onChange={(e) => setEditHeaders(items => items.map((item, itemIndex) =>
+                                                        itemIndex === index ? { ...item, name: e.target.value } : item))}
+                                                    placeholder="Header name"
+                                                />
+                                                <input
+                                                    className="styled-input"
+                                                    value={header.value}
+                                                    onChange={(e) => setEditHeaders(items => items.map((item, itemIndex) =>
+                                                        itemIndex === index ? { ...item, value: e.target.value } : item))}
+                                                    placeholder="Value or {{secret.API_KEY}}"
+                                                />
+                                                <button type="button" className="edit-curl-btn" onClick={() =>
+                                                    setEditHeaders(items => items.filter((_, itemIndex) => itemIndex !== index))}>
+                                                    Remove
+                                                </button>
+                                            </div>
+                                        ))}
+                                        <button type="button" className="edit-curl-btn" onClick={() =>
+                                            setEditHeaders(items => [...items, { name: '', value: '' }])}>
+                                            + Add header
+                                        </button>
+                                    </div>
+
+                                    <div className="parsed-field">
+                                        <label>Request body</label>
+                                        <select
+                                            className="styled-input"
+                                            value={requestBodyType}
+                                            onChange={(e) => setRequestBodyType(e.target.value as APIRequestBodyType)}
+                                        >
+                                            <option value="template">Template / JSON</option>
+                                            <option value="multipart">Multipart image</option>
+                                            <option value="binary">Binary image</option>
+                                        </select>
+                                        {requestBodyType === 'multipart' && (
+                                            <>
+                                                <input
+                                                    type="text"
+                                                    className="styled-input"
+                                                    value={multipartImageField}
+                                                    onChange={(e) => setMultipartImageField(e.target.value)}
+                                                    placeholder="Multipart image field, e.g. file"
+                                                />
+                                                {multipartTextFields.map((field, index) => (
+                                                    <div className="config-row" key={`multipart-${index}`}>
+                                                        <input className="styled-input" value={field.name} onChange={(e) =>
+                                                            setMultipartTextFields(items => items.map((item, itemIndex) =>
+                                                                itemIndex === index ? { ...item, name: e.target.value } : item))}
+                                                        placeholder="Text field name" />
+                                                        <input className="styled-input" value={field.value} onChange={(e) =>
+                                                            setMultipartTextFields(items => items.map((item, itemIndex) =>
+                                                                itemIndex === index ? { ...item, value: e.target.value } : item))}
+                                                        placeholder="Value or {{secret.API_KEY}}" />
+                                                        <button type="button" className="edit-curl-btn" onClick={() =>
+                                                            setMultipartTextFields(items => items.filter((_, itemIndex) => itemIndex !== index))}>
+                                                            Remove
+                                                        </button>
                                                     </div>
                                                 ))}
-                                            </div>
+                                                <button type="button" className="edit-curl-btn" onClick={() =>
+                                                    setMultipartTextFields(items => [...items, { name: '', value: '' }])}>
+                                                    + Add text field
+                                                </button>
+                                            </>
                                         )}
                                     </div>
 
                                     {/* Body - Editable */}
-                                    <div className="parsed-field">
+                                    {requestBodyType === 'template' && <div className="parsed-field">
                                         <div className="body-label-row">
                                             <label>Body</label>
                                             {editBody.includes('{{file}}') && (
@@ -599,6 +870,74 @@ export function SettingsModal({
                                             placeholder='{"image": "{{base64}}"}'
                                             spellCheck={false}
                                         />
+                                    </div>}
+
+                                    <div className="parsed-field">
+                                        <div className="response-path-label-row">
+                                            <label>Additional secrets</label>
+                                            <span className="field-hint">Reference as {'{{secret.API_KEY}}'}</span>
+                                        </div>
+                                        {secretSlots.map((secret, index) => (
+                                            <div className="config-row secret-config-row" key={`${secret.id}-${index}`}>
+                                                <input
+                                                    className="styled-input"
+                                                    value={secret.id}
+                                                    onChange={(e) => setSecretSlots(items => items.map((item, itemIndex) =>
+                                                        itemIndex === index ? { ...item, id: e.target.value.toUpperCase() } : item))}
+                                                    placeholder="API_KEY"
+                                                />
+                                                <input
+                                                    className="styled-input"
+                                                    value={secret.label}
+                                                    onChange={(e) => setSecretSlots(items => items.map((item, itemIndex) =>
+                                                        itemIndex === index ? { ...item, label: e.target.value } : item))}
+                                                    placeholder="Label"
+                                                />
+                                                <select
+                                                    className="auth-type-select"
+                                                    value={secret.encoding}
+                                                    onChange={(e) => setSecretSlots(items => items.map((item, itemIndex) =>
+                                                        itemIndex === index
+                                                            ? { ...item, encoding: e.target.value as APISecretEncoding }
+                                                            : item))}
+                                                >
+                                                    <option value="raw">Raw</option>
+                                                    <option value="bearer">Bearer</option>
+                                                    <option value="basic">Basic</option>
+                                                </select>
+                                                <input
+                                                    type="password"
+                                                    className="styled-input auth-value-input"
+                                                    value={secret.value}
+                                                    onChange={(e) => setSecretSlots(items => items.map((item, itemIndex) =>
+                                                        itemIndex === index
+                                                            ? { ...item, value: e.target.value, removeStoredSecret: false }
+                                                            : item))}
+                                                    placeholder={secret.hasStoredSecret ? 'Leave blank to keep' : 'Secret value'}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    className="edit-curl-btn"
+                                                    onClick={() => setSecretSlots(items => items.filter((_, itemIndex) => itemIndex !== index))}
+                                                >
+                                                    Remove
+                                                </button>
+                                            </div>
+                                        ))}
+                                        <button
+                                            type="button"
+                                            className="edit-curl-btn"
+                                            onClick={() => setSecretSlots(items => [...items, {
+                                                id: `SECRET_${items.length + 1}`,
+                                                label: `Secret ${items.length + 1}`,
+                                                encoding: 'raw',
+                                                value: '',
+                                                hasStoredSecret: false,
+                                                removeStoredSecret: false,
+                                            }])}
+                                        >
+                                            + Add secret slot
+                                        </button>
                                     </div>
 
                                     {/* Response Path - For parsing response */}
@@ -607,21 +946,68 @@ export function SettingsModal({
                                             <label>Response Path</label>
                                             <span className="field-hint">Optional: path to extract text</span>
                                         </div>
-                                        <input
-                                            type="text"
+                                        <select
                                             className="styled-input"
-                                            value={editResponsePath}
-                                            onChange={(e) => setEditResponsePath(e.target.value)}
-                                            placeholder="e.g., pages.0.markdown or choices.0.message.content"
-                                        />
-                                        <div className="response-path-examples">
-                                            <span className="example-item" onClick={() => setEditResponsePath('pages.0.markdown')}>Mistral</span>
-                                            <span className="example-item" onClick={() => setEditResponsePath('choices.0.message.content')}>OpenAI</span>
-                                            <span className="example-item" onClick={() => setEditResponsePath('content.0.text')}>Claude</span>
-                                        </div>
+                                            value={responseFormat}
+                                            onChange={(e) => setResponseFormat(e.target.value as APIResponseFormat)}
+                                        >
+                                            <option value="json">JSON response</option>
+                                            <option value="text">Plain text response</option>
+                                        </select>
+                                        {responseFormat === 'json' && <>
+                                            <input
+                                                type="text"
+                                                className="styled-input"
+                                                value={editResponsePath}
+                                                onChange={(e) => setEditResponsePath(e.target.value)}
+                                                placeholder="e.g., pages.0.markdown or choices.0.message.content"
+                                            />
+                                            <div className="response-path-examples">
+                                                <span className="example-item" onClick={() => setEditResponsePath('pages.0.markdown')}>Mistral</span>
+                                                <span className="example-item" onClick={() => setEditResponsePath('choices.0.message.content')}>OpenAI</span>
+                                                <span className="example-item" onClick={() => setEditResponsePath('content.0.text')}>Claude</span>
+                                            </div>
+                                        </>}
+                                    </div>
+
+                                    <div className="parsed-field">
+                                        <label>Execution</label>
+                                        <select
+                                            className="styled-input"
+                                            value={executionType}
+                                            onChange={(e) => setExecutionType(e.target.value as 'sync' | 'poll')}
+                                        >
+                                            <option value="sync">Single request</option>
+                                            <option value="poll">Submit and poll</option>
+                                        </select>
+                                        {executionType === 'poll' && <>
+                                            <select
+                                                className="styled-input"
+                                                value={operationSource}
+                                                onChange={(e) => setOperationSource(e.target.value as 'header' | 'body')}
+                                            >
+                                                <option value="header">Operation URL from response header</option>
+                                                <option value="body">Operation URL from response JSON</option>
+                                            </select>
+                                            <input className="styled-input" value={operationSelector} onChange={(e) => setOperationSelector(e.target.value)} placeholder="Header name or JSON path" />
+                                            <input className="styled-input" value={pollStatusPath} onChange={(e) => setPollStatusPath(e.target.value)} placeholder="Status path, e.g. status" />
+                                            <input className="styled-input" value={pollSuccessValues} onChange={(e) => setPollSuccessValues(e.target.value)} placeholder="Success values, comma separated" />
+                                            <input className="styled-input" value={pollFailureValues} onChange={(e) => setPollFailureValues(e.target.value)} placeholder="Failure values, comma separated" />
+                                            <div className="endpoint-row">
+                                                <input type="number" className="styled-input" value={pollIntervalMs} min={250} max={30000} onChange={(e) => setPollIntervalMs(Number(e.target.value))} aria-label="Polling interval milliseconds" />
+                                                <input type="number" className="styled-input" value={pollMaxAttempts} min={1} max={240} onChange={(e) => setPollMaxAttempts(Number(e.target.value))} aria-label="Maximum polling attempts" />
+                                            </div>
+                                        </>}
                                     </div>
 
                                     {/* Save Button */}
+                                    <button
+                                        className="parse-btn"
+                                        onClick={handleTestModel}
+                                        disabled={!editUrl.trim() || isTesting || isLoading}
+                                    >
+                                        {isTesting ? 'Testing...' : 'Test with synthetic image'}
+                                    </button>
                                     <button
                                         className="save-model-btn"
                                         onClick={handleSaveModel}

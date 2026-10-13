@@ -162,6 +162,22 @@ export function registerAppIpc(options: RegisterAppIpcOptions): HandlerDisposer 
         }
     })
 
+    handle('api:test', 'main', async (event, jobIdValue, modelIdValue, modelValue, imageValue) => {
+        const jobId = validateJobId(jobIdValue)
+        const modelId = modelIdValue === null ? null : validateModelId(modelIdValue)
+        const imageData = validateImageData(imageValue)
+        const model = options.models.createRuntimeDraft(modelId, modelValue)
+        const controller = options.apiRequests.start(event.sender.id, jobId)
+        const cancelWhenRendererCloses = () => options.apiRequests.cancelOwner(event.sender.id)
+        event.sender.once('destroyed', cancelWhenRendererCloses)
+        try {
+            return await options.apiService.test(model, imageData, { signal: controller.signal, timeoutMs: 30_000 })
+        } finally {
+            event.sender.removeListener('destroyed', cancelWhenRendererCloses)
+            options.apiRequests.finish(event.sender.id, jobId, controller)
+        }
+    })
+
     on('api:cancel', 'main', (event, jobIdValue) => {
         const jobId = validateJobId(jobIdValue)
         options.apiRequests.cancel(event.sender.id, jobId)

@@ -48,6 +48,49 @@ export type AppSettingKey = keyof AppSettings
 export type AuthorizationType = 'Bearer' | 'Basic' | 'API-Key' | 'None'
 export type BasicValueEncoding = 'raw' | 'base64'
 export type ImagePlaceholder = 'file' | 'base64' | null
+export type APIRequestBodyType = 'template' | 'multipart' | 'binary'
+export type APIResponseFormat = 'json' | 'text'
+export type APISecretEncoding = 'raw' | 'bearer' | 'basic'
+
+export interface APISecretSlot {
+    id: string
+    label: string
+    value: string
+    encoding: APISecretEncoding
+}
+
+export interface APISecretSlotInput {
+    id: string
+    label: string
+    encoding: APISecretEncoding
+    secret: SecretChange
+}
+
+export interface APISecretSlotEditor {
+    id: string
+    label: string
+    encoding: APISecretEncoding
+    hasSecret: boolean
+}
+
+export interface APIMultipartField {
+    name: string
+    kind: 'text' | 'image'
+    value: string
+}
+
+export type APIExecutionConfig =
+    | { type: 'sync' }
+    | {
+        type: 'poll'
+        operationSource: 'header' | 'body'
+        operationSelector: string
+        statusPath: string
+        successValues: string[]
+        failureValues: string[]
+        intervalMs: number
+        maxAttempts: number
+    }
 
 export interface CaptureSelection {
     sessionId: string
@@ -77,6 +120,12 @@ export interface APIModel {
     contentType: string | null
     imagePlaceholder: ImagePlaceholder
     responsePath: string | null
+    requestBodyType: APIRequestBodyType
+    multipartFields: APIMultipartField[]
+    responseFormat: APIResponseFormat
+    execution: APIExecutionConfig
+    secrets: APISecretSlot[]
+    providerPreset: string | null
     createdAt: number
 }
 
@@ -109,6 +158,12 @@ export interface APIModelEditorData {
     contentType: string | null
     imagePlaceholder: ImagePlaceholder
     responsePath: string | null
+    requestBodyType: APIRequestBodyType
+    multipartFields: APIMultipartField[]
+    responseFormat: APIResponseFormat
+    execution: APIExecutionConfig
+    secrets: APISecretSlotEditor[]
+    providerPreset: string | null
     createdAt: number
 }
 
@@ -134,6 +189,19 @@ export interface APIModelInput {
     contentType: string | null
     imagePlaceholder: ImagePlaceholder
     responsePath: string | null
+    requestBodyType?: APIRequestBodyType
+    multipartFields?: APIMultipartField[]
+    responseFormat?: APIResponseFormat
+    execution?: APIExecutionConfig
+    secrets?: APISecretSlotInput[]
+    providerPreset?: string | null
+}
+
+export interface APITestResult {
+    success: boolean
+    durationMs: number
+    textPreview: string
+    error?: AppError
 }
 
 export interface APIRecognitionResult {
@@ -168,6 +236,7 @@ export interface ElectronAPI {
     api: {
         call: (jobId: OCRJobId, modelId: string, imageData: string) => Promise<APIRecognitionResult>
         cancel: (jobId: OCRJobId) => void
+        test: (jobId: OCRJobId, modelId: string | null, model: APIModelInput, imageData: string) => Promise<APITestResult>
     }
     closeAfterCopy: () => void
 }

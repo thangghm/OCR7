@@ -174,3 +174,169 @@ test('logs and returned errors never expose request or provider secrets', async 
     assert.equal(logText.includes(marker), false)
     assert.equal(JSON.stringify(result).includes(marker), false)
 })
+
+test('resolves named secrets in URL, headers, and JSON body with configured encodings', async () => {
+    const model = makeModel({
+        url: `${endpoint}?key={{secret.RAW}}`,
+        headers: { 'X-Provider-Token': '{{secret.TOKEN}}' },
+        body: '{"image":"{{base64}}","login":"{{secret.LOGIN}}"}',
+        secrets: [
+            { id: 'RAW', label: 'Raw', encoding: 'raw', value: 'raw-value' },
+            { id: 'TOKEN', label: 'Token', encoding: 'bearer', value: 'token-value' },
+            { id: 'LOGIN', label: 'Login', encoding: 'basic', value: 'demo:pass' },
+        ],
+    })
+
+    const result = await apiServiceMain.recognize(model, pngDataUrl)
+
+    assert.equal(result.success, true)
+    const [url, request] = fetch.mock.calls[0].arguments
+    assert.equal(url, `${endpoint}?key=raw-value`)
+    assert.equal(request.headers['X-Provider-Token'], 'Bearer token-value')
+    assert.deepEqual(JSON.parse(request.body), {
+        image: pngBase64,
+        login: 'Basic ZGVtbzpwYXNz',
+    })
+})
+
+test('returns a plain text provider response without JSON parsing', async () => {
+    fetch.mock.mockImplementation(async () => new Response('  Plain OCR result\n'))
+
+    const result = await apiServiceMain.recognize(makeModel({ responseFormat: 'text' }), pngDataUrl)
+
+    assert.deepEqual(result, { text: 'Plain OCR result', success: true })
+})
+
+test('sends the decoded image as a binary body with its original MIME type', async () => {
+    await apiServiceMain.recognize(makeModel({
+        requestBodyType: 'binary',
+        body: null,
+        contentType: null,
+    }), pngDataUrl)
+
+    const request = fetch.mock.calls[0].arguments[1]
+    assert.equal(request.headers['Content-Type'], 'image/png')
+    assert.equal(request.body instanceof Blob, true)
+    assert.equal(request.body.type, 'image/png')
+    assert.deepEqual(Buffer.from(await request.body.arrayBuffer()), Buffer.from(pngBase64, 'base64'))
+})
+
+test('builds multipart image and secret text fields without forcing a content-type boundary', async () => {
+    await apiServiceMain.recognize(makeModel({
+        headers: { 'Content-Type': 'application/json' },
+        requestBodyType: 'multipart',
+        body: null,
+        multipartFields: [
+            { name: 'file', kind: 'image', value: 'capture' },
+            { name: 'project', kind: 'text', value: '{{secret.PROJECT}}' },
+        ],
+        secrets: [{ id: 'PROJECT', label: 'Project', encoding: 'raw', value: 'fixture-project' }],
+    }), pngDataUrl)
+
+    const request = fetch.mock.calls[0].arguments[1]
+    assert.equal(new Headers(request.headers).has('Content-Type'), false)
+    assert.equal(request.body instanceof FormData, true)
+    assert.equal(request.body.get('project'), 'fixture-project')
+    const image = request.body.get('file')
+    assert.equal(image instanceof Blob, true)
+    assert.equal(image.type, 'image/png')
+    assert.equal(image.name, 'capture.png')
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), Buffer.from(pngBase64, 'base64'))
+})
+
+test('submits once and polls a relative operation URL until the provider succeeds', async () => {
+    const responses = [
+        new Response('{"accepted":true}', {
+            status: 202,
+            headers: { 'Operation-Location': '/operations/fixture' },
+        }),
+        Response.json({ status: 'running' }),
+        Response.json({ status: 'succeeded', result: { text: 'Polled OCR result' } }),
+    ]
+    fetch.mock.mockImplementation(async () => responses.shift())
+    const progress = []
+    const result = await apiServiceMain.recognize(makeModel({
+        url: `${endpoint}?token={{secret.TOKEN}}`,
+        secrets: [{ id: 'TOKEN', label: 'Token', encoding: 'raw', value: 'fixture' }],
+        responsePath: 'result.text',
+        execution: {
+            type: 'poll',
+            operationSource: 'header',
+            operationSelector: 'Operation-Location',
+            statusPath: 'status',
+            successValues: ['succeeded'],
+            failureValues: ['failed'],
+            intervalMs: 1,
+            maxAttempts: 3,
+        },
+    }), pngDataUrl, update => progress.push(update))
+
+    assert.deepEqual(result, { text: 'Polled OCR result', success: true })
+    assert.equal(fetch.mock.callCount(), 3)
+    assert.equal(fetch.mock.calls[0].arguments[1].method, 'POST')
+    assert.equal(fetch.mock.calls[1].arguments[0], 'https://example.test/operations/fixture')
+    assert.equal(fetch.mock.calls[1].arguments[1].method, 'GET')
+    assert.equal(progress.some(update => update.status.includes('Waiting for provider')), true)
+})
+
+test('cancelling while polling stops before another provider request', async () => {
+    fetch.mock.mockImplementation(async () => new Response('{"operation":"/operations/fixture"}', { status: 202 }))
+    const controller = new AbortController()
+    const request = apiServiceMain.recognize(makeModel({
+        execution: {
+            type: 'poll',
+            operationSource: 'body',
+            operationSelector: 'operation',
+            statusPath: 'status',
+            successValues: ['done'],
+            failureValues: ['failed'],
+            intervalMs: 100,
+            maxAttempts: 2,
+        },
+    }), pngDataUrl, undefined, { signal: controller.signal })
+    controller.abort()
+
+    assert.deepEqual(await request, {
+        text: '',
+        success: false,
+        error: { code: 'CANCELLED', message: 'API request cancelled' },
+    })
+    assert.equal(fetch.mock.callCount(), 1)
+})
+
+test('polling rejects a cross-origin operation URL before forwarding provider credentials', async () => {
+    fetch.mock.mockImplementation(async () => new Response('{}', {
+        status: 202,
+        headers: { 'Operation-Location': 'https://other.example/operations/fixture' },
+    }))
+    const result = await apiServiceMain.recognize(makeModel({
+        authorization: { type: 'Bearer', headerName: 'Authorization', value: 'fixture-secret' },
+        execution: {
+            type: 'poll',
+            operationSource: 'header',
+            operationSelector: 'Operation-Location',
+            statusPath: 'status',
+            successValues: ['done'],
+            failureValues: ['failed'],
+            intervalMs: 1,
+            maxAttempts: 1,
+        },
+    }), pngDataUrl)
+
+    assert.equal(result.success, false)
+    assert.deepEqual(result.error, {
+        code: 'RESPONSE_INVALID',
+        message: 'Polling operation URL must use the provider origin',
+    })
+    assert.equal(fetch.mock.callCount(), 1)
+})
+
+test('connection test returns a bounded preview and the elapsed duration', async () => {
+    fetch.mock.mockImplementation(async () => Response.json({ text: 'x'.repeat(250) }))
+
+    const result = await apiServiceMain.test(makeModel(), pngDataUrl)
+
+    assert.equal(result.success, true)
+    assert.equal(result.textPreview.length, 200)
+    assert.equal(typeof result.durationMs, 'number')
+})

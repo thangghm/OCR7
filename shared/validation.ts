@@ -1,6 +1,10 @@
 import type {
     APIModel,
     APIModelInput,
+    APIExecutionConfig,
+    APIMultipartField,
+    APISecretEncoding,
+    APISecretSlotInput,
     AppSettingKey,
     AppSettings,
     AuthorizationType,
@@ -8,6 +12,7 @@ import type {
     ImagePlaceholder,
     SecretChange,
 } from './contracts.ts'
+import { findSecretReferences } from './apiTemplate.ts'
 
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
 const AUTH_TYPES = new Set<AuthorizationType>(['Bearer', 'Basic', 'API-Key', 'None'])
@@ -18,6 +23,11 @@ const MAX_HEADERS = 50
 const MAX_HEADER_LENGTH = 8_192
 const MAX_BODY_LENGTH = 1024 * 1024
 const MAX_RESPONSE_PATH_LENGTH = 500
+const SECRET_ENCODINGS = new Set<APISecretEncoding>(['raw', 'bearer', 'basic'])
+const SENSITIVE_HEADER_NAME = /authorization|cookie|api[-_]?key|token|secret|credential|subscription[-_]?key/i
+
+export type ValidatedAPIModelInput = APIModelInput & Required<Pick<APIModelInput,
+    'requestBodyType' | 'multipartFields' | 'responseFormat' | 'execution' | 'secrets' | 'providerPreset'>>
 
 export class ContractValidationError extends Error {
     constructor(message: string) {
@@ -75,13 +85,89 @@ function validateUrl(value: unknown): string {
     return url
 }
 
-function validateSecretChange(value: unknown): SecretChange {
-    const input = record(value, 'authorization secret')
+function validateSecretChange(value: unknown, label = 'authorization'): SecretChange {
+    const input = record(value, `${label} secret`)
     if (input.action === 'keep' || input.action === 'remove') return { action: input.action }
     if (input.action === 'replace') {
-        return { action: 'replace', value: string(input.value, 'authorization value', MAX_HEADER_LENGTH) }
+        return { action: 'replace', value: string(input.value, `${label} value`, MAX_HEADER_LENGTH) }
     }
     throw new ContractValidationError('Authorization secret action is invalid')
+}
+
+function validateSecretSlots(value: unknown): APISecretSlotInput[] {
+    if (value === undefined) return []
+    if (!Array.isArray(value) || value.length > 20) throw new ContractValidationError('Secret slots are invalid')
+    const ids = new Set<string>()
+    return value.map((item, index) => {
+        const input = record(item, `secret slot ${index + 1}`)
+        const id = string(input.id, 'secret slot ID', 64).toUpperCase()
+        if (!/^[A-Z][A-Z0-9_]*$/.test(id) || ids.has(id)) {
+            throw new ContractValidationError('Secret slot IDs must be unique names such as API_KEY')
+        }
+        ids.add(id)
+        if (!SECRET_ENCODINGS.has(input.encoding as APISecretEncoding)) {
+            throw new ContractValidationError('Secret slot encoding is invalid')
+        }
+        return {
+            id,
+            label: string(input.label, 'secret slot label', 100).trim(),
+            encoding: input.encoding as APISecretEncoding,
+            secret: validateSecretChange(input.secret, `secret slot ${id}`),
+        }
+    })
+}
+
+function validateMultipartFields(value: unknown): APIMultipartField[] {
+    if (value === undefined) return []
+    if (!Array.isArray(value) || value.length > 50) throw new ContractValidationError('Multipart fields are invalid')
+    return value.map((item, index) => {
+        const input = record(item, `multipart field ${index + 1}`)
+        if (input.kind !== 'text' && input.kind !== 'image') {
+            throw new ContractValidationError('Multipart field kind is invalid')
+        }
+        const name = string(input.name, 'multipart field name', 200).trim()
+        if (/[\r\n]/.test(name)) throw new ContractValidationError('Multipart field name is invalid')
+        return {
+            name,
+            kind: input.kind,
+            value: string(input.value ?? '', 'multipart field value', MAX_BODY_LENGTH, true),
+        }
+    })
+}
+
+function stringArray(value: unknown, label: string): string[] {
+    if (!Array.isArray(value) || !value.length || value.length > 20) {
+        throw new ContractValidationError(`${label} is invalid`)
+    }
+    return value.map(item => string(item, label, 100).trim())
+}
+
+function validateExecution(value: unknown): APIExecutionConfig {
+    if (value === undefined) return { type: 'sync' }
+    const input = record(value, 'execution')
+    if (input.type === 'sync') return { type: 'sync' }
+    if (input.type !== 'poll') throw new ContractValidationError('Execution type is invalid')
+    if (input.operationSource !== 'header' && input.operationSource !== 'body') {
+        throw new ContractValidationError('Polling operation source is invalid')
+    }
+    const intervalMs = input.intervalMs
+    const maxAttempts = input.maxAttempts
+    if (typeof intervalMs !== 'number' || !Number.isInteger(intervalMs) || intervalMs < 250 || intervalMs > 30_000) {
+        throw new ContractValidationError('Polling interval must be between 250 and 30000 ms')
+    }
+    if (typeof maxAttempts !== 'number' || !Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 240) {
+        throw new ContractValidationError('Polling attempts must be between 1 and 240')
+    }
+    return {
+        type: 'poll',
+        operationSource: input.operationSource,
+        operationSelector: string(input.operationSelector, 'polling operation selector', 500).trim(),
+        statusPath: string(input.statusPath, 'polling status path', 500).trim(),
+        successValues: stringArray(input.successValues, 'polling success values'),
+        failureValues: stringArray(input.failureValues, 'polling failure values'),
+        intervalMs,
+        maxAttempts,
+    }
 }
 
 function validateAuthorization(value: unknown): APIModelInput['authorization'] {
@@ -105,7 +191,18 @@ function validateAuthorization(value: unknown): APIModelInput['authorization'] {
     }
 }
 
-export function validateModelInput(value: unknown): APIModelInput {
+function validateSecretReferences(templates: string[], secrets: APISecretSlotInput[]): void {
+    const available = new Set(secrets.map(secret => secret.id))
+    for (const template of templates) {
+        for (const id of findSecretReferences(template)) {
+            if (!available.has(id)) {
+                throw new ContractValidationError(`Secret slot ${id} is referenced but not configured`)
+            }
+        }
+    }
+}
+
+export function validateModelInput(value: unknown): ValidatedAPIModelInput {
     const input = record(value, 'model')
     const method = string(input.method, 'method', 10).toUpperCase()
     if (!HTTP_METHODS.has(method)) throw new ContractValidationError('HTTP method is not supported')
@@ -116,14 +213,45 @@ export function validateModelInput(value: unknown): APIModelInput {
     }
 
     const authorization = validateAuthorization(input.authorization)
+    const secrets = validateSecretSlots(input.secrets)
     const headers = validateHeaders(input.headers)
     if (authorization) {
         for (const key of Object.keys(headers)) {
             if (key.toLowerCase() === authorization.headerName.toLowerCase()) delete headers[key]
         }
-    } else if (Object.keys(headers).some(key => /authorization|api[-_]?key/i.test(key))) {
-        throw new ContractValidationError('Credentials must use the authorization field')
+    } else if (Object.entries(headers).some(([key, headerValue]) =>
+        SENSITIVE_HEADER_NAME.test(key) && findSecretReferences(headerValue).length === 0)) {
+        throw new ContractValidationError('Credentials must use the authorization field or a secret slot')
     }
+
+    const requestBodyType = input.requestBodyType ?? 'template'
+    if (requestBodyType !== 'template' && requestBodyType !== 'multipart' && requestBodyType !== 'binary') {
+        throw new ContractValidationError('Request body type is invalid')
+    }
+    const multipartFields = validateMultipartFields(input.multipartFields)
+    if (requestBodyType === 'multipart' && multipartFields.filter(field => field.kind === 'image').length !== 1) {
+        throw new ContractValidationError('Multipart requests require exactly one image field')
+    }
+    if (requestBodyType !== 'multipart' && multipartFields.length) {
+        throw new ContractValidationError('Multipart fields require multipart request type')
+    }
+    const responseFormat = input.responseFormat ?? 'json'
+    if (responseFormat !== 'json' && responseFormat !== 'text') {
+        throw new ContractValidationError('Response format is invalid')
+    }
+    const providerPreset = input.providerPreset === undefined
+        ? null
+        : nullableString(input.providerPreset, 'provider preset', 100)
+    const execution = validateExecution(input.execution)
+    if (execution.type === 'poll' && responseFormat !== 'json') {
+        throw new ContractValidationError('Polling requires a JSON response')
+    }
+    validateSecretReferences([
+        input.url as string,
+        ...Object.values(headers),
+        ...(typeof input.body === 'string' ? [input.body] : []),
+        ...multipartFields.filter(field => field.kind === 'text').map(field => field.value),
+    ], secrets)
 
     return {
         name: string(input.name, 'name', MAX_MODEL_NAME_LENGTH).trim(),
@@ -135,6 +263,12 @@ export function validateModelInput(value: unknown): APIModelInput {
         contentType: nullableString(input.contentType, 'content type', 200),
         imagePlaceholder: imagePlaceholder as ImagePlaceholder,
         responsePath: nullableString(input.responsePath, 'response path', MAX_RESPONSE_PATH_LENGTH),
+        requestBodyType,
+        multipartFields,
+        responseFormat,
+        execution,
+        secrets,
+        providerPreset,
     }
 }
 
@@ -172,7 +306,13 @@ export function validateLegacyModel(value: unknown): APIModel {
     if (typeof input.createdAt !== 'number' || !Number.isFinite(input.createdAt) || input.createdAt < 0) {
         throw new ContractValidationError('Legacy model creation time is invalid')
     }
-    return { ...normalized, id, createdAt: input.createdAt, authorization }
+    return {
+        ...normalized,
+        id,
+        createdAt: input.createdAt,
+        authorization,
+        secrets: [],
+    }
 }
 
 export function validateModelId(value: unknown): string {

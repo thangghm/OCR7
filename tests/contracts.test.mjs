@@ -46,9 +46,38 @@ test('model validation rejects unsafe URL, unsupported method, and header inject
 })
 
 test('model validation requires credentials to use the protected authorization field', () => {
+    for (const header of ['X-API-Key', 'X-Access-Token', 'Cookie', 'X-Subscription-Key']) {
+        assert.throws(
+            () => validateModelInput(model({ headers: { [header]: 'fixture-secret' } })),
+            /authorization field/,
+        )
+    }
+})
+
+test('model validation accepts declared secret slots and rejects missing or duplicate references', () => {
+    const configured = model({
+        url: 'https://example.test/ocr?key={{secret.API_KEY}}',
+        headers: { 'X-API-Key': 'Token {{secret.API_KEY}}' },
+        secrets: [{
+            id: 'api_key',
+            label: 'Provider key',
+            encoding: 'raw',
+            secret: { action: 'replace', value: 'fixture' },
+        }],
+    })
+    const result = validateModelInput(configured)
+    assert.equal(result.secrets[0].id, 'API_KEY')
+
     assert.throws(
-        () => validateModelInput(model({ headers: { 'X-API-Key': 'fixture-secret' } })),
-        /authorization field/,
+        () => validateModelInput(model({ url: 'https://example.test/ocr?key={{secret.MISSING}}' })),
+        /not configured/,
+    )
+    assert.throws(
+        () => validateModelInput({
+            ...configured,
+            secrets: [...configured.secrets, { ...configured.secrets[0] }],
+        }),
+        /unique names/,
     )
 })
 
