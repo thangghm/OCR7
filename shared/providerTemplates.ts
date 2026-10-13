@@ -2,11 +2,19 @@ import type { APIModelInput, SecretChange } from './contracts.ts'
 
 const OCR_PROMPT = 'Extract all visible text from this image. Preserve reading order and line breaks. Return only the extracted text.'
 
-export type OCRProviderId = 'openai' | 'gemini' | 'anthropic' | 'mistral'
+export type OCRProviderId =
+    | 'openai' | 'gemini' | 'anthropic' | 'mistral'
+    | 'openrouter' | 'groq' | 'google-vision' | 'ocr-space'
+
+/** `vision` = general multimodal LLM prompted to transcribe; `ocr` = dedicated OCR engine. */
+export type OCRProviderKind = 'vision' | 'ocr'
 
 export interface OCRProviderTemplate {
     id: OCRProviderId
     name: string
+    /** Two-letter mark rendered in the provider picker. */
+    mark: string
+    kind: OCRProviderKind
     description: string
     credentialLabel: string
     defaultModel: string
@@ -20,6 +28,7 @@ function baseInput(
     url: string,
     body: unknown,
     responsePath: string,
+    overrides: Partial<APIModelInput> = {},
 ): Pick<APIModelInput,
     'name' | 'url' | 'method' | 'headers' | 'body' | 'contentType' | 'imagePlaceholder'
     | 'responsePath' | 'requestBodyType' | 'multipartFields' | 'responseFormat' | 'execution'
@@ -40,12 +49,15 @@ function baseInput(
         execution: { type: 'sync' },
         secrets: [],
         providerPreset,
+        ...overrides,
     }
 }
 
 export const OCR_PROVIDER_TEMPLATES: OCRProviderTemplate[] = [
     {
         id: 'openai',
+        mark: 'OA',
+        kind: 'vision',
         name: 'OpenAI',
         description: 'Vision OCR through GPT-4.1 mini.',
         credentialLabel: 'OpenAI API key',
@@ -67,6 +79,8 @@ export const OCR_PROVIDER_TEMPLATES: OCRProviderTemplate[] = [
     },
     {
         id: 'gemini',
+        mark: 'GM',
+        kind: 'vision',
         name: 'Google Gemini',
         description: 'Fast multimodal OCR through Gemini 2.5 Flash.',
         credentialLabel: 'Gemini API key',
@@ -86,6 +100,8 @@ export const OCR_PROVIDER_TEMPLATES: OCRProviderTemplate[] = [
     },
     {
         id: 'anthropic',
+        mark: 'AN',
+        kind: 'vision',
         name: 'Anthropic',
         description: 'Vision OCR through Claude Sonnet 4.6.',
         credentialLabel: 'Anthropic API key',
@@ -112,6 +128,8 @@ export const OCR_PROVIDER_TEMPLATES: OCRProviderTemplate[] = [
     },
     {
         id: 'mistral',
+        mark: 'MI',
+        kind: 'ocr',
         name: 'Mistral OCR',
         description: 'Dedicated document OCR through Mistral OCR.',
         credentialLabel: 'Mistral API key',
@@ -125,10 +143,108 @@ export const OCR_PROVIDER_TEMPLATES: OCRProviderTemplate[] = [
             authorization: { type: 'Bearer', headerName: 'Authorization', secret },
         }),
     },
+    {
+        id: 'openrouter',
+        mark: 'OR',
+        kind: 'vision',
+        name: 'OpenRouter',
+        description: 'One key for many hosted vision models.',
+        credentialLabel: 'OpenRouter API key',
+        defaultModel: 'google/gemini-2.5-flash',
+        defaultName: 'OpenRouter OCR',
+        createInput: (name, secret) => ({
+            ...baseInput(name, 'openrouter', 'https://openrouter.ai/api/v1/chat/completions', {
+                model: 'google/gemini-2.5-flash',
+                messages: [{
+                    role: 'user',
+                    content: [
+                        { type: 'text', text: OCR_PROMPT },
+                        { type: 'image_url', image_url: { url: '{{file}}' } },
+                    ],
+                }],
+            }, 'choices.0.message.content'),
+            authorization: { type: 'Bearer', headerName: 'Authorization', secret },
+        }),
+    },
+    {
+        id: 'groq',
+        mark: 'GQ',
+        kind: 'vision',
+        name: 'Groq',
+        description: 'Low-latency Llama vision inference.',
+        credentialLabel: 'Groq API key',
+        defaultModel: 'meta-llama/llama-4-scout-17b-16e-instruct',
+        defaultName: 'Groq OCR',
+        createInput: (name, secret) => ({
+            ...baseInput(name, 'groq', 'https://api.groq.com/openai/v1/chat/completions', {
+                model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+                messages: [{
+                    role: 'user',
+                    content: [
+                        { type: 'text', text: OCR_PROMPT },
+                        { type: 'image_url', image_url: { url: '{{file}}' } },
+                    ],
+                }],
+            }, 'choices.0.message.content'),
+            authorization: { type: 'Bearer', headerName: 'Authorization', secret },
+        }),
+    },
+    {
+        id: 'google-vision',
+        mark: 'GV',
+        kind: 'ocr',
+        name: 'Google Cloud Vision',
+        description: 'Document text detection with layout-aware output.',
+        credentialLabel: 'Google Cloud API key',
+        defaultModel: 'DOCUMENT_TEXT_DETECTION',
+        defaultName: 'Google Vision OCR',
+        createInput: (name, secret) => ({
+            ...baseInput(name, 'google-vision', 'https://vision.googleapis.com/v1/images:annotate', {
+                requests: [{
+                    image: { content: '{{base64}}' },
+                    features: [{ type: 'DOCUMENT_TEXT_DETECTION' }],
+                }],
+            }, 'responses.0.fullTextAnnotation.text'),
+            authorization: { type: 'API-Key', headerName: 'x-goog-api-key', secret },
+        }),
+    },
+    {
+        id: 'ocr-space',
+        mark: 'OS',
+        kind: 'ocr',
+        name: 'OCR.space',
+        description: 'Simple OCR API with a free tier (1 MB image limit).',
+        credentialLabel: 'OCR.space API key',
+        defaultModel: 'OCR Engine 2',
+        defaultName: 'OCR.space OCR',
+        createInput: (name, secret) => ({
+            ...baseInput(name, 'ocr-space', 'https://api.ocr.space/parse/image', {}, 'ParsedResults.*.ParsedText', {
+                headers: {},
+                body: null,
+                contentType: null,
+                imagePlaceholder: null,
+                requestBodyType: 'multipart',
+                multipartFields: [
+                    { name: 'file', kind: 'image', value: 'capture' },
+                    { name: 'OCREngine', kind: 'text', value: '2' },
+                ],
+            }),
+            authorization: { type: 'API-Key', headerName: 'apikey', secret },
+        }),
+    },
 ]
 
 export function getOCRProviderTemplate(id: string | null): OCRProviderTemplate | null {
     return OCR_PROVIDER_TEMPLATES.find(template => template.id === id) ?? null
+}
+
+/** Host shown in the provider picker; derived so it can never drift from the real endpoint. */
+export function getOCRProviderEndpointHost(template: OCRProviderTemplate): string {
+    try {
+        return new URL(template.createInput(template.defaultName, { action: 'keep' }).url).host
+    } catch {
+        return ''
+    }
 }
 
 export interface APIProviderPreset {
