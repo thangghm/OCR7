@@ -1,7 +1,6 @@
 # Dependencies
 node_modules/
 
-
 # Build and packaging outputs
 /dist/
 /dist-electron/
