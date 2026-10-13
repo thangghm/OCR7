@@ -44,3 +44,6 @@ Desktop.ini
 *.swo
 *~
 
+# Local-only files (kept in the working copy, not published)
+/docs/
+/UI/

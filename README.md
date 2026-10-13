@@ -47,6 +47,7 @@ Không cần secret hoặc API account cho checks. Workflow không tạo/publish
 Tests bảo vệ baseline đến P6: disposer IPC, job identity/stale results, worker cancellation,
 API cancellation, timeout/limits, log redaction, runtime contract validation, sender capability,
 model migration/credential recovery, cURL/auth/MIME/response và edited-result state.
+R01–R11 đã được xử lý. P4 đã smoke
 capture/cancel trên hai màn hình vật lý; máy đo đều dùng scale 1.0 nên mixed DPI thật và installer
 sạch đã được smoke ở P5. Workflow `Package Windows` chạy thủ công để tạo artifact installer,
 không publish release.
@@ -54,8 +55,5 @@ không publish release.
 Tesseract tích hợp hiện tải worker, core và dữ liệu ngôn ngữ từ CDN khi cần. Vì vậy lần dùng đầu
 cần Internet và bản cài chưa cam kết chạy hoàn toàn offline; dữ liệu ngôn ngữ được cache sau khi
 tải thành công. UI hiển thị tiến trình tải và báo người dùng kết nối mạng nếu khởi tạo thất bại.
-
-## Tài liệu
-
 
 Không commit cấu hình riêng, credentials, dependencies hoặc thư mục build/release.
