@@ -41,6 +41,13 @@ const captureSessions = new CaptureSessionController()
 // Vite dev server URL (used in development mode)
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL']
 
+// Development runs must not share the installed app's settings, encrypted API keys, single-instance
+// lock or startup entry. This has to happen before any electron-store is created. Packaged builds keep
+// the original userData folder so existing installs are not migrated or reset.
+if (!app.isPackaged) {
+    app.setPath('userData', path.join(app.getPath('appData'), 'ocr7-app-dev'))
+}
+
 const store = new Store<AppSettings>({
     defaults: {
         ocrQuality: 'fast',
@@ -361,6 +368,11 @@ async function captureRegion(selection: CaptureSelection): Promise<void> {
 }
 
 function applyStartWithSystem(value?: boolean): void {
+    // A dev run would register node_modules' electron.exe and overwrite the installed app's entry.
+    if (!app.isPackaged) {
+        console.log('[Main] applyStartWithSystem: skipped in development')
+        return
+    }
     const enabled = value ?? store.get('startWithSystem', false)
     console.log('[Main] applyStartWithSystem:', enabled)
     app.setLoginItemSettings({
@@ -425,7 +437,7 @@ app.on('before-quit', () => {
 
 app.whenReady().then(() => {
     console.log('[Main] App ready: Creating main window and tray')
-    app.setAppUserModelId('com.ocr7.app')
+    app.setAppUserModelId(app.isPackaged ? 'com.ocr7.app' : 'com.ocr7.app.dev')
     app.setName('OCR7')
     applyStartWithSystem()
     const modelRepository = createModelRepository()
