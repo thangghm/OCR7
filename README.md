@@ -25,10 +25,12 @@ Node 24 dùng cho tooling/tests, không thay phiên bản Node nhúng trong Elec
 | `npm run dev` | Chạy Vite và tích hợp Electron theo vite.config.ts |
 | `npm run lint` | ESLint cho TS/TSX, scripts và tests; không chấp nhận warning |
 | `npm run typecheck` | TypeScript kiểm tra renderer và main/preload/Vite config |
-| `npm test` | 81 tests baseline/P1/P2/P3 bằng Node test runner, không gọi API thật |
+| `npm test` | 91 tests baseline/P1–P4 bằng Node test runner, không gọi API thật |
 | `npm run build:app` | Build renderer/main/preload, không tạo installer |
 | `npm run check` | Lint → typecheck → tests → build bundle, dừng khi lỗi |
 | `npm run build` | Typecheck, build bundle và tạo installer Windows trong release/ |
+| `npm run benchmark:ocr` | Đo cold/warm Tesseract trên bốn fixture tổng hợp |
+| `npm run benchmark:capture` | Đo capture theo từng màn hình; cần chạy được Electron |
 
 Node test runner chạy trực tiếp module TS bằng type stripping; TypeScript vẫn được kiểm tra
 riêng bởi `typecheck`. Tests là `.test.mjs` dưới `tests/`; fixtures giả ở `tests/fixtures/`.
@@ -41,11 +43,15 @@ Workflow [Checks](.github/workflows/checks.yml) chạy trên Windows với Node 
 `V1.2` hoặc `main`; cũng có thể chạy thủ công. CI dùng `npm ci` rồi chạy cùng các bước của `check`.
 Không cần secret hoặc API account cho checks. Workflow không tạo/publish installer.
 
-Tests bảo vệ baseline đến P3: disposer IPC, job identity/stale results, worker cancellation,
+Tests bảo vệ baseline đến P4: disposer IPC, job identity/stale results, worker cancellation,
 API cancellation, timeout/limits, log redaction, runtime contract validation, sender capability,
 model migration/credential recovery, cURL/auth/MIME/response và edited-result state.
-R01–R09 và R11 đã được xử lý; phần capture R10 còn mở theo
-vẫn cần smoke test ở các giai đoạn tiếp theo.
+capture/cancel trên hai màn hình vật lý; máy đo đều dùng scale 1.0 nên mixed DPI thật và installer
+sạch vẫn cần smoke lại ở P5.
+
+Tesseract tích hợp hiện tải worker, core và dữ liệu ngôn ngữ từ CDN khi cần. Vì vậy lần dùng đầu
+cần Internet và bản cài chưa cam kết chạy hoàn toàn offline; dữ liệu ngôn ngữ được cache sau khi
+tải thành công. UI hiển thị tiến trình tải và báo người dùng kết nối mạng nếu khởi tạo thất bại.
 
 ## Tài liệu
 

@@ -49,6 +49,15 @@ export type AuthorizationType = 'Bearer' | 'Basic' | 'API-Key' | 'None'
 export type BasicValueEncoding = 'raw' | 'base64'
 export type ImagePlaceholder = 'file' | 'base64' | null
 
+export interface CaptureSelection {
+    sessionId: string
+    displayId: string
+    x: number
+    y: number
+    width: number
+    height: number
+}
+
 export interface APIAuthorization {
     type: AuthorizationType
     value: string
@@ -140,8 +149,8 @@ export interface ElectronAPI {
     close: () => void
     capture: {
         start: () => void
-        selectRegion: (x: number, y: number, width: number, height: number) => void
-        cancel: () => void
+        selectRegion: (selection: CaptureSelection) => void
+        cancel: (sessionId: string) => void
         onComplete: (callback: (imageData: string) => void) => () => void
         onError: (callback: (error: string) => void) => () => void
     }

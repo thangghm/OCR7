@@ -15,6 +15,8 @@ const LANGUAGE_MAP: Record<string, string> = {
 }
 
 export const OCR_CANCELLED_MESSAGE = 'OCR was cancelled'
+export const OCR_ASSET_LOAD_FAILED_MESSAGE =
+    'OCR engine or language data could not be loaded. Connect to the internet and try again.'
 
 export interface OCRProgress {
     status: string
@@ -27,7 +29,12 @@ export interface OCRWorker {
 }
 
 type ProgressCallback = (progress: OCRProgress) => void
-type WorkerFactory = (language: string) => Promise<OCRWorker>
+interface WorkerProgress {
+    status: string
+    progress: number
+}
+
+type WorkerFactory = (language: string, onProgress: (progress: WorkerProgress) => void) => Promise<OCRWorker>
 
 interface Initialization {
     generation: number
@@ -35,7 +42,24 @@ interface Initialization {
     promise: Promise<OCRWorker>
 }
 
-const defaultWorkerFactory: WorkerFactory = async language => Tesseract.createWorker(language, 1)
+const defaultWorkerFactory: WorkerFactory = async (language, onProgress) => Tesseract.createWorker(language, 1, {
+    logger: message => onProgress({ status: message.status, progress: message.progress }),
+})
+
+export function mapWorkerProgress(progress: WorkerProgress): OCRProgress {
+    const ratio = Math.max(0, Math.min(1, progress.progress))
+    const status = progress.status || 'Processing OCR'
+    let percentage: number
+    if (/recognizing text/i.test(status)) percentage = 45 + ratio * 50
+    else if (/loading language/i.test(status)) percentage = 10 + ratio * 25
+    else if (/initializing/i.test(status)) percentage = 35 + ratio * 10
+    else if (/loading tesseract core/i.test(status)) percentage = ratio * 10
+    else percentage = ratio * 90
+    return {
+        status: status.charAt(0).toUpperCase() + status.slice(1),
+        progress: Math.round(percentage),
+    }
+}
 
 export class OCRService {
     private readonly createWorker: WorkerFactory
@@ -44,6 +68,7 @@ export class OCRService {
     private initialization: Initialization | null = null
     private termination: Promise<void> | null = null
     private generation = 0
+    private activeProgress: { owner: symbol; callback: ProgressCallback; lastValue: number } | null = null
 
     constructor(createWorker: WorkerFactory = defaultWorkerFactory) {
         this.createWorker = createWorker
@@ -65,7 +90,9 @@ export class OCRService {
         }
 
         const generation = this.generation
-        const promise = this.createWorker(langCode).then(async worker => {
+        const promise = this.createWorker(langCode, progress => {
+            this.publishWorkerProgress(generation, progress)
+        }).then(async worker => {
             if (generation !== this.generation) {
                 await this.safeTerminate(worker)
                 throw new Error(OCR_CANCELLED_MESSAGE)
@@ -77,7 +104,7 @@ export class OCRService {
             if (generation !== this.generation || this.isCancellation(error)) {
                 throw new Error(OCR_CANCELLED_MESSAGE)
             }
-            throw new Error('Failed to initialize OCR engine')
+            throw new Error(OCR_ASSET_LOAD_FAILED_MESSAGE)
         }).finally(() => {
             if (this.initialization?.generation === generation) this.initialization = null
         })
@@ -91,28 +118,37 @@ export class OCRService {
         onProgress?: ProgressCallback,
         language: string = 'auto'
     ): Promise<OCRResult> {
-        await this.initializeWorker(language)
-        const worker = this.worker
-        const generation = this.generation
-        if (!worker) throw new Error(OCR_CANCELLED_MESSAGE)
+        const progressOwner = Symbol('ocr-progress')
+        let recognitionGeneration: number | null = null
+        if (onProgress) {
+            this.activeProgress = { owner: progressOwner, callback: onProgress, lastValue: 0 }
+            onProgress({ status: 'Preparing OCR...', progress: 0 })
+        }
 
         try {
-            onProgress?.({ status: 'Initializing...', progress: 5 })
+            await this.initializeWorker(language)
+            const worker = this.worker
+            recognitionGeneration = this.generation
+            if (!worker) throw new Error(OCR_CANCELLED_MESSAGE)
             const result: RecognizeResult = await worker.recognize(imageData, {}, { text: true })
-            if (generation !== this.generation || worker !== this.worker) {
+            if (recognitionGeneration !== this.generation || worker !== this.worker) {
                 throw new Error(OCR_CANCELLED_MESSAGE)
             }
 
-            onProgress?.({ status: 'Extracting text...', progress: 90 })
+            onProgress?.({ status: 'Extracting text...', progress: 98 })
             const text = result.data.text.trim()
             const confidence = result.data.confidence
             onProgress?.({ status: 'Complete', progress: 100 })
             return { text, confidence }
         } catch (error) {
-            if (generation !== this.generation || this.isCancellation(error)) {
+            if ((recognitionGeneration !== null && recognitionGeneration !== this.generation)
+                || this.isCancellation(error)) {
                 throw new Error(OCR_CANCELLED_MESSAGE)
             }
+            if (error instanceof Error && error.message === OCR_ASSET_LOAD_FAILED_MESSAGE) throw error
             throw new Error('OCR failed')
+        } finally {
+            if (this.activeProgress?.owner === progressOwner) this.activeProgress = null
         }
     }
 
@@ -124,6 +160,7 @@ export class OCRService {
         const initialization = this.initialization
         this.worker = null
         this.workerLanguage = null
+        this.activeProgress = null
 
         const operation = (async () => {
             if (worker) await this.safeTerminate(worker)
@@ -153,6 +190,14 @@ export class OCRService {
         } catch {
             // Job identity still blocks stale results if native termination fails.
         }
+    }
+
+    private publishWorkerProgress(generation: number, workerProgress: WorkerProgress): void {
+        if (generation !== this.generation || !this.activeProgress) return
+        const progress = mapWorkerProgress(workerProgress)
+        const value = Math.max(this.activeProgress.lastValue, progress.progress)
+        this.activeProgress.lastValue = value
+        this.activeProgress.callback({ ...progress, progress: value })
     }
 
     private isCancellation(error: unknown): boolean {

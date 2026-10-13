@@ -58,6 +58,16 @@ test('settings, image data, and capture region validators reject malformed IPC i
     assert.throws(() => validateSettingUpdate('startWithSystem', 'yes'), /boolean/)
     assert.match(validateImageData('data:image/png;base64,AAAA'), /^data:image/)
     assert.throws(() => validateImageData('https://example.test/image.png'), /base64 image/)
-    assert.deepEqual(validateCaptureRegion([1, 2, 30, 40]), { x: 1, y: 2, width: 30, height: 40 })
-    assert.throws(() => validateCaptureRegion([1, 2, 0, 40]), /dimensions/)
+    const selection = {
+        sessionId: 'capture_fixture-1',
+        displayId: '123',
+        x: 1,
+        y: 2,
+        width: 30,
+        height: 40,
+    }
+    assert.deepEqual(validateCaptureRegion([selection]), selection)
+    assert.throws(() => validateCaptureRegion([{ ...selection, width: 0 }]), /dimensions/)
+    assert.throws(() => validateCaptureRegion([{ ...selection, x: -1 }]), /dimensions/)
+    assert.throws(() => validateCaptureRegion([{ ...selection, displayId: 'first' }]), /display ID/)
 })

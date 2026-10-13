@@ -4,11 +4,12 @@ import type {
     IpcMainEvent,
     IpcMainInvokeEvent,
 } from 'electron'
-import type { AppSettings, IPCResult } from '../../shared/contracts.ts'
+import type { AppSettings, CaptureSelection, IPCResult } from '../../shared/contracts.ts'
 import { err, ok } from '../../shared/contracts.ts'
 import {
     ContractValidationError,
     validateCaptureRegion,
+    validateCaptureSessionId,
     validateImageData,
     validateJobId,
     validateModelId,
@@ -33,8 +34,8 @@ interface RegisterAppIpcOptions {
     toggleMainWindowSize: () => void
     hideMainWindow: () => void
     startCapture: () => void
-    cancelCapture: () => void
-    captureRegion: (x: number, y: number, width: number, height: number) => Promise<void>
+    cancelCapture: (sessionId: string) => void
+    captureRegion: (selection: CaptureSelection) => Promise<void>
     closeAfterCopy: () => void
     settings: SettingsAccess
     models: ModelRepository
@@ -135,10 +136,12 @@ export function registerAppIpc(options: RegisterAppIpcOptions): HandlerDisposer 
     handle('models:delete', 'main', (_event, id) => options.models.delete(validateModelId(id)))
 
     on('capture:start', 'main', () => options.startCapture())
-    on('capture:cancel', 'overlay', () => options.cancelCapture())
+    on('capture:cancel', 'overlay', (_event, sessionId) => {
+        options.cancelCapture(validateCaptureSessionId(sessionId))
+    })
     on('capture:region', 'overlay', (_event, ...args) => {
-        const region = validateCaptureRegion(args)
-        void options.captureRegion(region.x, region.y, region.width, region.height)
+        const selection = validateCaptureRegion(args)
+        void options.captureRegion(selection)
     })
 
     handle('api:call', 'main', async (event, jobIdValue, modelIdValue, imageValue) => {

@@ -7,7 +7,7 @@
  * - Rectangle selection with mouse drag
  * - Coordinates display
  * - ESC to cancel, mouse release to confirm
- * - Multi-monitor support: reads offset from URL params
+ * - Multi-monitor support: sends the stable display and capture session identity
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react'
@@ -19,27 +19,20 @@ interface SelectionRect {
     endY: number
 }
 
-// Get display offset from URL query params (for multi-monitor support)
-function getDisplayOffset(): { offsetX: number, offsetY: number, displayIndex: number } {
+function getCaptureContext(): { sessionId: string; displayId: string } {
     const params = new URLSearchParams(window.location.search)
     return {
-        offsetX: parseInt(params.get('offsetX') || '0', 10),
-        offsetY: parseInt(params.get('offsetY') || '0', 10),
-        displayIndex: parseInt(params.get('displayIndex') || '0', 10)
+        sessionId: params.get('sessionId') || '',
+        displayId: params.get('displayId') || '',
     }
 }
 
 export function CaptureOverlay() {
-    console.log('[CaptureOverlay] Rendering')
-
     const [isSelecting, setIsSelecting] = useState(false)
     const [selection, setSelection] = useState<SelectionRect | null>(null)
     const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
+    const [captureContext] = useState(getCaptureContext)
     const overlayRef = useRef<HTMLDivElement>(null)
-
-    // Get display offset once on mount
-    const displayOffset = getDisplayOffset()
-    console.log('[CaptureOverlay] Display offset:', displayOffset)
 
     // Calculate normalized rectangle (positive width/height)
     const getNormalizedRect = useCallback(() => {
@@ -53,7 +46,6 @@ export function CaptureOverlay() {
 
     // Handle mouse down - start selection
     const handleMouseDown = (e: React.MouseEvent) => {
-        console.log('[CaptureOverlay] handleMouseDown:', e.clientX, e.clientY)
         setIsSelecting(true)
         setSelection({
             startX: e.clientX,
@@ -79,19 +71,19 @@ export function CaptureOverlay() {
     // Handle mouse up - complete selection
     const handleMouseUp = () => {
         if (!isSelecting) return
-        console.log('[CaptureOverlay] handleMouseUp: Selection complete')
         setIsSelecting(false)
 
         const rect = getNormalizedRect()
         if (rect && rect.width > 10 && rect.height > 10) {
-            // Convert local coordinates to global screen coordinates
-            const globalX = rect.x + displayOffset.offsetX
-            const globalY = rect.y + displayOffset.offsetY
-            console.log('[CaptureOverlay] Sending region (global):', { x: globalX, y: globalY, width: rect.width, height: rect.height })
-            window.electron?.capture?.selectRegion(globalX, globalY, rect.width, rect.height)
+            window.electron?.capture?.selectRegion({
+                ...captureContext,
+                x: rect.x,
+                y: rect.y,
+                width: rect.width,
+                height: rect.height,
+            })
         } else {
-            console.log('[CaptureOverlay] Selection too small, canceling')
-            window.electron?.capture?.cancel()
+            window.electron?.capture?.cancel(captureContext.sessionId)
         }
     }
 
@@ -99,14 +91,13 @@ export function CaptureOverlay() {
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
-                console.log('[CaptureOverlay] ESC pressed, canceling')
-                window.electron?.capture?.cancel()
+                window.electron?.capture?.cancel(captureContext.sessionId)
             }
         }
 
         window.addEventListener('keydown', handleKeyDown)
         return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [])
+    }, [captureContext.sessionId])
 
     const rect = getNormalizedRect()
 

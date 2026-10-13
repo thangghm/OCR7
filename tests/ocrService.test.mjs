@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { OCRService, OCR_CANCELLED_MESSAGE } from '../src/services/OCRService.ts'
+import {
+    OCRService,
+    OCR_ASSET_LOAD_FAILED_MESSAGE,
+    OCR_CANCELLED_MESSAGE,
+    mapWorkerProgress,
+} from '../src/services/OCRService.ts'
 
 function deferred() {
     let resolve
@@ -21,6 +26,55 @@ test('same-language calls reuse one initialized worker', async () => {
     await service.recognize('image-b', undefined, 'eng')
     assert.equal(creations, 1)
     assert.equal(service.isReady(), true)
+})
+
+test('forwards real worker progress monotonically to the active OCR job', async () => {
+    const events = []
+    let reportWorkerProgress
+    const worker = {
+        recognize: async () => {
+            reportWorkerProgress({ status: 'recognizing text', progress: 0.4 })
+            reportWorkerProgress({ status: 'recognizing text', progress: 0.2 })
+            return result()
+        },
+        terminate: async () => {},
+    }
+    const service = new OCRService(async (_language, onProgress) => {
+        reportWorkerProgress = onProgress
+        onProgress({ status: 'loading language traineddata', progress: 0.5 })
+        return worker
+    })
+
+    await service.recognize('image', event => events.push(event), 'eng')
+
+    assert.deepEqual(events, [
+        { status: 'Preparing OCR...', progress: 0 },
+        { status: 'Loading language traineddata', progress: 23 },
+        { status: 'Recognizing text', progress: 65 },
+        { status: 'Recognizing text', progress: 65 },
+        { status: 'Extracting text...', progress: 98 },
+        { status: 'Complete', progress: 100 },
+    ])
+})
+
+test('maps worker progress into bounded phase ranges', () => {
+    assert.deepEqual(mapWorkerProgress({ status: 'loading tesseract core', progress: 0.5 }), {
+        status: 'Loading tesseract core', progress: 5,
+    })
+    assert.deepEqual(mapWorkerProgress({ status: 'recognizing text', progress: 2 }), {
+        status: 'Recognizing text', progress: 95,
+    })
+})
+
+test('reports when OCR worker or language downloads cannot be loaded', async () => {
+    const service = new OCRService(async () => {
+        throw new Error('synthetic network failure')
+    })
+
+    await assert.rejects(
+        service.recognize('image', undefined, 'eng'),
+        { message: OCR_ASSET_LOAD_FAILED_MESSAGE },
+    )
 })
 
 test('concurrent same-language initialization is single-flight', async () => {

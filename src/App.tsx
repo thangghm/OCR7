@@ -22,10 +22,8 @@ import './App.css'
 
 
 function App() {
-    console.log('[App] Rendering App component')
-
     // State
-    const [language, setLanguage] = useState('auto')
+    const [language, setLanguage] = useState('eng')
     const [model, setModel] = useState('tesseract')
     const [textState, setTextState] = useState<OCRTextState>(beginOCRResult)
     const [isProcessing, setIsProcessing] = useState(false)

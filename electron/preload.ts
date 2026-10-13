@@ -7,6 +7,7 @@ import type {
     AppErrorCode,
     AppSettingKey,
     AppSettings,
+    CaptureSelection,
     ElectronAPI,
     IPCResult,
 } from '../shared/contracts'
@@ -40,10 +41,8 @@ const electronApi: ElectronAPI = {
 
     capture: {
         start: () => ipcRenderer.send('capture:start'),
-        selectRegion: (x: number, y: number, width: number, height: number) => {
-            ipcRenderer.send('capture:region', x, y, width, height)
-        },
-        cancel: () => ipcRenderer.send('capture:cancel'),
+        selectRegion: (selection: CaptureSelection) => ipcRenderer.send('capture:region', selection),
+        cancel: (sessionId: string) => ipcRenderer.send('capture:cancel', sessionId),
         onComplete: (callback: (imageData: string) => void): Unsubscribe =>
             subscribeToIpc(ipcRenderer, 'capture:complete', callback),
         onError: (callback: (error: string) => void): Unsubscribe =>

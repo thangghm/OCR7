@@ -2,7 +2,7 @@
  * ControlBar Component
  * 
  * Displays the control bar with:
- * - Language dropdown (Auto Detect Language by default)
+ * - Language dropdown (English by default)
  * - OCR Model dropdown (includes saved API models)
  */
 
@@ -20,7 +20,6 @@ interface ControlBarProps {
 }
 
 const LANGUAGES = [
-    { value: 'auto', label: 'Auto Detect Language' },
     { value: 'eng', label: 'English' },
     { value: 'vie', label: 'Vietnamese' },
     { value: 'chi', label: 'Chinese' },
@@ -55,8 +54,6 @@ export function ControlBar({
         }
         loadModels()
     }, [modelsVersion])
-
-    console.log('[ControlBar] Rendering with language:', language, 'model:', model)
 
     const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const newLanguage = e.target.value

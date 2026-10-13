@@ -10,10 +10,12 @@ import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Store from 'electron-store'
-import type { AppSettings } from '../shared/contracts'
+import type { AppSettings, CaptureSelection } from '../shared/contracts'
+import { findCaptureSourceByDisplayId, mapDipSelectionToThumbnail } from '../shared/captureGeometry'
 import { registerAppIpc } from './ipc/registerAppIpc'
 import { apiServiceMain } from './services/APIServiceMain'
 import { APIRequestRegistry } from './services/APIRequestRegistry'
+import { CaptureSessionController } from './services/CaptureSessionController'
 import { encodeMigrationBackup, ModelRepository } from './services/ModelRepository'
 
 // [Main] App initialization: Starting Electron main process
@@ -29,10 +31,11 @@ process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : path.join(process.
 
 let mainWindow: BrowserWindow | null = null
 let overlayWindows: BrowserWindow[] = []
-let isCapturing = false
+const intentionallyClosingOverlays = new Set<BrowserWindow>()
 let tray: Tray | null = null
 let isQuitting = false
 const apiRequests = new APIRequestRegistry()
+const captureSessions = new CaptureSessionController()
 
 // Vite dev server URL (used in development mode)
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL']
@@ -201,33 +204,22 @@ function createTray(): void {
  * Each overlay is fullscreen on its respective display
  * This is the correct approach for Windows multi-monitor support
  */
-function createOverlayWindows(): void {
-    console.log('[Main] createOverlayWindows: Creating overlays for all displays')
-
-    // Close any existing overlays first
-    closeAllOverlays()
-
-    // Get all displays
+function createOverlayWindows(sessionId: string): void {
+    if (!captureSessions.isSelecting(sessionId)) return
     const displays = screen.getAllDisplays()
-    console.log('[Main] createOverlayWindows: Found', displays.length, 'display(s)')
-
-    // Calculate global minX/minY for coordinate offset
-    let minX = Infinity, minY = Infinity
-    displays.forEach(d => {
-        minX = Math.min(minX, d.bounds.x)
-        minY = Math.min(minY, d.bounds.y)
+    if (!displays.length) throw new Error('No display found')
+    console.log('[Main] createOverlayWindows: Creating overlays', {
+        sessionId,
+        displayCount: displays.length,
     })
 
-    // Create one overlay window for each display
-    displays.forEach((display, index) => {
+    displays.forEach(display => {
         const { x, y, width, height } = display.bounds
-        console.log(`[Main] Display ${index}: ${width}x${height} at (${x}, ${y})`)
-
         const overlay = new BrowserWindow({
-            x: x,
-            y: y,
-            width: width,
-            height: height,
+            x,
+            y,
+            width,
+            height,
             frame: false,
             transparent: true,
             alwaysOnTop: true,
@@ -240,39 +232,35 @@ function createOverlayWindows(): void {
                 nodeIntegration: false,
                 contextIsolation: true
             },
-            icon: path.join(__dirname, '../imgs/icon.ico') // Ensure app icon is used
+            icon: path.join(__dirname, '../imgs/icon.ico')
         })
 
-        // Make it fullscreen on this display
         overlay.setFullScreen(true)
         overlay.setAlwaysOnTop(true, 'screen-saver')
 
-        // Pass display bounds so overlay can calculate global coords
-        // offsetX/Y = display position (for global coord calculation)
         const baseUrl = VITE_DEV_SERVER_URL
             ? `${VITE_DEV_SERVER_URL}overlay.html`
             : path.join(process.env.DIST!, 'overlay.html')
+        const query = { sessionId, displayId: String(display.id) }
 
         if (VITE_DEV_SERVER_URL) {
-            overlay.loadURL(`${baseUrl}?offsetX=${x}&offsetY=${y}&displayIndex=${index}`)
+            overlay.loadURL(`${baseUrl}?${new URLSearchParams(query)}`)
         } else {
-            overlay.loadFile(baseUrl, {
-                query: { offsetX: String(x), offsetY: String(y), displayIndex: String(index) }
-            })
+            overlay.loadFile(baseUrl, { query })
         }
 
         overlay.on('closed', () => {
-            console.log(`[Main] Overlay ${index} closed`)
             overlayWindows = overlayWindows.filter(w => w !== overlay)
-            if (overlayWindows.length === 0 && !isCapturing) {
+            const intentional = intentionallyClosingOverlays.delete(overlay)
+            if (!intentional
+                && overlayWindows.length === 0
+                && captureSessions.cancel(sessionId)) {
                 mainWindow?.show()
             }
         })
 
         overlayWindows.push(overlay)
     })
-
-    console.log('[Main] createOverlayWindows: Created', overlayWindows.length, 'overlay(s)')
 }
 
 /**
@@ -281,6 +269,7 @@ function createOverlayWindows(): void {
 function closeAllOverlays(): void {
     overlayWindows.forEach(w => {
         if (!w.isDestroyed()) {
+            intentionallyClosingOverlays.add(w)
             w.close()
         }
     })
@@ -288,65 +277,82 @@ function closeAllOverlays(): void {
 }
 
 function startCapture(): void {
-    console.log('[Main] startCapture: Starting screen capture')
+    closeAllOverlays()
     mainWindow?.hide()
-    setTimeout(() => createOverlayWindows(), 100)
+    const sessionId = captureSessions.begin(activeSessionId => {
+        try {
+            createOverlayWindows(activeSessionId)
+        } catch {
+            captureSessions.cancel(activeSessionId)
+            closeAllOverlays()
+            mainWindow?.show()
+            mainWindow?.webContents.send('capture:error', 'Screen capture could not be started')
+        }
+    })
+    console.log('[Main] startCapture: Session started', { sessionId })
 }
 
-function cancelCapture(): void {
-    console.log('[Main] cancelCapture: Cancelling screen capture')
+function cancelCapture(sessionId: string): void {
+    if (!captureSessions.cancel(sessionId)) return
+    console.log('[Main] cancelCapture: Session cancelled', { sessionId })
     closeAllOverlays()
     mainWindow?.show()
 }
 
-async function captureRegion(x: number, y: number, width: number, height: number): Promise<void> {
-    console.log('[Main] captureRegion: Capturing region', { x, y, width, height })
+async function captureRegion(selection: CaptureSelection): Promise<void> {
+    if (!captureSessions.claimSelection(selection.sessionId)) return
+    const startedAt = Date.now()
+    console.log('[Main] captureRegion: Capture started', {
+        sessionId: selection.sessionId,
+        displayId: selection.displayId,
+        widthDip: selection.width,
+        heightDip: selection.height,
+    })
 
     try {
-        isCapturing = true
         closeAllOverlays()
-        await new Promise(resolve => setTimeout(resolve, 150))
+        if (!await captureSessions.delay(selection.sessionId, 150)) return
 
         const displays = screen.getAllDisplays()
-        let targetDisplayIndex = 0
-        const targetDisplay = displays.find((display, index) => {
-            const { x: displayX, y: displayY, width: displayWidth, height: displayHeight } = display.bounds
-            const contains = x >= displayX && x < displayX + displayWidth
-                && y >= displayY && y < displayY + displayHeight
-            if (contains) targetDisplayIndex = index
-            return contains
-        }) || displays[0]
-
+        const targetDisplay = displays.find(display => String(display.id) === selection.displayId)
         if (!targetDisplay) throw new Error('No display found')
         const sources = await desktopCapturer.getSources({
             types: ['screen'],
             thumbnailSize: {
-                width: targetDisplay.bounds.width,
-                height: targetDisplay.bounds.height,
+                width: Math.max(1, Math.round(targetDisplay.bounds.width * targetDisplay.scaleFactor)),
+                height: Math.max(1, Math.round(targetDisplay.bounds.height * targetDisplay.scaleFactor)),
             },
         })
-        if (!sources.length) throw new Error('No screen sources found')
-
-        const source = sources.find(candidate => candidate.display_id === String(targetDisplay.id))
-            ?? sources[targetDisplayIndex]
-            ?? sources[0]
+        const source = findCaptureSourceByDisplayId(sources, selection.displayId)
+        if (!source) throw new Error('No matching screen source found')
         const thumbnail = source.thumbnail
         const thumbnailSize = thumbnail.getSize()
-        const cropX = Math.max(0, Math.min(x - targetDisplay.bounds.x, thumbnailSize.width - 1))
-        const cropY = Math.max(0, Math.min(y - targetDisplay.bounds.y, thumbnailSize.height - 1))
-        const cropWidth = Math.min(width, thumbnailSize.width - cropX)
-        const cropHeight = Math.min(height, thumbnailSize.height - cropY)
-        const croppedImage = thumbnail.crop({ x: cropX, y: cropY, width: cropWidth, height: cropHeight })
+        const crop = mapDipSelectionToThumbnail(selection, targetDisplay.bounds, thumbnailSize)
+        const croppedImage = thumbnail.crop(crop)
+        const croppedSize = croppedImage.getSize()
+        if (croppedImage.isEmpty() || croppedSize.width <= 0 || croppedSize.height <= 0) {
+            throw new Error('Captured image is empty')
+        }
 
+        if (!captureSessions.complete(selection.sessionId)) return
         mainWindow?.show()
         mainWindow?.webContents.send('capture:complete', croppedImage.toDataURL())
-        console.log('[Main] captureRegion: Image captured', { imageSize: croppedImage.getSize() })
+        console.log('[Main] captureRegion: Capture completed', {
+            sessionId: selection.sessionId,
+            displayId: selection.displayId,
+            widthPx: croppedSize.width,
+            heightPx: croppedSize.height,
+            durationMs: Date.now() - startedAt,
+        })
     } catch {
-        console.error('[Main] captureRegion: Capture failed')
+        if (!captureSessions.complete(selection.sessionId)) return
+        console.error('[Main] captureRegion: Capture failed', {
+            sessionId: selection.sessionId,
+            displayId: selection.displayId,
+            durationMs: Date.now() - startedAt,
+        })
         mainWindow?.show()
         mainWindow?.webContents.send('capture:error', 'Screen capture failed')
-    } finally {
-        isCapturing = false
     }
 }
 
@@ -409,6 +415,8 @@ app.on('activate', () => {
 app.on('before-quit', () => {
     console.log('[Main] before-quit: Allowing real quit')
     isQuitting = true
+    captureSessions.cancel()
+    closeAllOverlays()
 })
 
 app.whenReady().then(() => {

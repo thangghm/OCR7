@@ -92,7 +92,12 @@ test('sender capabilities prevent overlays from calling main APIs and main windo
     assert.equal(result.error.code, 'FORBIDDEN')
 
     ipcMain.listeners.get('capture:start')(event(20))
-    ipcMain.listeners.get('capture:region')(event(10), 1, 2, 3, 4)
+    ipcMain.listeners.get('capture:region')(event(10), {
+        sessionId: 'capture_fixture', displayId: '1', x: 1, y: 2, width: 3, height: 4,
+    })
+    ipcMain.listeners.get('capture:region')(event(20), {
+        sessionId: 'capture_fixture', displayId: 'invalid', x: 1, y: 2, width: 3, height: 4,
+    })
     assert.equal(calls.capture, 0)
     dispose()
 })

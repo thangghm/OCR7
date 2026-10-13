@@ -21,12 +21,9 @@ export function ResultArea({
     onTextChange,
     onCopy
 }: ResultAreaProps) {
-    console.log('[ResultArea] Rendering with text length:', text.length)
-
     const [copied, setCopied] = useState(false)
 
     const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-        console.log('[ResultArea] handleTextChange: New text length:', e.target.value.length)
         onTextChange?.(e.target.value)
     }
 

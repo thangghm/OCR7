@@ -4,6 +4,7 @@ import type {
     AppSettingKey,
     AppSettings,
     AuthorizationType,
+    CaptureSelection,
     ImagePlaceholder,
     SecretChange,
 } from './contracts.ts'
@@ -207,13 +208,27 @@ export function validateSettingUpdate(key: unknown, value: unknown): { key: AppS
     return { key: key as AppSettingKey, value }
 }
 
-export function validateCaptureRegion(values: unknown[]): { x: number; y: number; width: number; height: number } {
-    if (values.length !== 4 || values.some(value => typeof value !== 'number' || !Number.isFinite(value))) {
+export function validateCaptureSessionId(value: unknown): string {
+    const sessionId = string(value, 'capture session ID', 100)
+    if (!/^capture_[A-Za-z0-9-]+$/.test(sessionId)) {
+        throw new ContractValidationError('Capture session ID is invalid')
+    }
+    return sessionId
+}
+
+export function validateCaptureRegion(values: unknown[]): CaptureSelection {
+    if (values.length !== 1) throw new ContractValidationError('Capture selection is invalid')
+    const input = record(values[0], 'capture selection')
+    const sessionId = validateCaptureSessionId(input.sessionId)
+    const displayId = string(input.displayId, 'capture display ID', 100)
+    if (!/^-?\d+$/.test(displayId)) throw new ContractValidationError('Capture display ID is invalid')
+    const coordinates = [input.x, input.y, input.width, input.height]
+    if (coordinates.some(value => typeof value !== 'number' || !Number.isFinite(value))) {
         throw new ContractValidationError('Capture region is invalid')
     }
-    const [x, y, width, height] = values as number[]
-    if (width < 1 || height < 1 || width > 100_000 || height > 100_000) {
+    const [x, y, width, height] = coordinates as number[]
+    if (x < 0 || y < 0 || width < 1 || height < 1 || width > 100_000 || height > 100_000) {
         throw new ContractValidationError('Capture dimensions are invalid')
     }
-    return { x, y, width, height }
+    return { sessionId, displayId, x, y, width, height }
 }
