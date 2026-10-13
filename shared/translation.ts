@@ -143,7 +143,7 @@ export function parseMyMemoryResponse(data: unknown): TranslationParse {
 }
 
 /** OCR models that are general LLMs and can also translate plain text. */
-const LLM_TRANSLATE_PROVIDERS = new Set(['openai', 'openrouter', 'groq', 'gemini', 'anthropic'])
+const LLM_TRANSLATE_PROVIDERS = new Set(['openai', 'openrouter', 'groq', 'deepseek', 'gemini', 'anthropic'])
 
 export function canModelTranslate(providerPreset: string | null): boolean {
     return providerPreset !== null && LLM_TRANSLATE_PROVIDERS.has(providerPreset)

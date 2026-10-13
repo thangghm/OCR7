@@ -131,7 +131,7 @@ export class TranslationServiceMain {
         if (!request) {
             throw new SafeTranslateError(
                 'INVALID_REQUEST',
-                'This model cannot translate text. Choose an OpenAI, Gemini, Claude, OpenRouter or Groq model.',
+                'This model cannot translate text. Choose an OpenAI, Gemini, Claude, OpenRouter, Groq or DeepSeek model.',
             )
         }
 

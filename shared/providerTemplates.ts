@@ -4,7 +4,7 @@ const OCR_PROMPT = 'Extract all visible text from this image. Preserve reading o
 
 export type OCRProviderId =
     | 'openai' | 'gemini' | 'anthropic' | 'mistral'
-    | 'openrouter' | 'groq' | 'google-vision' | 'ocr-space'
+    | 'openrouter' | 'groq' | 'deepseek' | 'google-vision' | 'ocr-space'
 
 /** `vision` = general multimodal LLM prompted to transcribe; `ocr` = dedicated OCR engine. */
 export type OCRProviderKind = 'vision' | 'ocr'
@@ -178,6 +178,29 @@ export const OCR_PROVIDER_TEMPLATES: OCRProviderTemplate[] = [
         createInput: (name, secret) => ({
             ...baseInput(name, 'groq', 'https://api.groq.com/openai/v1/chat/completions', {
                 model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+                messages: [{
+                    role: 'user',
+                    content: [
+                        { type: 'text', text: OCR_PROMPT },
+                        { type: 'image_url', image_url: { url: '{{file}}' } },
+                    ],
+                }],
+            }, 'choices.0.message.content'),
+            authorization: { type: 'Bearer', headerName: 'Authorization', secret },
+        }),
+    },
+    {
+        id: 'deepseek',
+        mark: 'DS',
+        kind: 'vision',
+        name: 'DeepSeek',
+        description: 'Image understanding through the DeepSeek chat API.',
+        credentialLabel: 'DeepSeek API key',
+        defaultModel: 'deepseek-flash',
+        defaultName: 'DeepSeek OCR',
+        createInput: (name, secret) => ({
+            ...baseInput(name, 'deepseek', 'https://api.deepseek.com/chat/completions', {
+                model: 'deepseek-flash',
                 messages: [{
                     role: 'user',
                     content: [

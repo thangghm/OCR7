@@ -74,7 +74,7 @@ test('MyMemory responses map success, quota and malformed shapes', () => {
 })
 
 test('only general LLM providers can translate', () => {
-    for (const id of ['openai', 'openrouter', 'groq', 'gemini', 'anthropic']) assert.equal(canModelTranslate(id), true)
+    for (const id of ['openai', 'openrouter', 'groq', 'deepseek', 'gemini', 'anthropic']) assert.equal(canModelTranslate(id), true)
     for (const id of ['mistral', 'google-vision', 'ocr-space', 'json-base64', null]) assert.equal(canModelTranslate(id), false)
 })
 

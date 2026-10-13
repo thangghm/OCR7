@@ -59,7 +59,7 @@ test('every provider has picker metadata and an https endpoint host', () => {
 test('OpenAI-compatible and Cloud Vision templates use the documented request shapes', () => {
     const body = id => JSON.parse(getOCRProviderTemplate(id).createInput('n', { action: 'keep' }).body)
 
-    for (const id of ['openrouter', 'groq']) {
+    for (const id of ['openrouter', 'groq', 'deepseek']) {
         const content = body(id).messages[0].content
         assert.equal(content[1].image_url.url, '{{file}}')
     }

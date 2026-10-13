@@ -844,8 +844,8 @@ export function SettingsModal({
                                     <span className="label">Model</span>
                                     <span className="settings-row-hint">
                                         {translatable.length
-                                            ? 'OpenAI, Gemini, Claude, OpenRouter or Groq models'
-                                            : 'Add an OpenAI, Gemini, Claude, OpenRouter or Groq model first'}
+                                            ? 'OpenAI, Gemini, Claude, OpenRouter, Groq or DeepSeek models'
+                                            : 'Add an OpenAI, Gemini, Claude, OpenRouter, Groq or DeepSeek model first'}
                                     </span>
                                 </span>
                                 <select
