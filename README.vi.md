@@ -4,7 +4,7 @@
 
 ## Tóm tắt
 
-OCR7 là ứng dụng desktop cho Windows dùng để trích xuất văn bản từ một vùng màn hình hoặc từ
+OCR7 là ứng dụng desktop cho Windows và macOS dùng để trích xuất văn bản từ một vùng màn hình hoặc từ
 tệp ảnh. Mặc định, nhận dạng chạy cục bộ bằng Tesseract. Có thể tuỳ chọn gửi ảnh tới API OCR
 hoặc mô hình AI có khả năng đọc ảnh (OpenAI, Gemini, Claude, Mistral, DeepSeek và các dịch vụ
 khác) bằng API key do người dùng cung cấp. Văn bản nhận dạng có thể được chỉnh sửa, sao chép và
@@ -12,7 +12,7 @@ dịch.
 
 | Mục | Chi tiết |
 | --- | --- |
-| Nền tảng | Windows |
+| Nền tảng | Windows; macOS trên Apple Silicon (arm64) |
 | Công nghệ | Electron, React, Vite, TypeScript |
 | Engine OCR mặc định | Tesseract (`tesseract.js`, chạy trong web worker) |
 | Engine OCR tuỳ chọn | Model API: template nhà cung cấp hoặc yêu cầu HTTP tự định nghĩa |
@@ -33,10 +33,30 @@ Tài liệu gồm hai phần:
 
 ### Yêu cầu
 
-- Windows.
+- Windows, hoặc macOS trên máy Mac dùng chip Apple Silicon.
 - Kết nối internet ở lần chạy Tesseract đầu tiên. Worker, core và dữ liệu ngôn ngữ được tải từ
   CDN và được cache sau khi tải thành công. Chưa hỗ trợ dùng hoàn toàn offline ở lần đầu.
 - Kết nối internet mỗi khi dùng model API hoặc engine dịch trực tuyến.
+
+### Cài đặt trên macOS
+
+Bản macOS được phát hành dưới dạng `OCR7-<version>-arm64.dmg`. Bản này không được ký bằng Apple
+Developer ID nên Gatekeeper sẽ chặn lần mở đầu tiên.
+
+1. Mở file DMG và kéo **OCR7** vào **Applications**.
+2. Mở OCR7. Khi macOS báo không thể xác minh ứng dụng, đóng hộp thoại, mở
+   **System Settings → Privacy & Security** rồi chọn **Open Anyway** ở dòng thông báo về OCR7.
+   Hoặc chạy `xattr -dr com.apple.quarantine /Applications/OCR7.app` trong Terminal.
+3. Lần chụp đầu tiên sẽ hỏi quyền **Screen Recording**. Bật OCR7 trong
+   **System Settings → Privacy & Security → Screen Recording**, sau đó thoát và mở lại OCR7. Khi chưa
+   có quyền, thao tác chụp sẽ báo lỗi và mở trang cài đặt đó.
+
+Trên macOS, cửa sổ dùng các nút đóng và thu nhỏ gốc của hệ thống ở góc trên bên trái. Đóng cửa sổ
+không thoát ứng dụng, OCR7 vẫn chạy trên thanh menu; thoát bằng biểu tượng trên thanh menu hoặc
+**Cmd+Q**.
+
+Mỗi bản build chưa ký có danh tính mã khác nhau. Sau khi cài bản cập nhật, macOS có thể hỏi lại
+quyền Screen Recording và quyền truy cập khoá OCR7 trong keychain.
 
 ### Tổng quan giao diện
 
@@ -207,7 +227,8 @@ Văn bản OCR chỉ được gửi tới dịch vụ đã chọn khi dùng **Tr
 
 ### Vị trí lưu dữ liệu
 
-Dữ liệu của ứng dụng đã cài nằm ở `%APPDATA%\ocr7-app`, gồm `config.json` (cài đặt) và
+Dữ liệu của ứng dụng đã cài nằm ở `%APPDATA%\ocr7-app` trên Windows và
+`~/Library/Application Support/ocr7-app` trên macOS, gồm `config.json` (cài đặt) và
 `api-models.json` (model, credential đã mã hoá). Để reset, đóng ứng dụng và xoá thư mục này.
 
 ---
@@ -216,7 +237,8 @@ Dữ liệu của ứng dụng đã cài nằm ở `%APPDATA%\ocr7-app`, gồm `
 
 ### Thiết lập môi trường
 
-Yêu cầu: Windows và Node.js 24.x (cố định trong `.nvmrc`).
+Yêu cầu: Windows hoặc macOS, và Node.js 24.x (cố định trong `.nvmrc`). Đóng gói cho macOS cần máy
+Mac Apple Silicon có Xcode command line tools (`codesign`).
 
 ```sh
 git clone https://github.com/thangghm/OCR7.git
@@ -272,16 +294,30 @@ scripts/    đóng gói, benchmark
 | `npm run lint` | ESLint, không chấp nhận warning |
 | `npm run typecheck` | Kiểm tra TypeScript cho giao diện và main process |
 | `npm run build:app` | Build bundle, không tạo installer |
-| `npm run build` | Build và tạo installer Windows trong `release/` |
+| `npm run build` | Build và tạo installer cho nền tảng hiện tại trong `release/`: installer NSIS trên Windows, DMG arm64 trên macOS |
 
 ### Tích hợp liên tục
 
-Workflow `Checks` trên GitHub Actions chạy các bước giống `npm run check`. Workflow
-`Package Windows` được kích hoạt thủ công và chỉ tạo artifact installer; không phát hành release.
+Workflow `Checks` trên GitHub Actions chạy các bước giống `npm run check` trên Windows và macOS.
+Workflow `Package Windows` và `Package macOS` được kích hoạt thủ công và chỉ tạo artifact installer;
+không phát hành release. GitHub chỉ cho chạy thủ công một workflow khi file của nó đã có trên nhánh
+mặc định, nên `Package macOS` chỉ dùng được sau khi nhánh này được merge vào `main`.
+
+### Ghi chú về macOS
+
+- Khác biệt giữa các nền tảng nằm trong `electron/main.ts`, sau các điều kiện `process.platform`.
+  Header đọc `window.electron.platform` để ẩn các nút cửa sổ tự vẽ. Hành vi trên Windows không đổi.
+- Trên macOS, overlay chụp màn hình không dùng chế độ toàn màn hình gốc vì chế độ đó mở một Space
+  riêng cho mỗi màn hình. Thay vào đó overlay là một panel luôn nằm trên, có kích thước bằng màn hình.
+- `scripts/afterPack.cjs` ký lại ứng dụng đã đóng gói theo kiểu ad hoc và kiểm tra chữ ký. Apple
+  Silicon không chạy ứng dụng có chữ ký bị hỏng sau khi đóng gói.
+- Nguồn icon: `imgs/icon-macos.svg` là bản vẽ gốc của `imgs/icon.icns`. Thanh menu dùng
+  `imgs/trayTemplate.png` và `imgs/trayTemplate@2x.png`; macOS tự đổi màu cho hợp với thanh menu.
 
 ### Vị trí dữ liệu khi phát triển
 
-Chạy phát triển lưu dữ liệu ở `%APPDATA%\ocr7-app-dev`, tách riêng với bản đã cài, nên model thêm
+Chạy phát triển lưu dữ liệu ở `%APPDATA%\ocr7-app-dev` (macOS:
+`~/Library/Application Support/ocr7-app-dev`), tách riêng với bản đã cài, nên model thêm
 lúc phát triển không xuất hiện trong ứng dụng đã cài.
 
 ---

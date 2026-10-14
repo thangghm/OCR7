@@ -4,14 +4,14 @@
 
 ## Summary
 
-OCR7 is a Windows desktop application for extracting text from a selected screen region or an
+OCR7 is a desktop application for Windows and macOS for extracting text from a selected screen region or an
 image file. Recognition runs locally with Tesseract by default. Optionally, images can be sent to
 an OCR API or a vision-capable AI model (OpenAI, Gemini, Claude, Mistral, DeepSeek and others)
 using a user-supplied API key. Recognized text can be edited, copied and translated.
 
 | Item | Detail |
 | --- | --- |
-| Platform | Windows |
+| Platform | Windows; macOS on Apple Silicon (arm64) |
 | Stack | Electron, React, Vite, TypeScript |
 | Default OCR engine | Tesseract (`tesseract.js`, runs in a web worker) |
 | Optional OCR engines | Custom API models: provider templates or a user-defined HTTP request |
@@ -32,10 +32,29 @@ This document has two parts:
 
 ### Requirements
 
-- Windows.
+- Windows, or macOS on an Apple Silicon Mac.
 - Internet access on the first Tesseract run. Worker, core and language data are downloaded from a
   CDN and cached after a successful download. Fully offline first use is not supported.
 - Internet access whenever an API model or an online translation engine is used.
+
+### Installing on macOS
+
+The macOS build is distributed as `OCR7-<version>-arm64.dmg`. It is not signed with an Apple
+Developer ID, so Gatekeeper blocks the first launch.
+
+1. Open the DMG and drag **OCR7** to **Applications**.
+2. Open OCR7. When macOS reports that it cannot verify the app, close the dialog, open
+   **System Settings → Privacy & Security**, and select **Open Anyway** next to the OCR7 message.
+   Alternatively, run `xattr -dr com.apple.quarantine /Applications/OCR7.app` in Terminal.
+3. The first capture asks for **Screen Recording** permission. Enable OCR7 in
+   **System Settings → Privacy & Security → Screen Recording**, then quit and reopen OCR7. Until the
+   permission is granted, capture shows an error and opens that settings page instead.
+
+On macOS the window uses the native close and minimize buttons at the top left. Closing the window
+keeps OCR7 running in the menu bar; quit from the menu bar icon or with **Cmd+Q**.
+
+Each new unsigned build has a different code identity. After installing an update, macOS may ask
+again for Screen Recording permission and for access to the OCR7 key in the keychain.
 
 ### Interface overview
 
@@ -209,7 +228,8 @@ OCR text is sent to the selected service only when **Translate** is used.
 
 ### Data location
 
-Installed app data is stored in `%APPDATA%\ocr7-app`. It contains `config.json` (settings) and
+Installed app data is stored in `%APPDATA%\ocr7-app` on Windows and in
+`~/Library/Application Support/ocr7-app` on macOS. It contains `config.json` (settings) and
 `api-models.json` (models, with encrypted credentials). To reset, close the app and delete the
 folder.
 
@@ -219,7 +239,8 @@ folder.
 
 ### Development setup
 
-Requirements: Windows and Node.js 24.x (pinned in `.nvmrc`).
+Requirements: Windows or macOS, and Node.js 24.x (pinned in `.nvmrc`). macOS packaging requires an
+Apple Silicon Mac with the Xcode command line tools (`codesign`).
 
 ```sh
 git clone https://github.com/thangghm/OCR7.git
@@ -276,16 +297,30 @@ scripts/    packaging and benchmarks
 | `npm run lint` | ESLint, zero warnings allowed |
 | `npm run typecheck` | TypeScript check for the UI and main process |
 | `npm run build:app` | Build bundles without an installer |
-| `npm run build` | Build and create the Windows installer in `release/` |
+| `npm run build` | Build and create the installer for the current platform in `release/`: the NSIS installer on Windows, the arm64 DMG on macOS |
 
 ### Continuous integration
 
-The `Checks` GitHub Actions workflow runs the same steps as `npm run check`. `Package Windows` is
-triggered manually and only produces an installer artifact; it does not publish a release.
+The `Checks` GitHub Actions workflow runs the same steps as `npm run check` on Windows and macOS.
+`Package Windows` and `Package macOS` are triggered manually and only produce an installer artifact;
+they do not publish a release. GitHub only offers a manually triggered workflow once its file exists
+on the default branch, so `Package macOS` becomes available after this branch is merged into `main`.
+
+### macOS notes
+
+- Platform differences live in `electron/main.ts` behind `process.platform` checks, and the header
+  reads `window.electron.platform` to hide its own window buttons. Windows behavior is unchanged.
+- The capture overlay does not use native fullscreen on macOS, because that would open a separate
+  Space per display. It is sized to the display bounds as an always-on-top panel instead.
+- `scripts/afterPack.cjs` re-signs the packaged app ad hoc and verifies the signature. Apple Silicon
+  does not launch an app whose signature was invalidated by packaging.
+- Icon sources: `imgs/icon-macos.svg` is the artwork for `imgs/icon.icns`. The menu bar uses
+  `imgs/trayTemplate.png` and `imgs/trayTemplate@2x.png`, which macOS tints to match the menu bar.
 
 ### Development data location
 
-A development run stores data in `%APPDATA%\ocr7-app-dev`, separate from the installed app, so
+A development run stores data in `%APPDATA%\ocr7-app-dev` (macOS:
+`~/Library/Application Support/ocr7-app-dev`), separate from the installed app, so
 models added during development do not appear in the installed application.
 
 ---
