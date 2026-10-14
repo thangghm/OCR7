@@ -231,6 +231,7 @@ export interface TranslateResult {
 }
 
 export interface ElectronAPI {
+    platform: NodeJS.Platform
     ping: () => Promise<string>
     minimize: () => void
     expand: () => void

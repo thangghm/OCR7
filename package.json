@@ -63,6 +63,25 @@
             "imgs"
         ],
         "afterPack": "./scripts/afterPack.cjs",
+        "mac": {
+            "target": [
+                {
+                    "target": "dmg",
+                    "arch": [
+                        "arm64"
+                    ]
+                }
+            ],
+            "icon": "imgs/icon.icns",
+            "category": "public.app-category.productivity",
+            "identity": null,
+            "extendInfo": {
+                "NSScreenCaptureUsageDescription": "OCR7 reads the screen region you select to recognize its text."
+            }
+        },
+        "dmg": {
+            "artifactName": "OCR7-${version}-${arch}.dmg"
+        },
         "win": {
             "target": [
                 "nsis"

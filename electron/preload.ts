@@ -37,6 +37,7 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
 }
 
 const electronApi: ElectronAPI = {
+    platform: process.platform,
     ping: () => invoke<string>('ping'),
     minimize: () => ipcRenderer.send('window:minimize'),
     expand: () => ipcRenderer.send('window:expand'),

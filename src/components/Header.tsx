@@ -15,6 +15,9 @@ interface HeaderProps {
     isSettingsOpen?: boolean
 }
 
+// macOS shows its native traffic-light buttons at the left edge of the header instead.
+const usesNativeWindowControls = window.electron?.platform === 'darwin'
+
 export function Header({ onSettingsClick, isSettingsOpen }: HeaderProps) {
     console.log('[Header] Rendering Header component')
 
@@ -34,7 +37,7 @@ export function Header({ onSettingsClick, isSettingsOpen }: HeaderProps) {
     }
 
     return (
-        <header className="header">
+        <header className={`header ${usesNativeWindowControls ? 'header-native-controls' : ''}`}>
             <div className="header-left">
                 <img src={logo} alt="OCR7" className="header-logo" />
                 {/* <span className="header-title">OCR Seven</span> */}
@@ -64,19 +67,23 @@ export function Header({ onSettingsClick, isSettingsOpen }: HeaderProps) {
                     </svg>
                 </button>
 
-                <div className="header-divider" />
+                {!usesNativeWindowControls && (
+                    <>
+                        <div className="header-divider" />
 
-                {/* Window Controls */}
-                <button className="header-btn window-control" onClick={handleMinimize} title="Minimize">
-                    <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
-                        <rect x="2" y="5.5" width="8" height="1" />
-                    </svg>
-                </button>
-                <button className="header-btn window-control close-btn" onClick={handleClose} title="Close">
-                    <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
-                        <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" strokeWidth="1.5" />
-                    </svg>
-                </button>
+                        {/* Window Controls */}
+                        <button className="header-btn window-control" onClick={handleMinimize} title="Minimize">
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                                <rect x="2" y="5.5" width="8" height="1" />
+                            </svg>
+                        </button>
+                        <button className="header-btn window-control close-btn" onClick={handleClose} title="Close">
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                                <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" strokeWidth="1.5" />
+                            </svg>
+                        </button>
+                    </>
+                )}
             </div>
         </header>
     )

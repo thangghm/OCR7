@@ -5,7 +5,7 @@
  * and sets up IPC handlers for communication with the Renderer process.
  */
 
-import { app, BrowserWindow, ipcMain, desktopCapturer, screen, Tray, Menu, safeStorage } from 'electron'
+import { app, BrowserWindow, ipcMain, desktopCapturer, screen, Tray, Menu, safeStorage, shell, systemPreferences } from 'electron'
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -37,6 +37,11 @@ let tray: Tray | null = null
 let isQuitting = false
 const apiRequests = new APIRequestRegistry()
 const captureSessions = new CaptureSessionController()
+
+const isMac = process.platform === 'darwin'
+// macOS ignores the window icon (the bundle's .icns is used) and cannot show an .ico in the menu bar.
+const windowIcon = isMac ? undefined : path.join(__dirname, '../imgs/icon.ico')
+const SCREEN_RECORDING_SETTINGS_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'
 
 // Vite dev server URL (used in development mode)
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL']
@@ -104,8 +109,11 @@ function createWindow(): void {
         minWidth: 400,
         minHeight: 280,
         title: 'OCR7',
-        icon: path.join(__dirname, '../imgs/icon.ico'),
-        frame: false,           // Frameless: No Windows title bar
+        icon: windowIcon,
+        // macOS keeps its native traffic-light buttons inside the app header; Windows draws its own.
+        ...(isMac
+            ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 12, y: 13 } }
+            : { frame: false }),
         transparent: false,     // Solid background (can set to true for transparency)
         resizable: true,
         maximizable: false,     // Disable maximize button
@@ -164,7 +172,8 @@ function createTray(): void {
         return
     }
 
-    const iconPath = path.join(__dirname, '../imgs/icon.ico')
+    // Files named *Template.png are tinted by macOS to match the menu bar; @2x is picked up automatically.
+    const iconPath = path.join(__dirname, isMac ? '../imgs/trayTemplate.png' : '../imgs/icon.ico')
     tray = new Tray(iconPath)
 
     const contextMenu = Menu.buildFromTemplate([
@@ -193,7 +202,8 @@ function createTray(): void {
     tray.setToolTip('OCR7')
     tray.setContextMenu(contextMenu)
 
-    tray.on('click', () => {
+    // On macOS a click on a menu bar item opens its menu, so the show/hide toggle is Windows-only.
+    if (!isMac) tray.on('click', () => {
         console.log('[Main] Tray clicked')
         if (mainWindow) {
             if (mainWindow.isVisible()) {
@@ -213,7 +223,7 @@ function createTray(): void {
 /**
  * Creates capture overlay windows - ONE per display
  * Each overlay is fullscreen on its respective display
- * This is the correct approach for Windows multi-monitor support
+ * This is the correct approach for multi-monitor support on Windows and macOS
  */
 function createOverlayWindows(sessionId: string): void {
     if (!captureSessions.isSelecting(sessionId)) return
@@ -238,15 +248,25 @@ function createOverlayWindows(sessionId: string): void {
             resizable: false,
             movable: false,
             hasShadow: false,
+            // macOS limits windows to the area below the menu bar unless they may exceed the screen.
+            enableLargerThanScreen: isMac,
+            // A panel floats above other apps' fullscreen windows and appears on every Space, without
+            // setVisibleOnAllWorkspaces, which briefly hides the Dock icon each time it is called.
+            ...(isMac ? { type: 'panel' } : {}),
             webPreferences: {
                 preload: path.join(__dirname, 'preload.js'),
                 nodeIntegration: false,
                 contextIsolation: true
             },
-            icon: path.join(__dirname, '../imgs/icon.ico')
+            icon: windowIcon
         })
 
-        overlay.setFullScreen(true)
+        if (isMac) {
+            // Native fullscreen would open a separate Space per display with an animation.
+            overlay.setBounds(display.bounds)
+        } else {
+            overlay.setFullScreen(true)
+        }
         overlay.setAlwaysOnTop(true, 'screen-saver')
 
         const baseUrl = VITE_DEV_SERVER_URL
@@ -287,7 +307,32 @@ function closeAllOverlays(): void {
     overlayWindows = []
 }
 
+/**
+ * Without Screen Recording permission macOS still returns capture sources, but their images contain
+ * only the wallpaper, so the check has to happen before capturing.
+ */
+function hasScreenCapturePermission(): boolean {
+    if (!isMac) return true
+    const status = systemPreferences.getMediaAccessStatus('screen')
+    console.log('[Main] hasScreenCapturePermission:', status)
+    if (status === 'granted') return true
+    if (status === 'not-determined') {
+        // The first capture request shows the system prompt and adds OCR7 to the Screen Recording list.
+        void desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).catch(() => undefined)
+    } else {
+        void shell.openExternal(SCREEN_RECORDING_SETTINGS_URL)
+    }
+    return false
+}
+
 function startCapture(): void {
+    if (!hasScreenCapturePermission()) {
+        mainWindow?.webContents.send(
+            'capture:error',
+            'Allow OCR7 in System Settings → Privacy & Security → Screen Recording, then reopen OCR7',
+        )
+        return
+    }
     closeAllOverlays()
     mainWindow?.hide()
     const sessionId = captureSessions.begin(activeSessionId => {
@@ -375,6 +420,13 @@ function applyStartWithSystem(value?: boolean): void {
     }
     const enabled = value ?? store.get('startWithSystem', false)
     console.log('[Main] applyStartWithSystem:', enabled)
+    if (isMac) {
+        // macOS registers the running app bundle and can reject the request for an unsigned app
+        // ("Operation not permitted"), so it is only asked when the setting actually differs.
+        if (app.getLoginItemSettings().openAtLogin === enabled) return
+        app.setLoginItemSettings({ openAtLogin: enabled })
+        return
+    }
     app.setLoginItemSettings({
         openAtLogin: enabled,
         path: process.execPath,
@@ -437,7 +489,7 @@ app.on('before-quit', () => {
 
 app.whenReady().then(() => {
     console.log('[Main] App ready: Creating main window and tray')
-    app.setAppUserModelId(app.isPackaged ? 'com.ocr7.app' : 'com.ocr7.app.dev')
+    if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? 'com.ocr7.app' : 'com.ocr7.app.dev')
     app.setName('OCR7')
     applyStartWithSystem()
     const modelRepository = createModelRepository()

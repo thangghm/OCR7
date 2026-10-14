@@ -1,4 +1,5 @@
 const path = require('path')
+const { execFileSync } = require('child_process')
 const packageMetadata = require('../package.json')
 
 function windowsVersion(version) {
@@ -11,10 +12,24 @@ function windowsVersion(version) {
 
 exports.windowsVersion = windowsVersion
 
+// Packaging edits Info.plist and adds resources, which invalidates the Electron binary's ad-hoc
+// signature. Apple Silicon refuses to launch an app whose signature does not match, so the bundle is
+// re-signed ad hoc. There is no Developer ID, so Gatekeeper still treats the app as unidentified.
+function adHocSignMacApp(context) {
+    const appPath = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`)
+    console.log('[afterPack] Ad-hoc signing macOS app')
+    execFileSync('codesign', ['--force', '--deep', '--sign', '-', appPath], { stdio: 'inherit' })
+    execFileSync('codesign', ['--verify', '--deep', '--strict', appPath], { stdio: 'inherit' })
+    console.log('[afterPack] macOS app signature verified')
+}
+
 exports.default = async function (context) {
-    // Only run on Windows builds
+    if (context.electronPlatformName === 'darwin') {
+        adHocSignMacApp(context)
+        return
+    }
     if (context.electronPlatformName !== 'win32') {
-        console.log('[afterPack] Skipping — not a Windows build')
+        console.log('[afterPack] Skipping — not a Windows or macOS build')
         return
     }
 
