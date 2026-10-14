@@ -2,15 +2,221 @@
 
 [English](README.md) | **Tiếng Việt**
 
-Chụp một vùng màn hình, lấy chữ ra, sửa nhanh rồi copy. Có thể dịch luôn.
+## Tóm tắt
 
-OCR7 là app desktop cho Windows viết bằng Electron + React. Mặc định nó đọc chữ bằng
-Tesseract (chạy trong app). Nếu muốn chính xác hơn, bạn nối thêm API OCR hoặc AI vision
-như OpenAI, Gemini, Claude, Mistral, DeepSeek... bằng key của chính bạn.
+OCR7 là ứng dụng desktop cho Windows dùng để trích xuất văn bản từ một vùng màn hình hoặc từ
+tệp ảnh. Mặc định, nhận dạng chạy cục bộ bằng Tesseract. Có thể tuỳ chọn gửi ảnh tới API OCR
+hoặc mô hình AI có khả năng đọc ảnh (OpenAI, Gemini, Claude, Mistral, DeepSeek và các dịch vụ
+khác) bằng API key do người dùng cung cấp. Văn bản nhận dạng có thể được chỉnh sửa, sao chép và
+dịch.
 
-## Chạy thử trong 2 phút
+| Mục | Chi tiết |
+| --- | --- |
+| Nền tảng | Windows |
+| Công nghệ | Electron, React, Vite, TypeScript |
+| Engine OCR mặc định | Tesseract (`tesseract.js`, chạy trong web worker) |
+| Engine OCR tuỳ chọn | Model API: template nhà cung cấp hoặc yêu cầu HTTP tự định nghĩa |
+| Dịch | MyMemory (mặc định) hoặc model API đã lưu |
+| Lưu credential | Mã hoá bằng `safeStorage` của hệ điều hành |
+| Giấy phép | MIT |
 
-Bạn cần Windows và Node.js 24 (file `.nvmrc` ghi sẵn, dùng `nvm use` cũng được).
+Tài liệu gồm hai phần:
+
+| Phần | Đối tượng | Nội dung |
+| --- | --- | --- |
+| [Phần 1: Hướng dẫn người dùng](#phần-1-hướng-dẫn-người-dùng) | Người sử dụng ứng dụng | Giao diện, quy trình cơ bản, cài đặt, thêm model API, dịch, vị trí dữ liệu |
+| [Phần 2: Hướng dẫn nhà phát triển](#phần-2-hướng-dẫn-nhà-phát-triển) | Người chỉnh sửa mã nguồn | Thiết lập, cấu trúc dự án, vị trí thay đổi, quy tắc, lệnh, CI |
+
+---
+
+## Phần 1: Hướng dẫn người dùng
+
+### Yêu cầu
+
+- Windows.
+- Kết nối internet ở lần chạy Tesseract đầu tiên. Worker, core và dữ liệu ngôn ngữ được tải từ
+  CDN và được cache sau khi tải thành công. Chưa hỗ trợ dùng hoàn toàn offline ở lần đầu.
+- Kết nối internet mỗi khi dùng model API hoặc engine dịch trực tuyến.
+
+### Tổng quan giao diện
+
+| Khu vực | Chức năng |
+| --- | --- |
+| Header | Điều khiển cửa sổ và truy cập **Settings**. |
+| Control bar | Nút chụp và tải ảnh, chọn ngôn ngữ, chọn model. |
+| Result area | Văn bản nhận dạng. Có thể chỉnh sửa. |
+| Action bar | Sao chép, định dạng chữ hoa/thường và **Translate**. |
+| Hộp thoại Settings | Tuỳ chọn chung, engine dịch và quản lý model API. |
+
+### Quy trình cơ bản
+
+1. Chọn nút chụp và kéo chọn vùng màn hình cần đọc. Hoặc dùng nút tải ảnh để mở một tệp ảnh.
+2. Chọn ngôn ngữ nhận dạng và model ở control bar. Danh sách model gồm Tesseract tích hợp sẵn
+   và các model API đã thêm.
+3. Văn bản nhận dạng xuất hiện trong result area. Chỉnh sửa nếu cần rồi sao chép.
+4. Chọn **Translate** để dịch. Ngôn ngữ đích và engine được cấu hình trong **Settings**.
+
+Kết quả OCR gốc và phần chỉnh sửa của người dùng được lưu tách biệt. Định dạng chữ hoa/thường và
+văn bản được sao chép được lấy từ phần đã chỉnh sửa.
+
+### Hộp thoại Settings
+
+| Mục | Tuỳ chọn |
+| --- | --- |
+| General | **Start with system** chạy ứng dụng khi đăng nhập. **Close window after copy** ẩn cửa sổ sau khi sao chép. |
+| Translation | Ngôn ngữ đích, engine (MyMemory hoặc API model) và, với engine API model, model được dùng. |
+| API Models | Danh sách model đã lưu, có thao tác thêm, sửa, xoá. Mỗi mục hiển thị endpoint host, nhãn **In use** khi đang chọn và nhãn **No key** khi chưa lưu credential. |
+
+Xoá model đang được chọn sẽ chuyển ứng dụng về Tesseract.
+
+### Thêm model API
+
+Mở **Settings → API Models → Add New**. Biểu mẫu có hai tab: **Providers** và
+**Advanced cURL**. Dùng **Providers** khi dịch vụ có trong danh sách; dùng **Advanced cURL**
+cho các API HTTP khác.
+
+#### Tab Providers
+
+1. Chọn nhà cung cấp: OpenAI, Gemini, Claude, Mistral, OpenRouter, Groq, DeepSeek, Google Vision
+   hoặc OCR.space.
+2. Có thể đổi **Name**. Mặc định là tên nhà cung cấp.
+3. Nhập API key.
+4. Chọn **Test**. Ứng dụng gửi một ảnh nhỏ được tạo sẵn chứa `OCR7 TEST 123` tới nhà cung cấp và
+   hiển thị thời gian xử lý cùng văn bản nhận dạng. Yêu cầu này có thể được tính vào mức sử dụng
+   của nhà cung cấp.
+5. Chọn **Add Provider**.
+
+Định dạng yêu cầu, endpoint và model do template của nhà cung cấp quy định và được hiển thị ở chế
+độ chỉ đọc trong khung thông tin nhà cung cấp.
+
+#### Tab Advanced cURL
+
+Dùng tab này để kết nối API OCR chưa có template. Biểu mẫu gồm hai bước.
+
+##### Bước 1: cung cấp yêu cầu
+
+Chọn một trong hai cách:
+
+- dán lệnh cURL từ tài liệu của nhà cung cấp rồi chọn **Parse cURL**, hoặc
+- chọn một template trong danh sách (ví dụ upload multipart) làm điểm bắt đầu.
+
+Đặt placeholder ảnh trong body của yêu cầu, tại vị trí cần dữ liệu ảnh:
+
+| Placeholder | Được thay bằng |
+| --- | --- |
+| `{{base64}}` | Dữ liệu ảnh mã hoá Base64, không có tiền tố. |
+| `{{file}}` hoặc `{{img}}` | Data URL đầy đủ, gồm cả MIME type. |
+| `{{mime}}` | MIME type của ảnh, ví dụ `image/png`. |
+
+Placeholder không phân biệt hoa/thường. Cần có **Model name** trước khi lưu model.
+
+Cú pháp cURL được hỗ trợ:
+
+- một URL HTTP hoặc HTTPS, đặt trực tiếp hoặc qua `--url`
+- method (`-X`, `--request`), header (`-H`), dữ liệu inline (`-d`, `--data`, `--data-raw`,
+  `--data-binary`), thông tin Basic (`-u`) và `-L`
+- giá trị đặt trong dấu nháy và nối dòng bằng dấu gạch chéo ngược
+
+Không hỗ trợ và sẽ báo lỗi: `-F`/`--form`, `-T`, `-K`, giá trị `@file`, `--data-urlencode`,
+nhiều URL và các tuỳ chọn không xác định. Trình nhập không đọc tệp cục bộ và không thực thi lệnh.
+Với việc upload tệp, dùng tuỳ chọn multipart mô tả bên dưới.
+
+##### Bước 2: kiểm tra yêu cầu đã phân tích
+
+Sau khi phân tích, biểu mẫu hiển thị trạng thái **Request ready** với các phần dưới đây.
+**Start over** quay lại bước 1.
+
+**1. Request**
+
+| Trường | Mô tả |
+| --- | --- |
+| Method và URL | HTTP method (GET, POST, PUT, PATCH, DELETE) và URL endpoint. |
+| API key | Kiểu xác thực: **Bearer token**, **Custom header** (kèm tên header, ví dụ `x-api-key`), **Basic auth** hoặc **No key**. Với Basic auth, bật *Value is already Base64 encoded* nếu giá trị đã được mã hoá. Key đã lưu có thể giữ nguyên, thay thế hoặc xoá. |
+| How the image is sent | **Inside a JSON body** gửi body mẫu với placeholder đã được thay thế. **As an uploaded file (multipart form)** gửi ảnh trong trường file được đặt tên, kèm các trường văn bản tuỳ chọn. **As raw image bytes** gửi ảnh làm toàn bộ body. |
+
+**2. Response**
+
+| Trường | Mô tả |
+| --- | --- |
+| What the API returns | **JSON** (chọn trường chứa văn bản) hoặc **Plain text**. |
+| Path to the text | Đường dẫn phân tách bằng dấu chấm tới trường trong JSON. Dùng số cho chỉ số danh sách và `*` cho tất cả phần tử. Để trống để tự phát hiện. |
+
+Đường dẫn thường gặp:
+
+| Dịch vụ | Đường dẫn |
+| --- | --- |
+| OpenAI, Groq | `choices.0.message.content` |
+| Claude | `content.*.text` |
+| Gemini | `candidates.0.content.parts.*.text` |
+| Mistral OCR | `pages.*.markdown` |
+| OCR.space | `ParsedResults.*.ParsedText` |
+
+**3. Advanced options** (phần thu gọn)
+
+| Tuỳ chọn | Mô tả |
+| --- | --- |
+| Extra headers | Header bổ sung. Giá trị có thể tham chiếu secret dạng `{{secret.NAME}}`. |
+| Extra secrets | Credential đặt tên, được lưu mã hoá, tham chiếu bằng `{{secret.NAME}}` trong URL, header hoặc body. Mỗi secret có tên, nhãn và kiểu mã hoá (**Raw**, **Bearer** hoặc **Basic**). |
+| Result delivery | **Instant**: phản hồi chứa văn bản. **Async**: gửi job rồi poll cho đến khi hoàn tất. |
+
+Tuỳ chọn Async:
+
+| Trường | Mô tả |
+| --- | --- |
+| Job URL source | Lấy URL poll từ response header hoặc từ đường dẫn JSON trong response body, cùng tên header hoặc đường dẫn. |
+| Status field | Đường dẫn JSON của trạng thái job. |
+| Done / Failed values | Các giá trị trạng thái phân tách bằng dấu phẩy, được coi là thành công hoặc thất bại. |
+| Interval và attempts | Chu kỳ poll (250–30000 ms) và số lần thử tối đa (1–240). |
+
+Việc poll giữ cùng origin với URL gửi job.
+
+##### Test và lưu
+
+- **Test** chạy cấu hình hiện tại (chưa lưu) với ảnh tổng hợp. Kết quả hiển thị trên nút và bên
+  dưới nút. Kết quả tự ẩn khi cấu hình thay đổi sau đó.
+- **Save Model** yêu cầu có tên model và URL. Khi sửa model có sẵn, nút hiển thị **Update Model**.
+
+Giới hạn: ảnh tối đa 20 MB, phản hồi tối đa 10 MB, timeout 60 giây tính đến khi đọc xong response
+body.
+
+Ví dụ: API dùng JSON
+
+```sh
+curl https://api.example.com/v1/ocr \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"image": "{{base64}}"}'
+```
+
+Sau khi phân tích, đặt **Path to the text** là trường chứa văn bản nhận dạng, chạy **Test**
+rồi lưu.
+
+#### Xử lý credential
+
+API key và extra secrets được mã hoá bằng `safeStorage` của hệ điều hành. Chúng không được trả
+về giao diện; khi sửa model chỉ hiển thị trạng thái đã lưu key hay chưa.
+
+### Dịch
+
+| Engine | Ghi chú |
+| --- | --- |
+| MyMemory (mặc định) | Không cần key. Giới hạn khoảng 5.000 ký tự mỗi ngày. |
+| API model | Dùng model OpenAI, Gemini, Claude, OpenRouter, Groq hoặc DeepSeek đã lưu. Tiêu thụ quota của nhà cung cấp đó. |
+
+Văn bản OCR chỉ được gửi tới dịch vụ đã chọn khi dùng **Translate**.
+
+### Vị trí lưu dữ liệu
+
+Dữ liệu của ứng dụng đã cài nằm ở `%APPDATA%\ocr7-app`, gồm `config.json` (cài đặt) và
+`api-models.json` (model, credential đã mã hoá). Để reset, đóng ứng dụng và xoá thư mục này.
+
+---
+
+## Phần 2: Hướng dẫn nhà phát triển
+
+### Thiết lập môi trường
+
+Yêu cầu: Windows và Node.js 24.x (cố định trong `.nvmrc`).
 
 ```sh
 git clone https://github.com/thangghm/OCR7.git
@@ -20,94 +226,66 @@ npm ci
 npm run electron:dev
 ```
 
-App sẽ bật lên cùng với Vite, sửa code là thấy đổi ngay.
+Ứng dụng Electron khởi động cùng với Vite dev server.
 
-> Lần đầu dùng Tesseract cần có mạng: nó tải dữ liệu ngôn ngữ từ CDN, sau đó được cache.
-> Vì vậy chưa nên hứa với người dùng là "chạy offline hoàn toàn".
-
-## Dùng app
-
-1. Bấm nút chụp vùng (icon crop, màu xanh) rồi kéo chọn vùng cần đọc, hoặc bấm nút upload để mở một ảnh.
-2. Chọn ngôn ngữ và model ở thanh trên (Tesseract hoặc model API bạn đã thêm).
-3. Chữ hiện ra trong khung kết quả, sửa tuỳ ý rồi bấm copy.
-4. Bấm **Translate** để dịch. Đổi ngôn ngữ đích và engine trong **Settings**.
-
-### Thêm model API
-
-Vào **Settings → Add New**. Có hai đường:
-
-- **Providers**: chọn OpenAI, Gemini, Claude, Mistral, OpenRouter, Groq, DeepSeek,
-  Google Vision hoặc OCR.space, dán API key là xong. Bấm **Test** để thử trước khi lưu.
-- **Advanced cURL**: dán lệnh cURL mẫu trong tài liệu của nhà cung cấp, app tự lấy URL, header
-  và key. Đặt `{{base64}}` hoặc `{{file}}` ở chỗ cần nhét ảnh.
-
-API key được mã hoá bằng `safeStorage` của hệ điều hành và không bao giờ trả về giao diện.
-
-### Dịch
-
-- **MyMemory** (mặc định): miễn phí, không cần key, có giới hạn khoảng 5.000 ký tự mỗi ngày.
-- **API model**: dịch bằng model OpenAI/Gemini/Claude/OpenRouter/Groq/DeepSeek mà bạn đã thêm.
-  Tốt hơn, nhưng tốn quota của nhà cung cấp.
-
-Văn bản OCR được gửi tới dịch vụ bạn chọn, và chỉ gửi khi bạn bấm Translate.
-
-## Code nằm ở đâu
+### Cấu trúc dự án
 
 ```
 electron/   tiến trình chính: cửa sổ, capture, IPC, gọi API, lưu model
   services/   APIServiceMain, TranslationServiceMain, ModelRepository...
-  ipc/        đăng ký các kênh IPC và kiểm tra ai được gọi
-shared/     logic dùng chung cho cả main và giao diện (kiểu dữ liệu, validate, template provider)
+  ipc/        đăng ký các kênh IPC và kiểm tra sender
+shared/     logic dùng chung cho main và giao diện (kiểu dữ liệu, validate, template provider)
 src/        giao diện React
   components/ Header, ControlBar, ResultArea, ActionBar, SettingsModal...
   features/   state thuần của kết quả OCR và bản dịch
   services/   chạy Tesseract và quản lý job
-tests/      test bằng Node test runner, mock sạch, không gọi API thật
+tests/      Node test runner; mọi lời gọi bên ngoài đều được mock
 scripts/    đóng gói, benchmark
 ```
 
-Vài chỗ hay phải sửa:
+### Vị trí thay đổi thường gặp
 
-| Muốn làm | Sửa ở đâu |
+| Tác vụ | Vị trí |
 | --- | --- |
-| Thêm một provider vào tab Providers | `shared/providerTemplates.ts` (và thêm test ở `tests/providerTemplates.test.mjs`) |
-| Đổi ngôn ngữ dịch hoặc cách dịch | `shared/translation.ts`, `electron/services/TranslationServiceMain.ts` |
-| Thêm một thiết lập mới | `shared/contracts.ts`, `shared/validation.ts`, default trong `electron/main.ts` |
-| Thêm một kênh IPC mới | `electron/ipc/registerAppIpc.ts` và `electron/preload.ts` |
+| Thêm provider vào tab Providers | `shared/providerTemplates.ts` và `tests/providerTemplates.test.mjs` |
+| Đổi ngôn ngữ hoặc cách dịch | `shared/translation.ts`, `electron/services/TranslationServiceMain.ts` |
+| Thêm một thiết lập | `shared/contracts.ts`, `shared/validation.ts`, giá trị mặc định trong `electron/main.ts` |
+| Thêm kênh IPC | `electron/ipc/registerAppIpc.ts` và `electron/preload.ts` |
 | Chỉnh giao diện cài đặt | `src/components/SettingsModal.tsx` |
 
-## Mấy luật nhỏ nên nhớ
+### Quy tắc phát triển
 
-- Mọi thứ renderer gửi lên main phải được validate ở `shared/validation.ts`. Đừng tin dữ liệu từ giao diện.
-- Đừng bật `nodeIntegration`; app dùng `contextIsolation` và chỉ lộ API qua `window.electron`.
+- Mọi dữ liệu renderer gửi lên main process được validate trong `shared/validation.ts`.
+- Giữ `nodeIntegration` tắt. `contextIsolation` được bật và chỉ `window.electron` được expose.
 - `electron-store` chỉ dùng ở main process.
-- Việc chạy lâu (OCR, gọi API, dịch) phải huỷ được và phải bỏ kết quả cũ khi đã có job mới hơn.
-- Đừng log ảnh, văn bản OCR, key hay URL đầy đủ.
-- `overlay.html` là input riêng trong `vite.config.ts` (cửa sổ chọn vùng chụp). Đừng xoá.
+- Tác vụ chạy lâu (OCR, gọi API, dịch) phải huỷ được và bỏ kết quả cũ khi có job mới hơn.
+- Không log ảnh, văn bản OCR, key hay URL đầy đủ.
+- `overlay.html` là input riêng trong `vite.config.ts` (cửa sổ chọn vùng chụp) và phải được giữ.
 
-## Lệnh hay dùng
+### Lệnh
 
-| Lệnh | Làm gì |
+| Lệnh | Mô tả |
 | --- | --- |
-| `npm run electron:dev` | Chạy app ở chế độ dev |
-| `npm run check` | Lint, typecheck, test và build bundle. Chạy cái này trước khi push |
+| `npm run electron:dev` | Chạy ứng dụng ở chế độ phát triển |
+| `npm run check` | Lint, typecheck, test và build bundle; chạy trước khi push |
 | `npm test` | Chỉ chạy test |
 | `npm run lint` | ESLint, không chấp nhận warning |
-| `npm run typecheck` | Kiểm tra TypeScript cho giao diện và main |
-| `npm run build:app` | Build bundle, chưa tạo installer |
+| `npm run typecheck` | Kiểm tra TypeScript cho giao diện và main process |
+| `npm run build:app` | Build bundle, không tạo installer |
 | `npm run build` | Build và tạo installer Windows trong `release/` |
 
-Workflow `Checks` trên GitHub Actions chạy đúng các bước của `npm run check`. Workflow
-`Package Windows` chạy tay để tạo installer, không tự phát hành.
+### Tích hợp liên tục
 
-## Dữ liệu lưu ở đâu
+Workflow `Checks` trên GitHub Actions chạy các bước giống `npm run check`. Workflow
+`Package Windows` được kích hoạt thủ công và chỉ tạo artifact installer; không phát hành release.
 
-- App đã cài: `%APPDATA%\ocr7-app`
-- Chạy dev: `%APPDATA%\ocr7-app-dev` (tách riêng, nên model bạn thêm lúc dev không lẫn vào bản cài)
+### Vị trí dữ liệu khi phát triển
 
-Bên trong có `config.json` (cài đặt) và `api-models.json` (model, key đã mã hoá). Muốn reset
-thì xoá thư mục tương ứng khi app đang đóng.
+Chạy phát triển lưu dữ liệu ở `%APPDATA%\ocr7-app-dev`, tách riêng với bản đã cài, nên model thêm
+lúc phát triển không xuất hiện trong ứng dụng đã cài.
+
+---
 
 ## Giấy phép
 
-MIT. Xem file [LICENSE](LICENSE).
+MIT. Xem [LICENSE](LICENSE).

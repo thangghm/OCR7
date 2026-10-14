@@ -2,15 +2,224 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-Grab a region of your screen, pull the text out, tweak it, copy it. Translate it too if you like.
+## Summary
 
-OCR7 is a Windows desktop app built with Electron and React. Out of the box it reads text with
-Tesseract running inside the app. When you want better accuracy you can plug in an OCR API or an
-AI vision model (OpenAI, Gemini, Claude, Mistral, DeepSeek...) using your own key.
+OCR7 is a Windows desktop application for extracting text from a selected screen region or an
+image file. Recognition runs locally with Tesseract by default. Optionally, images can be sent to
+an OCR API or a vision-capable AI model (OpenAI, Gemini, Claude, Mistral, DeepSeek and others)
+using a user-supplied API key. Recognized text can be edited, copied and translated.
 
-## Run it in two minutes
+| Item | Detail |
+| --- | --- |
+| Platform | Windows |
+| Stack | Electron, React, Vite, TypeScript |
+| Default OCR engine | Tesseract (`tesseract.js`, runs in a web worker) |
+| Optional OCR engines | Custom API models: provider templates or a user-defined HTTP request |
+| Translation | MyMemory (default) or a saved API model |
+| Credential storage | Encrypted with the operating system's `safeStorage` |
+| License | MIT |
 
-You need Windows and Node.js 24 (the `.nvmrc` file pins it; `nvm use` works).
+This document has two parts:
+
+| Part | Audience | Contents |
+| --- | --- | --- |
+| [Part 1: User guide](#part-1-user-guide) | People using the application | Interface, basic workflow, settings, adding an API model, translation, data location |
+| [Part 2: Developer guide](#part-2-developer-guide) | People modifying the code | Setup, project layout, change locations, development rules, commands, CI |
+
+---
+
+## Part 1: User guide
+
+### Requirements
+
+- Windows.
+- Internet access on the first Tesseract run. Worker, core and language data are downloaded from a
+  CDN and cached after a successful download. Fully offline first use is not supported.
+- Internet access whenever an API model or an online translation engine is used.
+
+### Interface overview
+
+| Area | Purpose |
+| --- | --- |
+| Header | Window controls and access to **Settings**. |
+| Control bar | Capture and image upload buttons, language selector, model selector. |
+| Result area | Recognized text. The text is editable. |
+| Action bar | Copy, case formatting and **Translate**. |
+| Settings dialog | General options, translation engine, and API model management. |
+
+### Basic workflow
+
+1. Select the capture button and drag over the screen region to read. Alternatively, use the
+   upload button to open an image file.
+2. Select a recognition language and a model in the control bar. The model list contains the
+   built-in Tesseract engine and any API models that have been added.
+3. The recognized text appears in the result area. Edit it if needed, then copy it.
+4. Select **Translate** to translate the text. The target language and engine are configured in
+   **Settings**.
+
+Raw OCR output and user edits are kept separately. Case formatting and the copied text are derived
+from the edited text.
+
+### Settings dialog
+
+| Section | Options |
+| --- | --- |
+| General | **Start with system** launches the app at sign-in. **Close window after copy** hides the window after text is copied. |
+| Translation | Target language, engine (MyMemory or API model) and, for the API model engine, the model to use. |
+| API Models | List of saved models, with add, edit and delete actions. Each entry shows its endpoint host, an **In use** badge when selected, and a **No key** badge when no credential is stored. |
+
+Deleting the model that is currently selected switches the app back to Tesseract.
+
+### Adding an API model
+
+Open **Settings → API Models → Add New**. The form has two tabs: **Providers** and
+**Advanced cURL**. Use **Providers** when the service is listed; use **Advanced cURL** for any
+other HTTP API.
+
+#### Providers tab
+
+1. Select a provider: OpenAI, Gemini, Claude, Mistral, OpenRouter, Groq, DeepSeek, Google Vision
+   or OCR.space.
+2. Optionally change the **Name**. It defaults to the provider name.
+3. Enter the API key.
+4. Select **Test**. The app sends a small generated image containing `OCR7 TEST 123` to the
+   provider and reports the duration and recognized text. The request may count against the
+   provider's usage.
+5. Select **Add Provider**.
+
+The request format, endpoint and model are defined by the provider template and are shown read-only
+in the provider panel.
+
+#### Advanced cURL tab
+
+Use this tab to connect an OCR API that has no template. The form has two steps.
+
+##### Step 1: provide a request
+
+Either:
+
+- paste a cURL command from the provider's documentation and select **Parse cURL**, or
+- select one of the listed templates (for example a multipart upload) as a starting point.
+
+Place an image placeholder in the request body where the image data belongs:
+
+| Placeholder | Replaced with |
+| --- | --- |
+| `{{base64}}` | Image bytes encoded as Base64, without a prefix. |
+| `{{file}}` or `{{img}}` | Complete data URL, including the MIME type. |
+| `{{mime}}` | Image MIME type, for example `image/png`. |
+
+Placeholders are case-insensitive. A **Model name** is required before the model can be saved.
+
+Supported cURL syntax:
+
+- one HTTP or HTTPS URL, given directly or with `--url`
+- method (`-X`, `--request`), headers (`-H`), inline data (`-d`, `--data`, `--data-raw`,
+  `--data-binary`), Basic credentials (`-u`), and `-L`
+- quoted values and backslash line continuation
+
+Not supported, and rejected with an error: `-F`/`--form`, `-T`, `-K`, `@file` values,
+`--data-urlencode`, multiple URLs and unknown options. The importer never reads local files or
+executes the command. For file uploads, use the multipart option described below.
+
+##### Step 2: review the parsed request
+
+After parsing, the form shows a **Request ready** state with the following sections. **Start over**
+returns to step 1.
+
+**1. Request**
+
+| Field | Description |
+| --- | --- |
+| Method and URL | HTTP method (GET, POST, PUT, PATCH, DELETE) and endpoint URL. |
+| API key | Authorization type: **Bearer token**, **Custom header** (with header name, e.g. `x-api-key`), **Basic auth**, or **No key**. For Basic auth, enable *Value is already Base64 encoded* if the value is pre-encoded. An existing stored key can be kept, replaced or removed. |
+| How the image is sent | **Inside a JSON body** sends the body template with the placeholder substituted. **As an uploaded file (multipart form)** sends the image in the named file field, plus optional text fields. **As raw image bytes** sends the image as the whole request body. |
+
+**2. Response**
+
+| Field | Description |
+| --- | --- |
+| What the API returns | **JSON** (select the field containing the text) or **Plain text**. |
+| Path to the text | Dot-separated path into the JSON response. Use a number for a list index and `*` for all items. Leave empty to auto-detect. |
+
+Common paths:
+
+| Service | Path |
+| --- | --- |
+| OpenAI, Groq | `choices.0.message.content` |
+| Claude | `content.*.text` |
+| Gemini | `candidates.0.content.parts.*.text` |
+| Mistral OCR | `pages.*.markdown` |
+| OCR.space | `ParsedResults.*.ParsedText` |
+
+**3. Advanced options** (collapsed section)
+
+| Option | Description |
+| --- | --- |
+| Extra headers | Additional request headers. Values may reference secrets as `{{secret.NAME}}`. |
+| Extra secrets | Named credentials stored encrypted, referenced as `{{secret.NAME}}` in the URL, headers or body. Each has a name, a label and an encoding (**Raw**, **Bearer** or **Basic**). |
+| Result delivery | **Instant**: the response contains the text. **Async**: submit a job, then poll until it completes. |
+
+Async options:
+
+| Field | Description |
+| --- | --- |
+| Job URL source | Take the polling URL from a response header or from a JSON path in the response body, and the header name or path. |
+| Status field | JSON path of the job status. |
+| Done / Failed values | Comma-separated status values treated as success or failure. |
+| Interval and attempts | Polling interval (250–30000 ms) and maximum attempts (1–240). |
+
+Polling stays on the same origin as the submit URL.
+
+##### Test and save
+
+- **Test** runs the current, unsaved configuration with a synthetic image. The result is shown on
+  the button and below it. It is hidden automatically when the configuration changes afterwards.
+- **Save Model** requires a model name and a URL. When editing an existing model, the button reads
+  **Update Model**.
+
+Limits: images up to 20 MB, responses up to 10 MB, 60-second timeout including reading the
+response body.
+
+Example: a JSON API
+
+```sh
+curl https://api.example.com/v1/ocr \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"image": "{{base64}}"}'
+```
+
+After parsing, set **Path to the text** to the field that holds the recognized text, run **Test**,
+then save.
+
+#### Credential handling
+
+API keys and extra secrets are encrypted with the operating system's `safeStorage`. They are not
+returned to the user interface; editing a model shows only whether a key is stored.
+
+### Translation
+
+| Engine | Notes |
+| --- | --- |
+| MyMemory (default) | No key required. Limited to roughly 5,000 characters per day. |
+| API model | Uses a saved OpenAI, Gemini, Claude, OpenRouter, Groq or DeepSeek model. Consumes that provider's quota. |
+
+OCR text is sent to the selected service only when **Translate** is used.
+
+### Data location
+
+Installed app data is stored in `%APPDATA%\ocr7-app`. It contains `config.json` (settings) and
+`api-models.json` (models, with encrypted credentials). To reset, close the app and delete the
+folder.
+
+---
+
+## Part 2: Developer guide
+
+### Development setup
+
+Requirements: Windows and Node.js 24.x (pinned in `.nvmrc`).
 
 ```sh
 git clone https://github.com/thangghm/OCR7.git
@@ -20,39 +229,9 @@ npm ci
 npm run electron:dev
 ```
 
-The app starts together with Vite, so edits show up right away.
+The Electron app starts together with the Vite dev server.
 
-> The first Tesseract run needs internet: it downloads language data from a CDN and caches it
-> afterwards. Don't promise users fully offline use yet.
-
-## Using the app
-
-1. Click the capture button (blue crop icon) and drag over the area to read, or click the upload
-   button to open an image.
-2. Pick a language and a model in the top bar (Tesseract, or an API model you added).
-3. The text lands in the result box. Edit it if needed, then hit copy.
-4. Press **Translate** to translate it. Change the target language and engine in **Settings**.
-
-### Adding an API model
-
-Go to **Settings → Add New**. Two ways:
-
-- **Providers**: choose OpenAI, Gemini, Claude, Mistral, OpenRouter, Groq, DeepSeek, Google
-  Vision or OCR.space, paste the API key and you're done. Hit **Test** before saving.
-- **Advanced cURL**: paste the cURL example from a provider's docs and the app picks up the URL,
-  headers and key. Put `{{base64}}` or `{{file}}` where the image should go.
-
-API keys are encrypted with the OS `safeStorage` and are never sent back to the UI.
-
-### Translation
-
-- **MyMemory** (default): free, no key, roughly 5,000 characters per day.
-- **API model**: translate with an OpenAI/Gemini/Claude/OpenRouter/Groq/DeepSeek model you already
-  added. Better quality, but it uses that provider's quota.
-
-OCR text is sent to the service you picked, and only when you press Translate.
-
-## Where things live
+### Project layout
 
 ```
 electron/   main process: windows, capture, IPC, API calls, model storage
@@ -63,52 +242,53 @@ src/        React UI
   components/ Header, ControlBar, ResultArea, ActionBar, SettingsModal...
   features/   pure state for OCR results and translations
   services/   Tesseract runner and job management
-tests/      Node test runner; everything mocked, no real API calls
+tests/      Node test runner; all external calls mocked
 scripts/    packaging and benchmarks
 ```
 
-Places you'll touch most:
+### Common change locations
 
-| I want to... | Edit |
+| Task | Location |
 | --- | --- |
-| Add a provider to the Providers tab | `shared/providerTemplates.ts` (plus a test in `tests/providerTemplates.test.mjs`) |
+| Add a provider to the Providers tab | `shared/providerTemplates.ts` and `tests/providerTemplates.test.mjs` |
 | Change translation languages or behavior | `shared/translation.ts`, `electron/services/TranslationServiceMain.ts` |
-| Add a new setting | `shared/contracts.ts`, `shared/validation.ts`, defaults in `electron/main.ts` |
-| Add a new IPC channel | `electron/ipc/registerAppIpc.ts` and `electron/preload.ts` |
-| Tweak the settings UI | `src/components/SettingsModal.tsx` |
+| Add a setting | `shared/contracts.ts`, `shared/validation.ts`, defaults in `electron/main.ts` |
+| Add an IPC channel | `electron/ipc/registerAppIpc.ts` and `electron/preload.ts` |
+| Change the settings UI | `src/components/SettingsModal.tsx` |
 
-## A few house rules
+### Development rules
 
-- Everything the renderer sends to main must be validated in `shared/validation.ts`. Never trust the UI.
-- Keep `nodeIntegration` off. The app uses `contextIsolation` and only exposes `window.electron`.
-- `electron-store` is main-process only.
-- Long-running work (OCR, API calls, translation) must be cancellable and must drop stale results
-  when a newer job starts.
-- Never log images, OCR text, keys or full URLs.
-- `overlay.html` is a separate input in `vite.config.ts` (the capture selection window). Don't remove it.
+- All data sent from the renderer to the main process is validated in `shared/validation.ts`.
+- `nodeIntegration` stays disabled. `contextIsolation` is enabled and only `window.electron` is exposed.
+- `electron-store` is used in the main process only.
+- Long-running work (OCR, API calls, translation) must be cancellable and must discard stale
+  results when a newer job starts.
+- Images, OCR text, keys and full URLs are not logged.
+- `overlay.html` is a separate input in `vite.config.ts` (capture selection window) and must remain.
 
-## Handy commands
+### Commands
 
-| Command | What it does |
+| Command | Description |
 | --- | --- |
-| `npm run electron:dev` | Run the app in dev mode |
-| `npm run check` | Lint, typecheck, tests and bundle build. Run this before pushing |
+| `npm run electron:dev` | Run the app in development mode |
+| `npm run check` | Lint, typecheck, tests and bundle build; run before pushing |
 | `npm test` | Tests only |
 | `npm run lint` | ESLint, zero warnings allowed |
 | `npm run typecheck` | TypeScript check for the UI and main process |
-| `npm run build:app` | Build the bundles, no installer |
+| `npm run build:app` | Build bundles without an installer |
 | `npm run build` | Build and create the Windows installer in `release/` |
 
+### Continuous integration
+
 The `Checks` GitHub Actions workflow runs the same steps as `npm run check`. `Package Windows` is
-manual and only produces an installer artifact; it never publishes a release.
+triggered manually and only produces an installer artifact; it does not publish a release.
 
-## Where data is stored
+### Development data location
 
-- Installed app: `%APPDATA%\ocr7-app`
-- Dev run: `%APPDATA%\ocr7-app-dev` (kept separate, so models you add while developing don't leak into the installed app)
+A development run stores data in `%APPDATA%\ocr7-app-dev`, separate from the installed app, so
+models added during development do not appear in the installed application.
 
-Inside you'll find `config.json` (settings) and `api-models.json` (models, with encrypted keys).
-To reset, close the app and delete the matching folder.
+---
 
 ## License
 
