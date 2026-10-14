@@ -1,0 +1,36 @@
+name: Package macOS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    # macos-latest runs on Apple Silicon, which matches the arm64-only DMG target.
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run fast checks
+        run: npm run check
+      - name: Build DMG
+        run: npm run build
+      - name: Upload DMG for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: OCR7-macOS-${{ github.sha }}
+          path: release/OCR7-*-arm64.dmg
+          if-no-files-found: error
+          retention-days: 7

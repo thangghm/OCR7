@@ -2,9 +2,9 @@ name: Checks
 
 on:
   push:
-    branches: [V1.2, main]
+    branches: [V1.2, V1.2-macos, main]
   pull_request:
-    branches: [V1.2, main]
+    branches: [V1.2, V1.2-macos, main]
   workflow_dispatch:
 
 permissions:
@@ -17,6 +17,26 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck renderer and Electron
+        run: npm run typecheck
+      - name: Unit tests (no external services)
+        run: npm test
+      - name: Build application bundles
+        run: npm run build:app
+
+  macos:
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
