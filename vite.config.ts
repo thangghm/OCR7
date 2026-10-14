@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react'
 import electron from 'vite-plugin-electron'
 import renderer from 'vite-plugin-electron-renderer'
 import path from 'path'
+import { readFileSync } from 'fs'
+
+const { version } = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as { version: string }
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -47,6 +50,9 @@ export default defineConfig({
         ]),
         renderer()
     ],
+    define: {
+        __APP_VERSION__: JSON.stringify(version)
+    },
     resolve: {
         alias: {
             '@': path.resolve(__dirname, './src')

@@ -1562,6 +1562,8 @@ export function SettingsModal({
                         </div>
                     )}
                 </div>
+
+                <p className="settings-footer">OCR7 v{__APP_VERSION__}</p>
             </div>
         </div>
     )
