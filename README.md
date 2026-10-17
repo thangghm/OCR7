@@ -49,7 +49,7 @@ Mistral, DeepSeek and others) with your own API key.
 | | Feature | Details |
 | --- | --- | --- |
 | 📸 | Region capture | Select an area on any display, including multi-monitor layouts |
-| 🖼️ | Image upload | Recognize text from an existing image |
+| 🖼️ | Image upload | Recognize text from an existing image, opened or dragged onto the window |
 | 🔤 | Local OCR | Tesseract is the default engine; no API key required |
 | 🔌 | OCR providers | Presets plus custom JSON, multipart, binary and polling APIs |
 | ✍️ | Editable results | Raw OCR, user edits and errors stay separate |
@@ -192,7 +192,7 @@ On macOS, closing the window keeps OCR7 in the menu bar. Quit from the menu bar 
 
 ### Quick start
 
-1. Click the **capture** button and drag over the area to read. Or click **upload** to open an image.
+1. Click the **capture** button and drag over the area to read. Or click **upload** to open an image, or drag an image file onto the window.
 2. Choose a **language** and a **model** in the control bar.
 3. The text appears in the result area. Edit it if needed.
 4. Click **copy**, or click **Translate**.

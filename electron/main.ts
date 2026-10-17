@@ -13,6 +13,7 @@ import Store from 'electron-store'
 import type { AppSettings, CaptureSelection } from '../shared/contracts'
 import { findCaptureSourceByDisplayId, mapDipSelectionToThumbnail } from '../shared/captureGeometry'
 import { registerAppIpc } from './ipc/registerAppIpc'
+import { guardNavigation } from './navigationGuard'
 import { apiServiceMain } from './services/APIServiceMain'
 import { APIRequestRegistry } from './services/APIRequestRegistry'
 import { TranslationServiceMain } from './services/TranslationServiceMain'
@@ -125,6 +126,7 @@ function createWindow(): void {
     })
 
     console.log('[Main] createWindow: BrowserWindow created with dimensions 450x280')
+    guardNavigation(mainWindow.webContents)
 
     // Load app content
     if (VITE_DEV_SERVER_URL) {
@@ -260,6 +262,7 @@ function createOverlayWindows(sessionId: string): void {
             },
             icon: windowIcon
         })
+        guardNavigation(overlay.webContents)
 
         if (isMac) {
             // Native fullscreen would open a separate Space per display with an animation.

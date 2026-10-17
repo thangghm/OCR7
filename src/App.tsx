@@ -27,6 +27,13 @@ import {
     TranslationState,
 } from './features/ocr/translationState'
 import { selectedModelAfterDeletion } from './features/models/modelSelection'
+import {
+    hasDraggedFiles,
+    isSupportedImageType,
+    pickDroppedImage,
+    SUPPORTED_IMAGE_ACCEPT,
+    UNSUPPORTED_IMAGE_MESSAGE,
+} from './features/ocr/imageFile'
 import './App.css'
 
 
@@ -43,6 +50,9 @@ function App() {
     const [modelsVersion, setModelsVersion] = useState(0)  // Track model changes
     const [translation, setTranslation] = useState<TranslationState>(IDLE_TRANSLATION)
     const [resultView, setResultView] = useState<'original' | 'translated'>('original')
+    const [isDragActive, setIsDragActive] = useState(false)
+    // A drop starts OCR exactly like the upload button, so it is refused whenever that button is unavailable.
+    const canAcceptDrop = !isProcessing && !isSettingsOpen
     const isTranslatedView = resultView === 'translated' && translation.status === 'done'
     // Case formatting is a derived view and applies to whichever text is on screen.
     const resultText = isTranslatedView
@@ -52,6 +62,8 @@ function App() {
 
     // Refs
     const fileInputRef = useRef<HTMLInputElement>(null)
+    // dragenter/dragleave also fire when the pointer crosses child elements.
+    const dragDepthRef = useRef(0)
     const languageRef = useRef(language)
     const modelRef = useRef(model)
     const editedTextRef = useRef(textState.editedText)
@@ -223,6 +235,27 @@ function App() {
         fileInputRef.current?.click()
     }
 
+    // Shared by the upload dialog and drag-and-drop.
+    const recognizeImageFile = (file: File) => {
+        if (!isSupportedImageType(file.type)) {
+            setTextState(failOCRResult(UNSUPPORTED_IMAGE_MESSAGE))
+            return
+        }
+
+        // Read file as base64
+        const reader = new FileReader()
+        reader.onload = (e) => {
+            const imageData = e.target?.result as string
+            console.log('[App] recognizeImageFile: File loaded, starting OCR')
+            processImageWithOCR(imageData)
+        }
+        reader.onerror = () => {
+            console.error('[App] recognizeImageFile: Failed to read file')
+            setTextState(failOCRResult('Failed to read file'))
+        }
+        reader.readAsDataURL(file)
+    }
+
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0]
         if (!file) {
@@ -231,29 +264,48 @@ function App() {
         }
 
         console.log('[App] handleFileChange: File selected', { type: file.type, size: file.size })
-
-        // Validate file type
-        const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/bmp', 'image/webp']
-        if (!validTypes.includes(file.type)) {
-            setTextState(failOCRResult('Unsupported file type. Please use PNG, JPG, BMP, or WEBP.'))
-            return
-        }
-
-        // Read file as base64
-        const reader = new FileReader()
-        reader.onload = (e) => {
-            const imageData = e.target?.result as string
-            console.log('[App] handleFileChange: File loaded, starting OCR')
-            processImageWithOCR(imageData)
-        }
-        reader.onerror = () => {
-            console.error('[App] handleFileChange: Failed to read file')
-            setTextState(failOCRResult('Failed to read file'))
-        }
-        reader.readAsDataURL(file)
+        recognizeImageFile(file)
 
         // Reset input so same file can be selected again
         event.target.value = ''
+    }
+
+    const handleDragEnter = (event: React.DragEvent) => {
+        if (!hasDraggedFiles(event.dataTransfer.types)) return
+        event.preventDefault()
+        dragDepthRef.current += 1
+        if (canAcceptDrop) setIsDragActive(true)
+    }
+
+    const handleDragOver = (event: React.DragEvent) => {
+        if (!hasDraggedFiles(event.dataTransfer.types)) return
+        // Without preventDefault the browser would open the dropped file in place of the app.
+        event.preventDefault()
+        event.dataTransfer.dropEffect = canAcceptDrop ? 'copy' : 'none'
+    }
+
+    const handleDragLeave = (event: React.DragEvent) => {
+        if (!hasDraggedFiles(event.dataTransfer.types)) return
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
+        if (dragDepthRef.current === 0) setIsDragActive(false)
+    }
+
+    const handleDrop = (event: React.DragEvent) => {
+        if (!hasDraggedFiles(event.dataTransfer.types)) return
+        event.preventDefault()
+        dragDepthRef.current = 0
+        setIsDragActive(false)
+        if (!canAcceptDrop) return
+
+        const files = event.dataTransfer.files
+        if (!files.length) return
+        const file = pickDroppedImage(files)
+        console.log('[App] handleDrop: Files dropped', { count: files.length, type: file?.type ?? null, size: file?.size ?? null })
+        if (!file) {
+            setTextState(failOCRResult(UNSUPPORTED_IMAGE_MESSAGE))
+            return
+        }
+        recognizeImageFile(file)
     }
 
     const handleCaptureClick = () => {
@@ -352,12 +404,18 @@ function App() {
     }
 
     return (
-        <div className="app-container">
+        <div
+            className="app-container"
+            onDragEnter={handleDragEnter}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+        >
             {/* Hidden file input for image upload */}
             <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/png,image/jpeg,image/jpg,image/bmp,image/webp"
+                accept={SUPPORTED_IMAGE_ACCEPT}
                 style={{ display: 'none' }}
                 onChange={handleFileChange}
             />
@@ -416,6 +474,20 @@ function App() {
                 selectedModelId={model}
                 onModelsChange={handleModelsChange}
             />
+
+            {isDragActive && (
+                <div className="drop-overlay" aria-hidden="true">
+                    <div className="drop-overlay-content">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="17,8 12,3 7,8" />
+                            <line x1="12" y1="3" x2="12" y2="15" />
+                        </svg>
+                        <span>Drop image to recognize text</span>
+                        <span className="drop-overlay-hint">PNG, JPG, BMP or WEBP</span>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }

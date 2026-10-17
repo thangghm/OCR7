@@ -41,6 +41,7 @@ body {
 }
 
 .app-container {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -51,6 +52,42 @@ body {
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.06),
     0 8px 32px rgba(0, 0, 0, 0.14);
+}
+
+/* Drag-and-drop target shown while an image file is dragged over the window */
+.drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background-color: rgba(229, 229, 229, 0.92);
+  border-radius: var(--window-radius);
+  /* Drag events keep reaching the elements underneath, so the enter/leave depth stays balanced. */
+  pointer-events: none;
+}
+
+.drop-overlay-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  border: 2px dashed var(--primary-action);
+  border-radius: var(--window-radius);
+  color: var(--primary-action);
+  font-weight: 600;
+  text-align: center;
+}
+
+.drop-overlay-hint {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 /* Scrollbar Styles */

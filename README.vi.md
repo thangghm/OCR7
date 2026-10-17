@@ -49,7 +49,7 @@ Claude, Mistral, DeepSeek và các dịch vụ khác) bằng API key của bạn
 | | Tính năng | Chi tiết |
 | --- | --- | --- |
 | 📸 | Chụp vùng màn hình | Chọn vùng trên mọi màn hình, hỗ trợ nhiều màn hình |
-| 🖼️ | Tải ảnh lên | Nhận dạng văn bản từ ảnh có sẵn |
+| 🖼️ | Tải ảnh lên | Nhận dạng văn bản từ ảnh có sẵn, mở bằng nút upload hoặc kéo-thả vào cửa sổ |
 | 🔤 | OCR cục bộ | Tesseract là engine mặc định, không cần API key |
 | 🔌 | Nhà cung cấp OCR | Preset và API JSON, multipart, binary, polling tuỳ chỉnh |
 | ✍️ | Sửa kết quả | Tách văn bản OCR gốc, nội dung đã sửa và lỗi |
@@ -191,7 +191,7 @@ Trên macOS, đóng cửa sổ chỉ đưa OCR7 xuống menu bar. Thoát từ bi
 
 ### Bắt đầu nhanh
 
-1. Bấm nút **chụp** và kéo chọn vùng cần đọc. Hoặc bấm **upload** để mở một ảnh.
+1. Bấm nút **chụp** và kéo chọn vùng cần đọc. Hoặc bấm **upload** để mở một ảnh, hoặc kéo-thả tệp ảnh vào cửa sổ.
 2. Chọn **ngôn ngữ** và **model** ở control bar.
 3. Chữ hiện ra trong khung kết quả. Chỉnh sửa nếu cần.
 4. Bấm **copy**, hoặc bấm **Translate**.
