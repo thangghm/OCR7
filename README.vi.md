@@ -1,27 +1,32 @@
 <div align="center">
 
+<img src="imgs/logo.svg" alt="Logo OCR7" width="104">
+
 # OCR7
 
-Chụp một vùng màn hình, lấy chữ ra, chỉnh sửa, sao chép, dịch.
+**Chụp vùng màn hình. Nhận dạng, chỉnh sửa, sao chép và dịch văn bản.**
 
 [English](README.md) · **Tiếng Việt**
 
-![Version](https://img.shields.io/badge/version-1.2.5-blue)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20(Apple%20Silicon)-lightgrey)
-![License](https://img.shields.io/badge/license-MIT-green)
+[![Phiên bản](https://img.shields.io/badge/version-1.2.5-0ea5e9?style=flat-square)](package.json)
+![Node.js](https://img.shields.io/badge/Node.js-24.x-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-34-47848F?style=flat-square&logo=electron&logoColor=white)
+![React](https://img.shields.io/badge/React-18-149ECA?style=flat-square&logo=react&logoColor=white)
+![Nền tảng](https://img.shields.io/badge/Windows_x64_%7C_macOS_arm64-555?style=flat-square)
+[![Giấy phép](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 
 </div>
 
 ## Mục lục
 
-- [Tổng quan](#tổng-quan)
-- [1. Cài đặt](#1-cài-đặt)
-- [2. Hướng dẫn sử dụng phần mềm](#2-hướng-dẫn-sử-dụng-phần-mềm)
-- [3. Hướng dẫn sử dụng repo](#3-hướng-dẫn-sử-dụng-repo)
-- [4. Hướng dẫn cho nhà phát triển](#4-hướng-dẫn-cho-nhà-phát-triển)
-- [Giấy phép](#giấy-phép)
+- [1. Tổng quan các tính năng](#1-tổng-quan-các-tính-năng)
+- [2. Sử dụng repository](#2-sử-dụng-repository)
+- [3. Cài ứng dụng đã đóng gói](#3-cài-ứng-dụng-đã-đóng-gói)
+- [4. Hướng dẫn sử dụng phần mềm](#4-hướng-dẫn-sử-dụng-phần-mềm)
+- [5. Hướng dẫn cho nhà phát triển](#5-hướng-dẫn-cho-nhà-phát-triển)
+- [6. Giấy phép](#6-giấy-phép)
 
-## Tổng quan
+## 1. ✨ Tổng quan các tính năng
 
 OCR7 là ứng dụng desktop viết bằng Electron và React. Mặc định, ứng dụng đọc chữ cục bộ bằng
 Tesseract. Tuỳ chọn, ảnh có thể được gửi tới API OCR hoặc mô hình AI đọc ảnh (OpenAI, Gemini,
@@ -39,13 +44,125 @@ Claude, Mistral, DeepSeek và các dịch vụ khác) bằng API key của bạn
 > **Lưu ý internet:** lần đầu chạy Tesseract sẽ tải dữ liệu ngôn ngữ từ CDN và cache lại. Model API
 > và dịch trực tuyến luôn cần internet.
 
+### ✨ Tính năng nổi bật
+
+| | Tính năng | Chi tiết |
+| --- | --- | --- |
+| 📸 | Chụp vùng màn hình | Chọn vùng trên mọi màn hình, hỗ trợ nhiều màn hình |
+| 🖼️ | Tải ảnh lên | Nhận dạng văn bản từ ảnh có sẵn |
+| 🔤 | OCR cục bộ | Tesseract là engine mặc định, không cần API key |
+| 🔌 | Nhà cung cấp OCR | Preset và API JSON, multipart, binary, polling tuỳ chỉnh |
+| ✍️ | Sửa kết quả | Tách văn bản OCR gốc, nội dung đã sửa và lỗi |
+| 🌐 | Dịch văn bản | MyMemory hoặc model API tương thích đã lưu |
+| 🔐 | Bảo vệ secret | Credential được mã hoá bằng Electron `safeStorage` |
+| ⛔ | Huỷ tác vụ | Tác vụ dài loại bỏ kết quả cũ sau khi huỷ |
+
+```mermaid
+flowchart LR
+    A[📸 Chụp vùng<br/>hoặc tải ảnh] --> B{Chọn engine}
+    B -->|Cục bộ| C[🔤 Tesseract]
+    B -->|Cloud| D[🔌 Model API]
+    C --> E[✍️ Chỉnh sửa]
+    D --> E
+    E --> F[📋 Sao chép]
+    E --> G[🌐 Dịch]
+```
+
 ---
 
-## 1. Cài đặt
+## 2. 🚀 Sử dụng repository
+
+### Chuẩn bị môi trường
+
+| Công cụ | Phiên bản | Mục đích |
+| --- | --- | --- |
+| [Git](https://git-scm.com/downloads) | Mới nhất | Tải và quản lý mã nguồn |
+| [Node.js](https://nodejs.org/) | **24.x** | Runtime được cố định trong [`.nvmrc`](.nvmrc) |
+| npm | Đi kèm Node.js | Cài package và chạy script |
+| Windows x64 hoặc macOS Apple Silicon | — | Nền tảng build được hỗ trợ |
+
+Nên dùng trình quản lý phiên bản Node:
+
+```powershell
+# Windows — mở terminal mới sau khi cài nvm-windows
+winget install CoreyButler.NVMforWindows
+nvm install 24
+nvm use 24
+```
+
+```bash
+# macOS — dùng Homebrew
+brew install node@24 git
+brew link --force --overwrite node@24
+xcode-select --install  # chỉ cần khi đóng gói cho macOS
+```
+
+Xác nhận `node --version` trả về `v24.x.x`, sau đó tải, cài và chạy dự án:
+
+```bash
+git clone https://github.com/thangghm/OCR7.git
+cd OCR7
+npm ci
+npm run electron:dev
+```
+
+> Dùng `npm ci` thay vì `npm install` để cài đúng phiên bản trong `package-lock.json`.
+
+Chạy toàn bộ kiểm tra nhanh trước khi gửi thay đổi:
+
+```bash
+npm run check
+```
+
+Tạo bộ cài trên đúng hệ điều hành đích:
+
+```bash
+npm run build
+```
+
+Artifact nằm trong `release/`: bộ cài NSIS `.exe` trên Windows và `.dmg` arm64 trên macOS.
+
+### Danh sách lệnh
+
+| Lệnh | Chức năng |
+| --- | --- |
+| `npm run electron:dev` | Chạy Vite và Electron ở chế độ phát triển |
+| `npm run lint` | Chạy ESLint, không chấp nhận warning |
+| `npm run typecheck` | Kiểm tra TypeScript cho renderer và Electron/Vite |
+| `npm test` | Chạy test offline bằng Node test runner; API ngoài được mock |
+| `npm run build:app` | Build toàn bộ bundle nhưng không tạo bộ cài |
+| `npm run check` | Chạy lint, typecheck, test và `build:app` |
+| `npm run build` | Typecheck, build bundle và đóng gói nền tảng hiện tại |
+| `npm run benchmark:ocr` | Chạy benchmark OCR với 10 vòng |
+| `npm run benchmark:capture` | Chạy benchmark capture bằng Electron |
+| `npm run test:packaging` | Kiểm tra metadata đóng gói |
+
+### Library, framework và package
+
+`npm ci` cài toàn bộ package bên dưới; không cần cài package JavaScript global.
+
+| Nhóm | Library / framework | Vai trò |
+| --- | --- | --- |
+| Desktop | Electron 34, `electron-store` | Cửa sổ, capture, tray, IPC và settings |
+| Giao diện | React 18, React DOM | UI chính và overlay chọn vùng |
+| OCR | `tesseract.js` 7 | OCR cục bộ trong web worker |
+| Build | Vite 6, các plugin Electron cho Vite | Build renderer, main và preload |
+| Ngôn ngữ | TypeScript 5.7 | Kiểu dữ liệu dùng chung |
+| Chất lượng | ESLint 9, TypeScript ESLint | Lint và kiểm tra lỗi |
+| Đóng gói | `electron-builder`, `rcedit` | Bộ cài Windows NSIS và macOS DMG |
+| Tiện ích | `cross-env`, `concurrently`, `wait-on` | Script phát triển đa nền tảng |
+| Test | Node.js test runner | Không cần test framework riêng |
+
+Không cần cài Tesseract vào máy. Lần OCR đầu tải worker, core và dữ liệu ngôn ngữ đã chọn từ
+Tesseract CDN rồi cache lại.
+
+---
+
+## 3. Cài ứng dụng đã đóng gói
 
 ### Windows
 
-1. Build hoặc lấy tệp `OCR7 Setup 1.2.5.exe` (xem [Tạo bộ cài](#tạo-bộ-cài)).
+1. Build hoặc lấy tệp `OCR7 Setup 1.2.5.exe` (xem [Sử dụng repository](#2-sử-dụng-repository)).
 2. Chạy bộ cài. Ứng dụng được cài theo từng người dùng và tạo shortcut ở Desktop và Start Menu.
 
 Bộ cài chưa được ký số nên Windows SmartScreen có thể cảnh báo. Chọn
@@ -70,7 +187,7 @@ Trên macOS, đóng cửa sổ chỉ đưa OCR7 xuống menu bar. Thoát từ bi
 
 ---
 
-## 2. Hướng dẫn sử dụng phần mềm
+## 4. Hướng dẫn sử dụng phần mềm
 
 ### Bắt đầu nhanh
 
@@ -193,64 +310,23 @@ và xoá thư mục này.
 
 ---
 
-## 3. Hướng dẫn sử dụng repo
-
-### Yêu cầu
-
-- Git
-- Node.js 24.x (phiên bản ghi trong `.nvmrc`)
-- Windows, hoặc Mac Apple Silicon (cần Xcode command line tools để đóng gói cho macOS)
-
-### Lấy mã nguồn
-
-```sh
-git clone https://github.com/thangghm/OCR7.git
-```
-
-```sh
-cd OCR7
-```
-
-### Cài thư viện
-
-```sh
-npm ci
-```
-
-### Chạy ở chế độ phát triển
-
-```sh
-npm run electron:dev
-```
-
-### Chạy kiểm tra
-
-```sh
-npm run check
-```
-
-### Tạo bộ cài
-
-```sh
-npm run build
-```
-
-Kết quả nằm trong `release/`: bộ cài NSIS trên Windows, DMG arm64 trên macOS. Mỗi nền tảng tự build
-bộ cài của mình.
-
-### Nhánh
-
-| Nhánh | Mục đích |
-| --- | --- |
-| `main` | Nhánh mặc định. Mã nguồn Windows và macOS, phiên bản 1.2.5 |
-| `V1.2`, `V1.2-macos` | Nhánh làm việc trước đó, đã được gộp vào `main` |
-
----
-
-## 4. Hướng dẫn cho nhà phát triển
+## 5. Hướng dẫn cho nhà phát triển
 
 ### Cấu trúc dự án
 
+```
+
+```mermaid
+flowchart TB
+    UI[React renderer] <-->|bridge có type| PRE[Preload]
+    PRE <-->|IPC được validate| MAIN[Electron main]
+    UI --> OCR[Tesseract worker]
+    MAIN --> CAP[Desktop capture]
+    MAIN --> NET[API OCR / dịch]
+    MAIN --> STORE[Settings + credential mã hoá]
+    SHARED[Contract + validator dùng chung] --- UI
+    SHARED --- PRE
+    SHARED --- MAIN
 ```
 electron/     tiến trình chính: cửa sổ, capture, IPC, gọi API, lưu model
   services/     APIServiceMain, TranslationServiceMain, ModelRepository...
@@ -330,6 +406,6 @@ hiện trong ứng dụng đã cài.
 
 ---
 
-## Giấy phép
+## 6. Giấy phép
 
 MIT. Xem [LICENSE](LICENSE).

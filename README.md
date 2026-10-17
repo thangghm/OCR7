@@ -1,27 +1,32 @@
 <div align="center">
 
+<img src="imgs/logo.svg" alt="OCR7 logo" width="104">
+
 # OCR7
 
-Capture a screen region, extract the text, edit it, copy it, translate it.
+**Capture a region. Extract text. Edit, copy, and translate.**
 
 **English** · [Tiếng Việt](README.vi.md)
 
-![Version](https://img.shields.io/badge/version-1.2.5-blue)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20(Apple%20Silicon)-lightgrey)
-![License](https://img.shields.io/badge/license-MIT-green)
+[![Version](https://img.shields.io/badge/version-1.2.5-0ea5e9?style=flat-square)](package.json)
+![Node.js](https://img.shields.io/badge/Node.js-24.x-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-34-47848F?style=flat-square&logo=electron&logoColor=white)
+![React](https://img.shields.io/badge/React-18-149ECA?style=flat-square&logo=react&logoColor=white)
+![Platform](https://img.shields.io/badge/Windows_x64_%7C_macOS_arm64-555?style=flat-square)
+[![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 
 </div>
 
 ## Contents
 
-- [Overview](#overview)
-- [1. Install](#1-install)
-- [2. Use the app](#2-use-the-app)
-- [3. Use this repository](#3-use-this-repository)
-- [4. Developer guide](#4-developer-guide)
-- [License](#license)
+- [1. Overview and features](#1-overview-and-features)
+- [2. Use this repository](#2-use-this-repository)
+- [3. Install the packaged app](#3-install-the-packaged-app)
+- [4. Use the app](#4-use-the-app)
+- [5. Developer guide](#5-developer-guide)
+- [6. License](#6-license)
 
-## Overview
+## 1. ✨ Overview and features
 
 OCR7 is a desktop app built with Electron and React. It reads text locally with Tesseract by
 default. Optionally, it sends images to an OCR API or a vision AI model (OpenAI, Gemini, Claude,
@@ -39,13 +44,125 @@ Mistral, DeepSeek and others) with your own API key.
 > **Internet note:** the first Tesseract run downloads language data from a CDN and caches it.
 > API models and online translation always need internet.
 
+### ✨ Highlights
+
+| | Feature | Details |
+| --- | --- | --- |
+| 📸 | Region capture | Select an area on any display, including multi-monitor layouts |
+| 🖼️ | Image upload | Recognize text from an existing image |
+| 🔤 | Local OCR | Tesseract is the default engine; no API key required |
+| 🔌 | OCR providers | Presets plus custom JSON, multipart, binary and polling APIs |
+| ✍️ | Editable results | Raw OCR, user edits and errors stay separate |
+| 🌐 | Translation | MyMemory or a compatible saved API model |
+| 🔐 | Protected secrets | Credentials are encrypted with Electron `safeStorage` |
+| ⛔ | Cancellation | Long-running jobs reject stale results |
+
+```mermaid
+flowchart LR
+    A[📸 Capture region<br/>or upload image] --> B{Choose engine}
+    B -->|Local| C[🔤 Tesseract]
+    B -->|Cloud| D[🔌 API model]
+    C --> E[✍️ Edit result]
+    D --> E
+    E --> F[📋 Copy]
+    E --> G[🌐 Translate]
+```
+
 ---
 
-## 1. Install
+## 2. 🚀 Use this repository
+
+### Prerequisites
+
+| Tool | Version | Purpose |
+| --- | --- | --- |
+| [Git](https://git-scm.com/downloads) | Current | Clone and manage the repository |
+| [Node.js](https://nodejs.org/) | **24.x** | Runtime pinned in [`.nvmrc`](.nvmrc) |
+| npm | Bundled with Node.js | Install packages and run scripts |
+| Windows x64 or macOS Apple Silicon | — | Supported build targets |
+
+Recommended environment setup:
+
+```powershell
+# Windows — reopen the terminal after installing nvm-windows
+winget install CoreyButler.NVMforWindows
+nvm install 24
+nvm use 24
+```
+
+```bash
+# macOS — with Homebrew
+brew install node@24 git
+brew link --force --overwrite node@24
+xcode-select --install  # required only for macOS packaging
+```
+
+Confirm that `node --version` prints `v24.x.x`, then clone, install, and run:
+
+```bash
+git clone https://github.com/thangghm/OCR7.git
+cd OCR7
+npm ci
+npm run electron:dev
+```
+
+> Use `npm ci`, not `npm install`, for a reproducible install from `package-lock.json`.
+
+Before submitting a change, run the complete fast check:
+
+```bash
+npm run check
+```
+
+Build the installer on its target operating system:
+
+```bash
+npm run build
+```
+
+Artifacts are written to `release/`: an NSIS `.exe` on Windows and an arm64 `.dmg` on macOS.
+
+### Commands
+
+| Command | Description |
+| --- | --- |
+| `npm run electron:dev` | Run Vite and Electron in development mode |
+| `npm run lint` | Run ESLint with zero warnings allowed |
+| `npm run typecheck` | Check the renderer and Electron/Vite TypeScript projects |
+| `npm test` | Run mocked, offline tests with Node's test runner |
+| `npm run build:app` | Build all app bundles without creating an installer |
+| `npm run check` | Run lint, typecheck, tests and `build:app` |
+| `npm run build` | Typecheck, bundle and package the current platform |
+| `npm run benchmark:ocr` | Run the OCR benchmark (10 iterations) |
+| `npm run benchmark:capture` | Run the Electron capture benchmark |
+| `npm run test:packaging` | Validate packaging metadata |
+
+### Libraries and frameworks
+
+`npm ci` installs everything below; no JavaScript package needs to be installed globally.
+
+| Area | Package | Role |
+| --- | --- | --- |
+| Desktop | Electron 34, `electron-store` | Windows, capture, tray, IPC and settings |
+| UI | React 18, React DOM | Main interface and capture overlay |
+| OCR | `tesseract.js` 7 | Local OCR in a web worker |
+| Build | Vite 6, Vite Electron plugins | Renderer, main and preload bundles |
+| Language | TypeScript 5.7 | Shared static types |
+| Quality | ESLint 9, TypeScript ESLint | Linting and correctness checks |
+| Packaging | `electron-builder`, `rcedit` | Windows NSIS and macOS DMG artifacts |
+| Utilities | `cross-env`, `concurrently`, `wait-on` | Cross-platform development scripts |
+| Tests | Node.js test runner | Tests without a separate runner dependency |
+
+No local Tesseract installation is needed. The first OCR run downloads its worker, core and selected
+language data from the Tesseract CDN, then caches them.
+
+---
+
+## 3. Install the packaged app
 
 ### Windows
 
-1. Build or obtain `OCR7 Setup 1.2.5.exe` (see [Build an installer](#build-an-installer)).
+1. Build or obtain `OCR7 Setup 1.2.5.exe` (see [Use this repository](#2-use-this-repository)).
 2. Run the installer. It installs per user and creates Desktop and Start Menu shortcuts.
 
 The installer is not code-signed, so Windows SmartScreen may show a warning. Choose
@@ -71,7 +188,7 @@ On macOS, closing the window keeps OCR7 in the menu bar. Quit from the menu bar 
 
 ---
 
-## 2. Use the app
+## 4. Use the app
 
 ### Quick start
 
@@ -194,64 +311,23 @@ app and delete the folder.
 
 ---
 
-## 3. Use this repository
-
-### Requirements
-
-- Git
-- Node.js 24.x (version pinned in `.nvmrc`)
-- Windows, or an Apple Silicon Mac (Xcode command line tools are needed to package for macOS)
-
-### Get the code
-
-```sh
-git clone https://github.com/thangghm/OCR7.git
-```
-
-```sh
-cd OCR7
-```
-
-### Install dependencies
-
-```sh
-npm ci
-```
-
-### Run in development
-
-```sh
-npm run electron:dev
-```
-
-### Run the checks
-
-```sh
-npm run check
-```
-
-### Build an installer
-
-```sh
-npm run build
-```
-
-The output goes to `release/`: the NSIS installer on Windows, the arm64 DMG on macOS. Each platform
-builds its own installer.
-
-### Branches
-
-| Branch | Purpose |
-| --- | --- |
-| `main` | Default branch. Windows and macOS code, version 1.2.5 |
-| `V1.2`, `V1.2-macos` | Earlier working branches, already merged into `main` |
-
----
-
-## 4. Developer guide
+## 5. Developer guide
 
 ### Project layout
 
+```
+
+```mermaid
+flowchart TB
+    UI[React renderer] <-->|typed bridge| PRE[Preload]
+    PRE <-->|validated IPC| MAIN[Electron main]
+    UI --> OCR[Tesseract worker]
+    MAIN --> CAP[Desktop capture]
+    MAIN --> NET[OCR / translation APIs]
+    MAIN --> STORE[Settings + encrypted credentials]
+    SHARED[Shared contracts + validators] --- UI
+    SHARED --- PRE
+    SHARED --- MAIN
 ```
 electron/     main process: windows, capture, IPC, API calls, model storage
   services/     APIServiceMain, TranslationServiceMain, ModelRepository...
@@ -331,6 +407,6 @@ do not appear in the installed app.
 
 ---
 
-## License
+## 6. License
 
 MIT. See [LICENSE](LICENSE).
