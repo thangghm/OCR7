@@ -45,6 +45,20 @@
             background: #0ca64f;
         }
 
+        #message {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* A faded mark in the corner; its size is set in src/toast/main.ts so every pixel cell is whole. */
+        #logo {
+            flex: none;
+            display: block;
+            margin-left: auto;
+            opacity: 0.22;
+        }
+
         #toast.warning::before {
             background: #f59e0b;
         }
@@ -80,7 +94,10 @@
 </head>
 
 <body>
-    <div id="toast" role="status"></div>
+    <div id="toast" role="status">
+        <span id="message"></span>
+        <img id="logo" src="/src/assets/logo-wide.svg" alt="" draggable="false" />
+    </div>
     <script type="module" src="/src/toast/main.ts"></script>
 </body>
 

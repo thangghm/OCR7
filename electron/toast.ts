@@ -4,7 +4,7 @@ import { toastQuery } from '../shared/toast'
 import type { ToastPayload } from '../shared/toast'
 import { guardNavigation } from './navigationGuard'
 
-const WIDTH = 280
+const WIDTH = 330
 const HEIGHT = 44
 const MARGIN = 16
 const VISIBLE_MS = 2200
