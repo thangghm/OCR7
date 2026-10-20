@@ -9,6 +9,7 @@ import type {
     AppSettings,
     CaptureSelection,
     ElectronAPI,
+    HotkeyStatus,
     IPCResult,
     TranslateRequest,
     TranslateResult,
@@ -79,6 +80,12 @@ const electronApi: ElectronAPI = {
     translate: {
         call: (request: TranslateRequest) => invoke<TranslateResult>('translate:call', request),
         cancel: (jobId: string) => ipcRenderer.send('translate:cancel', jobId),
+    },
+
+    hotkey: {
+        getStatus: () => invoke<HotkeyStatus>('hotkey:getStatus'),
+        set: (accelerator: string) => invoke<HotkeyStatus>('hotkey:set', accelerator),
+        setSuspended: (suspended: boolean) => ipcRenderer.send('hotkey:setSuspended', suspended),
     },
 
     closeAfterCopy: () => ipcRenderer.send('window:closeAfterCopy'),

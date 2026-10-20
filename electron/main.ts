@@ -5,7 +5,7 @@
  * and sets up IPC handlers for communication with the Renderer process.
  */
 
-import { app, BrowserWindow, ipcMain, desktopCapturer, screen, Tray, Menu, safeStorage, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, ipcMain, desktopCapturer, globalShortcut, screen, Tray, Menu, safeStorage, shell, systemPreferences } from 'electron'
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,6 +14,7 @@ import type { AppSettings, CaptureSelection } from '../shared/contracts'
 import { DEFAULT_SETTINGS, normalizeSettings } from '../shared/settings'
 import { findCaptureSourceByDisplayId, mapDipSelectionToThumbnail } from '../shared/captureGeometry'
 import { registerAppIpc } from './ipc/registerAppIpc'
+import { HotkeyManager } from './services/HotkeyManager'
 import { guardNavigation } from './navigationGuard'
 import { apiServiceMain } from './services/APIServiceMain'
 import { APIRequestRegistry } from './services/APIRequestRegistry'
@@ -36,6 +37,7 @@ let mainWindow: BrowserWindow | null = null
 let overlayWindows: BrowserWindow[] = []
 const intentionallyClosingOverlays = new Set<BrowserWindow>()
 let tray: Tray | null = null
+let hotkeyManager: HotkeyManager | null = null
 let isQuitting = false
 const apiRequests = new APIRequestRegistry()
 const captureSessions = new CaptureSessionController()
@@ -116,7 +118,9 @@ function createWindow(): void {
         webPreferences: {
             preload: preloadPath,
             nodeIntegration: false, // Security: Keep disabled
-            contextIsolation: true  // Security: Keep enabled
+            contextIsolation: true, // Security: Keep enabled
+            // OCR keeps running in this renderer while the window sits hidden in the tray.
+            backgroundThrottling: false,
         },
     })
 
@@ -284,7 +288,7 @@ function createOverlayWindows(sessionId: string): void {
             if (!intentional
                 && overlayWindows.length === 0
                 && captureSessions.cancel(sessionId)) {
-                mainWindow?.show()
+                showMainWindowAfterCapture()
             }
         })
 
@@ -323,8 +327,19 @@ function hasScreenCapturePermission(): boolean {
     return false
 }
 
-function startCapture(): void {
+/** Whether the main window comes back after the current capture; false when it was hidden in the tray. */
+let restoreMainWindowAfterCapture = true
+
+/** Capture results always reach the renderer, but the window only reappears if it was open before. */
+function showMainWindowAfterCapture(force = false): void {
+    if (force || restoreMainWindowAfterCapture) mainWindow?.show()
+}
+
+function startCapture(options: { restoreMainWindow: boolean } = { restoreMainWindow: true }): void {
+    restoreMainWindowAfterCapture = options.restoreMainWindow
     if (!hasScreenCapturePermission()) {
+        // A hidden window cannot show the message, so it has to come forward.
+        showMainWindowAfterCapture(true)
         mainWindow?.webContents.send(
             'capture:error',
             'Allow OCR7 in System Settings → Privacy & Security → Screen Recording, then reopen OCR7',
@@ -339,7 +354,7 @@ function startCapture(): void {
         } catch {
             captureSessions.cancel(activeSessionId)
             closeAllOverlays()
-            mainWindow?.show()
+            showMainWindowAfterCapture(true)
             mainWindow?.webContents.send('capture:error', 'Screen capture could not be started')
         }
     })
@@ -350,7 +365,7 @@ function cancelCapture(sessionId: string): void {
     if (!captureSessions.cancel(sessionId)) return
     console.log('[Main] cancelCapture: Session cancelled', { sessionId })
     closeAllOverlays()
-    mainWindow?.show()
+    showMainWindowAfterCapture()
 }
 
 async function captureRegion(selection: CaptureSelection): Promise<void> {
@@ -389,7 +404,7 @@ async function captureRegion(selection: CaptureSelection): Promise<void> {
         }
 
         if (!captureSessions.complete(selection.sessionId)) return
-        mainWindow?.show()
+        showMainWindowAfterCapture()
         mainWindow?.webContents.send('capture:complete', croppedImage.toDataURL())
         console.log('[Main] captureRegion: Capture completed', {
             sessionId: selection.sessionId,
@@ -405,9 +420,17 @@ async function captureRegion(selection: CaptureSelection): Promise<void> {
             displayId: selection.displayId,
             durationMs: Date.now() - startedAt,
         })
-        mainWindow?.show()
+        showMainWindowAfterCapture(true)
         mainWindow?.webContents.send('capture:error', 'Screen capture failed')
     }
+}
+
+/** The global shortcut: capture without opening the window when OCR7 sits in the tray. */
+function captureFromHotkey(): void {
+    if (!mainWindow || mainWindow.isDestroyed()) return
+    const windowVisible = mainWindow.isVisible() && !mainWindow.isMinimized()
+    console.log('[Main] captureFromHotkey: Triggered', { windowVisible })
+    startCapture({ restoreMainWindow: windowVisible })
 }
 
 function applyStartWithSystem(value?: boolean): void {
@@ -478,6 +501,10 @@ app.on('activate', () => {
     }
 })
 
+app.on('will-quit', () => {
+    hotkeyManager?.dispose()
+})
+
 app.on('before-quit', () => {
     console.log('[Main] before-quit: Allowing real quit')
     isQuitting = true
@@ -491,6 +518,17 @@ app.whenReady().then(() => {
     app.setName('OCR7')
     applyStartWithSystem()
     const modelRepository = createModelRepository()
+    const hotkeys = new HotkeyManager({
+        shortcuts: globalShortcut,
+        platform: process.platform,
+        onTrigger: captureFromHotkey,
+    })
+    hotkeyManager = hotkeys
+    const savedHotkey = normalizeSettings(store.store).captureHotkey
+    const hotkeyStatus = hotkeys.init(savedHotkey)
+    if (savedHotkey && !hotkeyStatus.registered) {
+        console.warn('[Main] Hotkey could not be registered; it may be used by another application')
+    }
     registerAppIpc({
         ipcMain,
         getMainWindow: () => mainWindow,
@@ -498,7 +536,7 @@ app.whenReady().then(() => {
         minimizeMainWindow: () => mainWindow?.minimize(),
         toggleMainWindowSize,
         hideMainWindow: () => mainWindow?.hide(),
-        startCapture,
+        startCapture: () => startCapture(),
         cancelCapture,
         captureRegion,
         closeAfterCopy: () => {
@@ -511,6 +549,7 @@ app.whenReady().then(() => {
                 return store.store
             },
         },
+        hotkeys,
         models: modelRepository,
         apiRequests,
         apiService: apiServiceMain,

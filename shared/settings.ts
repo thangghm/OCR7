@@ -1,4 +1,5 @@
 import type { AppSettings } from './contracts.ts'
+import { DEFAULT_CAPTURE_HOTKEY, isStoredHotkeyValue } from './hotkey.ts'
 import { DEFAULT_OCR_LANGUAGES, parseOcrLanguages } from './ocrLanguages.ts'
 import { getTranslationLanguage } from './translation.ts'
 
@@ -13,6 +14,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     autoCleanup: false,
     historyEnabled: false,
     ocrLanguages: [...DEFAULT_OCR_LANGUAGES],
+    captureHotkey: DEFAULT_CAPTURE_HOTKEY,
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -50,5 +52,6 @@ export function normalizeSettings(raw: unknown): AppSettings {
         autoCleanup: bool(stored.autoCleanup, defaults.autoCleanup),
         historyEnabled: bool(stored.historyEnabled, defaults.historyEnabled),
         ocrLanguages: parseOcrLanguages(stored.ocrLanguages) ?? [...defaults.ocrLanguages],
+        captureHotkey: isStoredHotkeyValue(stored.captureHotkey) ? stored.captureHotkey : defaults.captureHotkey,
     }
 }

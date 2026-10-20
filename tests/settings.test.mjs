@@ -19,6 +19,7 @@ test('a store written by an older version keeps its values and gains the new def
         autoCleanup: false,
         historyEnabled: false,
         ocrLanguages: ['eng'],
+        captureHotkey: 'CommandOrControl+Alt+Shift+C',
     })
 })
 
@@ -30,7 +31,9 @@ test('malformed stored settings fall back per key without discarding valid ones'
         translateTargetLanguage: 'zz-not-a-language',
         translateModelId: 'not-a-model-id',
         ocrLanguages: ['eng', 'eng'],
+        captureHotkey: 'Ctrl+Nope',
     })
+    assert.equal(result.captureHotkey, DEFAULT_SETTINGS.captureHotkey)
     assert.equal(result.ocrQuality, DEFAULT_SETTINGS.ocrQuality)
     assert.equal(result.closeAfterCopy, false)
     assert.equal(result.autoCopy, true)
@@ -59,4 +62,6 @@ test('new settings are validated before they reach the store', () => {
     assert.throws(() => validateSettingUpdate('ocrLanguages', ['vie', 'eng', 'kor', 'jpn']), ContractValidationError)
     assert.throws(() => validateSettingUpdate('ocrLanguages', ['klingon']), ContractValidationError)
     assert.throws(() => validateSettingUpdate('unknownKey', true), ContractValidationError)
+    // The shortcut is only written after the OS accepted it, so the generic channel refuses it.
+    assert.throws(() => validateSettingUpdate('captureHotkey', 'CommandOrControl+Alt+Shift+K'), ContractValidationError)
 })

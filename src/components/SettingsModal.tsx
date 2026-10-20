@@ -33,6 +33,7 @@ import {
     TRANSLATION_LANGUAGES,
 } from '../../shared/translation'
 import type { AppSettings, TranslateEngine } from '../../shared/contracts'
+import { HotkeyField } from './HotkeyField'
 import './SettingsModal.css'
 
 interface SettingsModalProps {
@@ -789,6 +790,7 @@ export function SettingsModal({
                             <span className="slider"></span>
                         </label>
                     </div>
+                    <HotkeyField />
                 </div>
 
                 {/* Translation Section */}

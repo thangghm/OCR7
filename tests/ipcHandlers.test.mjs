@@ -27,7 +27,7 @@ const event = (id, frameId = 1) => ({
 
 function setup() {
     const ipcMain = new FakeIpcMain()
-    const calls = { settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0, translate: 0, cancelled: [], translateModel: null }
+    const calls = { hotkeySet: [], suspended: [], settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0, translate: 0, cancelled: [], translateModel: null }
     const mainWindow = { webContents: webContents(10) }
     const overlay = { webContents: webContents(20) }
     const options = {
@@ -47,6 +47,14 @@ function setup() {
                 calls.settingWrites++
                 return { ocrQuality: 'fast', closeAfterCopy: false, startWithSystem: false }
             },
+        },
+        hotkeys: {
+            getStatus: () => ({ accelerator: '', registered: false }),
+            set: accelerator => {
+                calls.hotkeySet.push(accelerator)
+                return { accelerator, registered: true }
+            },
+            setSuspended: suspended => { calls.suspended.push(suspended) },
         },
         models: {
             list: () => [],
@@ -193,5 +201,34 @@ test('translate channels reject the overlay sender and translate:cancel validate
     assert.deepEqual(calls.cancelled, [])
     cancel(event(10), 'tr_1')
     assert.deepEqual(calls.cancelled, ['tr_1'])
+    dispose()
+})
+
+test('hotkey channels validate input, check the sender, and only save accepted shortcuts', async () => {
+    const { ipcMain, calls, dispose } = setup()
+    assert.deepEqual(await ipcMain.handlers.get('hotkey:set')(event(10), 42), {
+        ok: false,
+        error: { code: 'INVALID_REQUEST', message: 'Shortcut must be text' },
+    })
+    assert.equal(calls.hotkeySet.length, 0)
+
+    const forbidden = await ipcMain.handlers.get('hotkey:set')(event(20), 'CommandOrControl+Alt+Shift+K')
+    assert.equal(forbidden.ok, false)
+    assert.equal(forbidden.error.code, 'FORBIDDEN')
+    assert.equal(calls.hotkeySet.length, 0)
+
+    const saved = await ipcMain.handlers.get('hotkey:set')(event(10), 'CommandOrControl+Alt+Shift+K')
+    assert.deepEqual(saved, { ok: true, value: { accelerator: 'CommandOrControl+Alt+Shift+K', registered: true } })
+    assert.equal(calls.settingWrites, 1)
+
+    // The generic settings channel must not be able to store a shortcut the OS never accepted.
+    const direct = await ipcMain.handlers.get('settings:set')(event(10), 'captureHotkey', 'CommandOrControl+Alt+Shift+K')
+    assert.equal(direct.ok, false)
+    assert.equal(calls.settingWrites, 1)
+
+    ipcMain.listeners.get('hotkey:setSuspended')(event(10), 'yes')
+    ipcMain.listeners.get('hotkey:setSuspended')(event(20), true)
+    ipcMain.listeners.get('hotkey:setSuspended')(event(10), true)
+    assert.deepEqual(calls.suspended, [true])
     dispose()
 })

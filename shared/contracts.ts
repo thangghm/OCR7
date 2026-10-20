@@ -20,6 +20,7 @@ export type AppErrorCode =
     | 'PROVIDER_ERROR'
     | 'RESPONSE_INVALID'
     | 'LIMIT_EXCEEDED'
+    | 'HOTKEY_IN_USE'
     | 'INTERNAL_ERROR'
 
 export interface AppError {
@@ -55,11 +56,20 @@ export interface AppSettings {
     historyEnabled: boolean
     /** One to three OCR language codes, in priority order. */
     ocrLanguages: string[]
+    /** Global capture shortcut in Electron accelerator syntax; empty when turned off. Changed only through the hotkey channel. */
+    captureHotkey: string
+}
+
+export interface HotkeyStatus {
+    /** The shortcut the user chose ('' = off). */
+    accelerator: string
+    /** False when another application owns the shortcut or delivery is paused. */
+    registered: boolean
 }
 
 export type AppSettingKey = keyof AppSettings
 /** Keys the renderer may write through the generic settings channel. */
-export type WritableSettingKey = AppSettingKey
+export type WritableSettingKey = Exclude<AppSettingKey, 'captureHotkey'>
 
 export type AuthorizationType = 'Bearer' | 'Basic' | 'API-Key' | 'None'
 export type BasicValueEncoding = 'raw' | 'base64'
@@ -272,6 +282,12 @@ export interface ElectronAPI {
     translate: {
         call: (request: TranslateRequest) => Promise<TranslateResult>
         cancel: (jobId: string) => void
+    }
+    hotkey: {
+        getStatus: () => Promise<HotkeyStatus>
+        set: (accelerator: string) => Promise<HotkeyStatus>
+        /** Pauses the global shortcut while a new combination is recorded. */
+        setSuspended: (suspended: boolean) => void
     }
     closeAfterCopy: () => void
 }
