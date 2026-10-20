@@ -117,6 +117,19 @@ function App() {
         if (replaced?.engine === 'api') window.electron.api.cancel(replaced.id)
         if (replaced?.engine === 'tesseract') void ocrService.terminate()
         console.log('[App] processImageWithOCR: Job started', { jobId: job.id, engine })
+        let recognizedText = ''
+
+        // Copying goes through the main process so it also works while the window is hidden in the tray.
+        const copyWhenEnabled = async (text: string) => {
+            try {
+                const settings = await window.electron.settings.get()
+                // A newer capture may have started while the setting was being read.
+                if (!settings.autoCopy || !jobs.isCurrent(job.id)) return
+                await window.electron.clipboard.autoCopy(text)
+            } catch {
+                console.warn('[App] processImageWithOCR: Auto-copy failed')
+            }
+        }
 
         try {
             setIsProcessing(true)
@@ -143,6 +156,7 @@ function App() {
                 }
 
                 console.log('[App] processImageWithOCR: API Complete')
+                recognizedText = result.text
                 setTextState(completeOCRResult(result.text))
 
             } else {
@@ -158,6 +172,7 @@ function App() {
                 if (!jobs.isCurrent(job.id)) return
 
                 console.log('[App] processImageWithOCR: Complete, confidence:', result.confidence)
+                recognizedText = result.text
                 setTextState(completeOCRResult(result.text))
             }
 
@@ -166,6 +181,7 @@ function App() {
             setIsProcessing(false)
             setProgress(100)
             setStatusText('')
+            void copyWhenEnabled(recognizedText)
 
         } catch (error) {
             if (!jobs.isCurrent(job.id)) return
@@ -176,6 +192,7 @@ function App() {
                 setTextState(beginOCRResult())
             } else {
                 setTextState(failOCRResult(message))
+                window.electron?.notify?.ocrFailed()
             }
             setIsProcessing(false)
             setProgress(0)

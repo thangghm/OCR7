@@ -4,12 +4,13 @@ import type {
     IpcMainEvent,
     IpcMainInvokeEvent,
 } from 'electron'
-import type { AppSettings, CaptureSelection, HotkeyStatus, IPCResult } from '../../shared/contracts.ts'
+import type { AppSettings, AutoCopyResult, CaptureSelection, HotkeyStatus, IPCResult } from '../../shared/contracts.ts'
 import { err, ok } from '../../shared/contracts.ts'
 import {
     ContractValidationError,
     validateCaptureRegion,
     validateCaptureSessionId,
+    validateClipboardText,
     validateImageData,
     validateJobId,
     validateModelId,
@@ -48,6 +49,8 @@ interface RegisterAppIpcOptions {
     captureRegion: (selection: CaptureSelection) => Promise<void>
     closeAfterCopy: () => void
     settings: SettingsAccess
+    autoCopy: (text: string) => AutoCopyResult
+    notifyOcrFailed: () => void
     hotkeys: HotkeyAccess
     models: ModelRepository
     apiRequests: APIRequestRegistry
@@ -140,6 +143,9 @@ export function registerAppIpc(options: RegisterAppIpcOptions): HandlerDisposer 
         const settings = options.settings.set(update.key, update.value)
         return settings
     })
+
+    handle('clipboard:autoCopy', 'main', (_event, text) => options.autoCopy(validateClipboardText(text)))
+    on('notify:ocrFailed', 'main', () => options.notifyOcrFailed())
 
     handle('hotkey:getStatus', 'main', () => options.hotkeys.getStatus())
     handle('hotkey:set', 'main', (_event, accelerator) => {

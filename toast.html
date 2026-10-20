@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OCR7 - Notice</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: transparent;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            user-select: none;
+        }
+
+        #toast {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            height: 100%;
+            padding: 0 14px;
+            border-radius: 8px;
+            background: #2c2c2c;
+            color: #fff;
+            font-size: 13px;
+            white-space: nowrap;
+            opacity: 0;
+            animation: toast-in 160ms ease-out forwards, toast-out 220ms ease-in 1900ms forwards;
+        }
+
+        #toast::before {
+            content: '';
+            flex: none;
+            width: 8px;
+            height: 8px;
+            background: #0ca64f;
+        }
+
+        #toast.warning::before {
+            background: #f59e0b;
+        }
+
+        #toast.error::before {
+            background: #ef4444;
+        }
+
+        @keyframes toast-in {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes toast-out {
+            to {
+                opacity: 0;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #toast {
+                animation: toast-in 1ms forwards, toast-out 1ms 1900ms forwards;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="toast" role="status"></div>
+    <script type="module" src="/src/toast/main.ts"></script>
+</body>
+
+</html>

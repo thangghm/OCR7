@@ -8,6 +8,7 @@ import type {
     AppErrorCode,
     AppSettings,
     CaptureSelection,
+    AutoCopyResult,
     ElectronAPI,
     HotkeyStatus,
     IPCResult,
@@ -86,6 +87,14 @@ const electronApi: ElectronAPI = {
         getStatus: () => invoke<HotkeyStatus>('hotkey:getStatus'),
         set: (accelerator: string) => invoke<HotkeyStatus>('hotkey:set', accelerator),
         setSuspended: (suspended: boolean) => ipcRenderer.send('hotkey:setSuspended', suspended),
+    },
+
+    clipboard: {
+        autoCopy: (text: string) => invoke<AutoCopyResult>('clipboard:autoCopy', text),
+    },
+
+    notify: {
+        ocrFailed: () => ipcRenderer.send('notify:ocrFailed'),
     },
 
     closeAfterCopy: () => ipcRenderer.send('window:closeAfterCopy'),

@@ -36,6 +36,8 @@ import type { AppSettings, TranslateEngine } from '../../shared/contracts'
 import { HotkeyField } from './HotkeyField'
 import './SettingsModal.css'
 
+type GeneralToggleKey = 'closeAfterCopy' | 'startWithSystem' | 'autoCopy'
+
 interface SettingsModalProps {
     isOpen: boolean
     onClose: () => void
@@ -198,8 +200,11 @@ export function SettingsModal({
     const [translateModelId, setTranslateModelId] = useState('')
 
     // General settings
-    const [closeAfterCopy, setCloseAfterCopy] = useState(false)
-    const [startWithSystem, setStartWithSystem] = useState(false)
+    const [toggles, setToggles] = useState<Record<GeneralToggleKey, boolean>>({
+        closeAfterCopy: false,
+        startWithSystem: false,
+        autoCopy: false,
+    })
     const [isLoadingSettings, setIsLoadingSettings] = useState(false)
 
     // Editable parsed fields
@@ -243,8 +248,11 @@ export function SettingsModal({
             setIsLoadingSettings(true)
             const settings = await window.electron?.settings?.get()
             if (settings) {
-                setCloseAfterCopy(settings.closeAfterCopy)
-                setStartWithSystem(settings.startWithSystem)
+                setToggles({
+                    closeAfterCopy: settings.closeAfterCopy,
+                    startWithSystem: settings.startWithSystem,
+                    autoCopy: settings.autoCopy,
+                })
                 setTranslateLanguage(settings.translateTargetLanguage)
                 setTranslateEngine(settings.translateEngine)
                 setTranslateModelId(settings.translateModelId)
@@ -258,17 +266,15 @@ export function SettingsModal({
         }
     }
 
-    const handleToggleSetting = async (key: 'closeAfterCopy' | 'startWithSystem', value: boolean) => {
-        const previous = key === 'closeAfterCopy' ? closeAfterCopy : startWithSystem
+    const handleToggleSetting = async (key: GeneralToggleKey, value: boolean) => {
+        const previous = toggles[key]
         try {
             setFeedback(null)
-            if (key === 'closeAfterCopy') setCloseAfterCopy(value)
-            if (key === 'startWithSystem') setStartWithSystem(value)
+            setToggles(current => ({ ...current, [key]: value }))
             await window.electron?.settings?.set(key, value)
             console.log('[SettingsModal] Setting updated:', key, '=', value)
         } catch (error) {
-            if (key === 'closeAfterCopy') setCloseAfterCopy(previous)
-            if (key === 'startWithSystem') setStartWithSystem(previous)
+            setToggles(current => ({ ...current, [key]: previous }))
             console.warn('[SettingsModal] Failed to update setting')
             setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to update setting' })
         }
@@ -768,7 +774,7 @@ export function SettingsModal({
                         <label className="toggle-switch">
                             <input
                                 type="checkbox"
-                                checked={startWithSystem}
+                                checked={toggles.startWithSystem}
                                 onChange={(e) => handleToggleSetting('startWithSystem', e.target.checked)}
                                 disabled={isLoadingSettings}
                             />
@@ -783,8 +789,25 @@ export function SettingsModal({
                         <label className="toggle-switch">
                             <input
                                 type="checkbox"
-                                checked={closeAfterCopy}
+                                checked={toggles.closeAfterCopy}
                                 onChange={(e) => handleToggleSetting('closeAfterCopy', e.target.checked)}
+                                disabled={isLoadingSettings}
+                            />
+                            <span className="slider"></span>
+                        </label>
+                    </div>
+                    <div className="settings-row">
+                        <span className="settings-row-text">
+                            <span className="label">Copy text automatically</span>
+                            <span className="settings-row-hint">
+                                Copy the result as soon as it is ready. A small notice appears in the corner when OCR7 is hidden
+                            </span>
+                        </span>
+                        <label className="toggle-switch">
+                            <input
+                                type="checkbox"
+                                checked={toggles.autoCopy}
+                                onChange={(e) => handleToggleSetting('autoCopy', e.target.checked)}
                                 disabled={isLoadingSettings}
                             />
                             <span className="slider"></span>

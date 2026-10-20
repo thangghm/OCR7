@@ -60,6 +60,12 @@ export interface AppSettings {
     captureHotkey: string
 }
 
+export interface AutoCopyResult {
+    /** False when the text was blank, so the clipboard was left alone. */
+    copied: boolean
+    length: number
+}
+
 export interface HotkeyStatus {
     /** The shortcut the user chose ('' = off). */
     accelerator: string
@@ -288,6 +294,14 @@ export interface ElectronAPI {
         set: (accelerator: string) => Promise<HotkeyStatus>
         /** Pauses the global shortcut while a new combination is recorded. */
         setSuspended: (suspended: boolean) => void
+    }
+    clipboard: {
+        /** Copies recognized text from the main process, which works while the window is hidden. */
+        autoCopy: (text: string) => Promise<AutoCopyResult>
+    }
+    notify: {
+        /** Lets a hidden OCR7 tell the user that recognition failed. */
+        ocrFailed: () => void
     }
     closeAfterCopy: () => void
 }

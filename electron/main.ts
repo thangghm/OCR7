@@ -5,7 +5,7 @@
  * and sets up IPC handlers for communication with the Renderer process.
  */
 
-import { app, BrowserWindow, ipcMain, desktopCapturer, globalShortcut, screen, Tray, Menu, safeStorage, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, desktopCapturer, globalShortcut, screen, Tray, Menu, safeStorage, shell, systemPreferences } from 'electron'
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,6 +15,9 @@ import { DEFAULT_SETTINGS, normalizeSettings } from '../shared/settings'
 import { findCaptureSourceByDisplayId, mapDipSelectionToThumbnail } from '../shared/captureGeometry'
 import { registerAppIpc } from './ipc/registerAppIpc'
 import { HotkeyManager } from './services/HotkeyManager'
+import { createToaster } from './toast'
+import type { Toaster } from './toast'
+import type { ToastKind } from '../shared/toast'
 import { guardNavigation } from './navigationGuard'
 import { apiServiceMain } from './services/APIServiceMain'
 import { APIRequestRegistry } from './services/APIRequestRegistry'
@@ -38,6 +41,7 @@ let overlayWindows: BrowserWindow[] = []
 const intentionallyClosingOverlays = new Set<BrowserWindow>()
 let tray: Tray | null = null
 let hotkeyManager: HotkeyManager | null = null
+let toaster: Toaster | null = null
 let isQuitting = false
 const apiRequests = new APIRequestRegistry()
 const captureSessions = new CaptureSessionController()
@@ -331,18 +335,46 @@ function hasScreenCapturePermission(): boolean {
 let restoreMainWindowAfterCapture = true
 
 /** Capture results always reach the renderer, but the window only reappears if it was open before. */
-function showMainWindowAfterCapture(force = false): void {
-    if (force || restoreMainWindowAfterCapture) mainWindow?.show()
+function showMainWindowAfterCapture(): void {
+    if (restoreMainWindowAfterCapture) mainWindow?.show()
+}
+
+function isMainWindowVisible(): boolean {
+    return !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized()
+}
+
+function showToast(kind: ToastKind, count?: number): void {
+    toaster?.show({ kind, count })
+}
+
+/** The window shows capture problems when it was open; a hidden OCR7 uses a corner notice instead. */
+function reportCaptureProblem(message: string, toastKind: ToastKind): void {
+    if (restoreMainWindowAfterCapture) {
+        mainWindow?.show()
+        mainWindow?.webContents.send('capture:error', message)
+        return
+    }
+    showToast(toastKind)
+}
+
+/** Copies recognized text; while OCR7 is hidden the corner notice is the only sign that it worked. */
+function autoCopyText(text: string): { copied: boolean; length: number } {
+    const hidden = !isMainWindowVisible()
+    if (!text.trim()) {
+        if (hidden) showToast('empty')
+        return { copied: false, length: 0 }
+    }
+    clipboard.writeText(text)
+    if (hidden) showToast('copied', text.length)
+    return { copied: true, length: text.length }
 }
 
 function startCapture(options: { restoreMainWindow: boolean } = { restoreMainWindow: true }): void {
     restoreMainWindowAfterCapture = options.restoreMainWindow
     if (!hasScreenCapturePermission()) {
-        // A hidden window cannot show the message, so it has to come forward.
-        showMainWindowAfterCapture(true)
-        mainWindow?.webContents.send(
-            'capture:error',
+        reportCaptureProblem(
             'Allow OCR7 in System Settings → Privacy & Security → Screen Recording, then reopen OCR7',
+            'permission',
         )
         return
     }
@@ -354,8 +386,7 @@ function startCapture(options: { restoreMainWindow: boolean } = { restoreMainWin
         } catch {
             captureSessions.cancel(activeSessionId)
             closeAllOverlays()
-            showMainWindowAfterCapture(true)
-            mainWindow?.webContents.send('capture:error', 'Screen capture could not be started')
+            reportCaptureProblem('Screen capture could not be started', 'capture-failed')
         }
     })
     console.log('[Main] startCapture: Session started', { sessionId })
@@ -420,8 +451,7 @@ async function captureRegion(selection: CaptureSelection): Promise<void> {
             displayId: selection.displayId,
             durationMs: Date.now() - startedAt,
         })
-        showMainWindowAfterCapture(true)
-        mainWindow?.webContents.send('capture:error', 'Screen capture failed')
+        reportCaptureProblem('Screen capture failed', 'capture-failed')
     }
 }
 
@@ -503,6 +533,7 @@ app.on('activate', () => {
 
 app.on('will-quit', () => {
     hotkeyManager?.dispose()
+    toaster?.dispose()
 })
 
 app.on('before-quit', () => {
@@ -518,6 +549,7 @@ app.whenReady().then(() => {
     app.setName('OCR7')
     applyStartWithSystem()
     const modelRepository = createModelRepository()
+    toaster = createToaster({ isMac, devServerUrl: VITE_DEV_SERVER_URL, distPath: process.env.DIST! })
     const hotkeys = new HotkeyManager({
         shortcuts: globalShortcut,
         platform: process.platform,
@@ -548,6 +580,10 @@ app.whenReady().then(() => {
                 store.set(key, value)
                 return store.store
             },
+        },
+        autoCopy: autoCopyText,
+        notifyOcrFailed: () => {
+            if (!isMainWindowVisible()) showToast('ocr-failed')
         },
         hotkeys,
         models: modelRepository,
