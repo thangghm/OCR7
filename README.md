@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="imgs/logo.svg" alt="OCR7 logo" width="104">
+<img src="imgs/logo-wide.svg" alt="OCR7 logo" width="256">
 
 # OCR7
 

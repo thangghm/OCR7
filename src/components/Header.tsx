@@ -7,8 +7,30 @@
  * - Window control buttons (Settings, Expand, Minimize, Maximize, Close)
  */
 
-import logo from '../assets/logo.png'
+import { useEffect, useState } from 'react'
+import logo from '../assets/logo-wide.svg'
 import './Header.css'
+
+// The logo is a 19x4 grid of pixel-art cells. Each cell is sized to a whole number of device
+// pixels (about 3.6 CSS px) so the letters never get uneven cells on any display scale.
+const LOGO_COLS = 19
+const LOGO_ROWS = 4
+const LOGO_CELL_CSS_PX = 3.6
+
+function useLogoCellSize(): number {
+    const [dpr, setDpr] = useState(() => window.devicePixelRatio || 1)
+
+    useEffect(() => {
+        // Re-evaluate when the window moves to a display with a different scale.
+        const query = window.matchMedia(`(resolution: ${dpr}dppx)`)
+        const onChange = () => setDpr(window.devicePixelRatio || 1)
+        query.addEventListener('change', onChange)
+        return () => query.removeEventListener('change', onChange)
+    }, [dpr])
+
+    const devicePixelsPerCell = Math.max(1, Math.floor(LOGO_CELL_CSS_PX * dpr))
+    return devicePixelsPerCell / dpr
+}
 
 interface HeaderProps {
     onSettingsClick?: () => void
@@ -19,6 +41,7 @@ interface HeaderProps {
 const usesNativeWindowControls = window.electron?.platform === 'darwin'
 
 export function Header({ onSettingsClick, isSettingsOpen }: HeaderProps) {
+    const logoCell = useLogoCellSize()
     console.log('[Header] Rendering Header component')
 
     const handleMinimize = () => {
@@ -39,7 +62,12 @@ export function Header({ onSettingsClick, isSettingsOpen }: HeaderProps) {
     return (
         <header className={`header ${usesNativeWindowControls ? 'header-native-controls' : ''}`}>
             <div className="header-left">
-                <img src={logo} alt="OCR7" className="header-logo" />
+                <img
+                    src={logo}
+                    alt="OCR7"
+                    className="header-logo"
+                    style={{ width: LOGO_COLS * logoCell, height: LOGO_ROWS * logoCell }}
+                />
                 {/* <span className="header-title">OCR Seven</span> */}
             </div>
 

@@ -1,17 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- macOS app icon source: the icon-01.svg artwork on a rounded square with the standard macOS margin. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs>
-    <style>
-      .st0 { fill: #fff; }
-      .st1 { fill: #00a651; }
-    </style>
-  </defs>
-  <rect x="100" y="100" width="824" height="824" rx="185" ry="185"/>
-  <g transform="translate(100 100) scale(1.648)">
-    <path class="st0" d="M84.2,190.3h26.2v23.9h-26.2v-23.9ZM110.4,190.3h26.2v23.9h-26.2v-23.9ZM136.5,190.3h26.2v23.9h-26.2v-23.9ZM136.5,214.2h26.2v23.9h-26.2v-23.9ZM136.5,238.1h26.2v23.9h-26.2v-23.9ZM136.5,262.1h26.2v23.9h-26.2v-23.9ZM136.5,286h26.2v23.9h-26.2v-23.9ZM110.4,286h26.2v23.9h-26.2v-23.9ZM84.2,286h26.2v23.9h-26.2v-23.9ZM84.2,262.1h26.2v23.9h-26.2v-23.9ZM84.2,238.1h26.2v23.9h-26.2v-23.9ZM84.2,214.2h26.2v23.9h-26.2v-23.9Z"/>
-    <path class="st0" d="M203.4,190.3h26.2v23.9h-26.2v-23.9ZM177.2,190.3h26.2v23.9h-26.2v-23.9ZM177.2,214.2h26.2v23.9h-26.2v-23.9ZM177.2,238.1h26.2v23.9h-26.2v-23.9ZM177.2,262.1h26.2v23.9h-26.2v-23.9ZM177.2,286h26.2v23.9h-26.2v-23.9ZM203.4,286h26.2v23.9h-26.2v-23.9Z"/>
-    <path class="st0" d="M244.1,286h26.2v23.9h-26.2v-23.9ZM244.1,262.1h26.2v23.9h-26.2v-23.9ZM244.1,238.1h26.2v23.9h-26.2v-23.9ZM244.1,214.2h26.2v23.9h-26.2v-23.9ZM244.1,190.3h26.2v23.9h-26.2v-23.9ZM270.3,190.3h26.2v23.9h-26.2v-23.9ZM296.4,190.3h26.2v23.9h-26.2v-23.9ZM296.4,214.2h26.2v23.9h-26.2v-23.9ZM270.3,238.1h26.2v23.9h-26.2v-23.9ZM296.4,262.1h26.2v23.9h-26.2v-23.9ZM296.4,286h26.2v23.9h-26.2v-23.9Z"/>
-    <path class="st1" d="M337.1,190.3h26.2v23.9h-26.2v-23.9ZM363.3,190.3h26.2v23.9h-26.2v-23.9ZM389.4,190.3h26.2v23.9h-26.2v-23.9ZM389.4,214.2h26.2v23.9h-26.2v-23.9ZM363.3,262.1h26.2v23.9h-26.2v-23.9ZM363.3,286h26.2v23.9h-26.2v-23.9ZM389.4,238.1h26.2v23.9h-26.2v-23.9Z"/>
-  </g>
+<!-- macOS app icon source: the logo-square.svg artwork on a rounded square with the standard macOS margin. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" shape-rendering="crispEdges">
+  <rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="#020202"/>
+  <path fill="#FFFFFF" d="M224 224h256v64h-256zM544 224h256v64h-256zM224 288h64v128h-64zM416 288h64v128h-64zM544 288h64v128h-64zM224 416h256v64h-256zM544 416h256v64h-256zM224 544h256v64h-256zM224 608h64v64h-64zM416 608h64v64h-64zM224 672h192v64h-192zM224 736h64v64h-64zM416 736h64v64h-64z"/>
+  <path fill="#0CA64F" d="M544 544h256v64h-256zM736 608h64v64h-64zM672 672h64v64h-64zM608 736h64v64h-64z"/>
 </svg>

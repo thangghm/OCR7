@@ -24,8 +24,13 @@
 }
 
 .header-logo {
-    height: 20px;
-    width: auto;
+    /* Size comes from Header.tsx: every pixel-art cell is a whole number of device pixels. */
+    display: block;
+}
+
+/* Align the logo with the left edge of the control and result boxes (10px). */
+.header:not(.header-native-controls) .header-left {
+    margin-left: 2px;
 }
 
 .header-title {
