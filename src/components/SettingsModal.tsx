@@ -33,10 +33,11 @@ import {
     TRANSLATION_LANGUAGES,
 } from '../../shared/translation'
 import type { AppSettings, TranslateEngine } from '../../shared/contracts'
+import { HistoryPanel } from './HistoryPanel'
 import { HotkeyField } from './HotkeyField'
 import './SettingsModal.css'
 
-type GeneralToggleKey = 'closeAfterCopy' | 'startWithSystem' | 'autoCopy' | 'autoCleanup'
+type GeneralToggleKey = 'closeAfterCopy' | 'startWithSystem' | 'autoCopy' | 'autoCleanup' | 'historyEnabled'
 
 interface SettingsModalProps {
     isOpen: boolean
@@ -205,6 +206,7 @@ export function SettingsModal({
         startWithSystem: false,
         autoCopy: false,
         autoCleanup: false,
+        historyEnabled: false,
     })
     const [isLoadingSettings, setIsLoadingSettings] = useState(false)
 
@@ -254,6 +256,7 @@ export function SettingsModal({
                     startWithSystem: settings.startWithSystem,
                     autoCopy: settings.autoCopy,
                     autoCleanup: settings.autoCleanup,
+                    historyEnabled: settings.historyEnabled,
                 })
                 setTranslateLanguage(settings.translateTargetLanguage)
                 setTranslateEngine(settings.translateEngine)
@@ -833,6 +836,29 @@ export function SettingsModal({
                         </label>
                     </div>
                     <HotkeyField />
+                </div>
+
+                {/* History Section */}
+                <div className="history-section">
+                    <div className="section-header">
+                        <span className="label">History</span>
+                    </div>
+                    <div className="settings-row">
+                        <span className="settings-row-text">
+                            <span className="label">Save recent results</span>
+                            <span className="settings-row-hint">Lets you copy a result again later</span>
+                        </span>
+                        <label className="toggle-switch">
+                            <input
+                                type="checkbox"
+                                checked={toggles.historyEnabled}
+                                onChange={(e) => handleToggleSetting('historyEnabled', e.target.checked)}
+                                disabled={isLoadingSettings}
+                            />
+                            <span className="slider"></span>
+                        </label>
+                    </div>
+                    <HistoryPanel enabled={toggles.historyEnabled} />
                 </div>
 
                 {/* Translation Section */}

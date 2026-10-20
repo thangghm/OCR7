@@ -4,13 +4,15 @@ import type {
     IpcMainEvent,
     IpcMainInvokeEvent,
 } from 'electron'
-import type { AppSettings, AutoCopyResult, CaptureSelection, HotkeyStatus, IPCResult } from '../../shared/contracts.ts'
+import type { AppSettings, AutoCopyResult, CaptureSelection, HistoryEntry, HotkeyStatus, IPCResult } from '../../shared/contracts.ts'
 import { err, ok } from '../../shared/contracts.ts'
 import {
     ContractValidationError,
     validateCaptureRegion,
     validateCaptureSessionId,
     validateClipboardText,
+    validateHistoryId,
+    validateHistoryText,
     validateImageData,
     validateJobId,
     validateModelId,
@@ -29,6 +31,13 @@ import type { IpcCapability } from './security.ts'
 interface SettingsAccess {
     get(): AppSettings
     set<K extends keyof AppSettings>(key: K, value: AppSettings[K]): AppSettings
+}
+
+interface HistoryAccess {
+    list(): HistoryEntry[]
+    add(text: string): boolean
+    delete(id: string): HistoryEntry[]
+    clear(): void
 }
 
 interface HotkeyAccess {
@@ -52,6 +61,7 @@ interface RegisterAppIpcOptions {
     autoCopy: (text: string) => AutoCopyResult
     notifyOcrFailed: () => void
     hotkeys: HotkeyAccess
+    history: HistoryAccess
     models: ModelRepository
     apiRequests: APIRequestRegistry
     apiService: APIServiceMain
@@ -146,6 +156,16 @@ export function registerAppIpc(options: RegisterAppIpcOptions): HandlerDisposer 
 
     handle('clipboard:autoCopy', 'main', (_event, text) => options.autoCopy(validateClipboardText(text)))
     on('notify:ocrFailed', 'main', () => options.notifyOcrFailed())
+
+    handle('history:list', 'main', () => options.history.list())
+    handle('history:add', 'main', (_event, text) => {
+        const validated = validateHistoryText(text)
+        // The setting is checked here, not in the renderer, so a stale window cannot keep recording.
+        if (!options.settings.get().historyEnabled) return false
+        return options.history.add(validated)
+    })
+    handle('history:delete', 'main', (_event, id) => options.history.delete(validateHistoryId(id)))
+    handle('history:clear', 'main', () => options.history.clear())
 
     handle('hotkey:getStatus', 'main', () => options.hotkeys.getStatus())
     handle('hotkey:set', 'main', (_event, accelerator) => {

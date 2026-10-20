@@ -27,7 +27,7 @@ const event = (id, frameId = 1) => ({
 
 function setup() {
     const ipcMain = new FakeIpcMain()
-    const calls = { copied: [], failureNotices: 0, hotkeySet: [], suspended: [], settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0, translate: 0, cancelled: [], translateModel: null }
+    const calls = { history: [], historyDeleted: [], historyCleared: 0, historyEnabled: true, copied: [], failureNotices: 0, hotkeySet: [], suspended: [], settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0, translate: 0, cancelled: [], translateModel: null }
     const mainWindow = { webContents: webContents(10) }
     const overlay = { webContents: webContents(20) }
     const options = {
@@ -42,7 +42,7 @@ function setup() {
         async captureRegion() {},
         closeAfterCopy() {},
         settings: {
-            get: () => ({ ocrQuality: 'fast', closeAfterCopy: false, startWithSystem: false }),
+            get: () => ({ ocrQuality: 'fast', closeAfterCopy: false, startWithSystem: false, historyEnabled: calls.historyEnabled }),
             set: () => {
                 calls.settingWrites++
                 return { ocrQuality: 'fast', closeAfterCopy: false, startWithSystem: false }
@@ -53,6 +53,12 @@ function setup() {
             return { copied: text.trim() !== '', length: text.length }
         },
         notifyOcrFailed: () => { calls.failureNotices++ },
+        history: {
+            list: () => [],
+            add: text => { calls.history.push(text); return true },
+            delete: id => { calls.historyDeleted.push(id); return [] },
+            clear: () => { calls.historyCleared++ },
+        },
         hotkeys: {
             getStatus: () => ({ accelerator: '', registered: false }),
             set: accelerator => {
@@ -259,5 +265,32 @@ test('auto-copy and failure notices accept only the main window and bounded text
     assert.equal(calls.failureNotices, 0)
     ipcMain.listeners.get('notify:ocrFailed')(event(10))
     assert.equal(calls.failureNotices, 1)
+    dispose()
+})
+
+test('history channels validate input, check the sender, and honour the history setting', async () => {
+    const { ipcMain, calls, dispose } = setup()
+    const add = ipcMain.handlers.get('history:add')
+    assert.equal((await add(event(10), 42)).ok, false)
+    assert.equal((await add(event(20), 'hello')).error.code, 'FORBIDDEN')
+    assert.equal((await add(event(10), 'x'.repeat(200_001))).ok, false)
+    assert.deepEqual(calls.history, [])
+
+    assert.deepEqual(await add(event(10), 'hello'), { ok: true, value: true })
+    assert.deepEqual(calls.history, ['hello'])
+
+    calls.historyEnabled = false
+    assert.deepEqual(await add(event(10), 'ignored'), { ok: true, value: false })
+    assert.deepEqual(calls.history, ['hello'])
+
+    assert.equal((await ipcMain.handlers.get('history:delete')(event(10), '../etc')).ok, false)
+    assert.deepEqual(calls.historyDeleted, [])
+    assert.equal((await ipcMain.handlers.get('history:delete')(event(10), 'hist_1_1')).ok, true)
+    assert.deepEqual(calls.historyDeleted, ['hist_1_1'])
+
+    assert.equal((await ipcMain.handlers.get('history:clear')(event(20))).ok, false)
+    assert.equal(calls.historyCleared, 0)
+    assert.equal((await ipcMain.handlers.get('history:clear')(event(10))).ok, true)
+    assert.equal(calls.historyCleared, 1)
     dispose()
 })

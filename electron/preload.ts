@@ -10,6 +10,7 @@ import type {
     CaptureSelection,
     AutoCopyResult,
     ElectronAPI,
+    HistoryEntry,
     HotkeyStatus,
     IPCResult,
     TranslateRequest,
@@ -91,6 +92,13 @@ const electronApi: ElectronAPI = {
 
     clipboard: {
         autoCopy: (text: string) => invoke<AutoCopyResult>('clipboard:autoCopy', text),
+    },
+
+    history: {
+        list: () => invoke<HistoryEntry[]>('history:list'),
+        add: (text: string) => invoke<boolean>('history:add', text),
+        delete: (id: string) => invoke<HistoryEntry[]>('history:delete', id),
+        clear: () => invoke<void>('history:clear'),
     },
 
     notify: {

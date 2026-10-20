@@ -60,6 +60,13 @@ export interface AppSettings {
     captureHotkey: string
 }
 
+/** A recognized text kept in the history (text only, never the image). */
+export interface HistoryEntry {
+    id: string
+    text: string
+    createdAt: number
+}
+
 export interface AutoCopyResult {
     /** False when the text was blank, so the clipboard was left alone. */
     copied: boolean
@@ -298,6 +305,13 @@ export interface ElectronAPI {
     clipboard: {
         /** Copies recognized text from the main process, which works while the window is hidden. */
         autoCopy: (text: string) => Promise<AutoCopyResult>
+    }
+    history: {
+        list: () => Promise<HistoryEntry[]>
+        /** Stores a result when the history setting is on; resolves to whether it was stored. */
+        add: (text: string) => Promise<boolean>
+        delete: (id: string) => Promise<HistoryEntry[]>
+        clear: () => Promise<void>
     }
     notify: {
         /** Lets a hidden OCR7 tell the user that recognition failed. */

@@ -14,6 +14,7 @@ import type {
     TranslateRequest,
 } from './contracts.ts'
 import { findSecretReferences } from './apiTemplate.ts'
+import { isHistoryId, MAX_HISTORY_TEXT_LENGTH } from './history.ts'
 import { MAX_OCR_LANGUAGES, parseOcrLanguages } from './ocrLanguages.ts'
 import { getTranslationLanguage, MAX_TRANSLATE_TEXT_LENGTH } from './translation.ts'
 
@@ -358,6 +359,19 @@ export function validateClipboardText(value: unknown): string {
     if (value.length > MAX_CLIPBOARD_TEXT_LENGTH) {
         throw new ContractValidationError(`Clipboard text exceeds ${MAX_CLIPBOARD_TEXT_LENGTH} characters`)
     }
+    return value
+}
+
+export function validateHistoryText(value: unknown): string {
+    if (typeof value !== 'string') throw new ContractValidationError('History text must be text')
+    if (value.length > MAX_HISTORY_TEXT_LENGTH) {
+        throw new ContractValidationError(`History text exceeds ${MAX_HISTORY_TEXT_LENGTH} characters`)
+    }
+    return value
+}
+
+export function validateHistoryId(value: unknown): string {
+    if (!isHistoryId(value)) throw new ContractValidationError('History entry ID is invalid')
     return value
 }
 

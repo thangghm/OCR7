@@ -14,6 +14,7 @@ import type { AppSettings, CaptureSelection } from '../shared/contracts'
 import { DEFAULT_SETTINGS, normalizeSettings } from '../shared/settings'
 import { findCaptureSourceByDisplayId, mapDipSelectionToThumbnail } from '../shared/captureGeometry'
 import { registerAppIpc } from './ipc/registerAppIpc'
+import { HistoryRepository } from './services/HistoryRepository'
 import { HotkeyManager } from './services/HotkeyManager'
 import { createToaster } from './toast'
 import type { Toaster } from './toast'
@@ -549,6 +550,12 @@ app.whenReady().then(() => {
     app.setName('OCR7')
     applyStartWithSystem()
     const modelRepository = createModelRepository()
+    // Kept apart from the settings so clearing or damaging one never touches the other.
+    const historyStore = new Store<{ entries: unknown }>({ name: 'history', defaults: { entries: [] } })
+    const history = new HistoryRepository({
+        read: () => historyStore.get('entries'),
+        write: entries => historyStore.set('entries', entries),
+    })
     toaster = createToaster({ isMac, devServerUrl: VITE_DEV_SERVER_URL, distPath: process.env.DIST! })
     const hotkeys = new HotkeyManager({
         shortcuts: globalShortcut,
@@ -586,6 +593,7 @@ app.whenReady().then(() => {
             if (!isMainWindowVisible()) showToast('ocr-failed')
         },
         hotkeys,
+        history,
         models: modelRepository,
         apiRequests,
         apiService: apiServiceMain,

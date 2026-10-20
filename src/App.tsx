@@ -159,6 +159,7 @@ function App() {
                     }
                 }
                 if (settings.autoCopy) await window.electron.clipboard.autoCopy(finalText)
+                if (settings.historyEnabled && finalText.trim()) await window.electron.history.add(finalText)
             } catch {
                 console.warn('[App] processImageWithOCR: Delivering the result failed')
             }
