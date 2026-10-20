@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14" shape-rendering="crispEdges">
-  <path fill="#000000" d="M2.5 2.5h4v1h-4zM7.5 2.5h4v1h-4zM2.5 3.5h1v2h-1zM5.5 3.5h1v2h-1zM7.5 3.5h1v2h-1zM2.5 5.5h4v1h-4zM7.5 5.5h4v1h-4zM2.5 7.5h4v1h-4zM7.5 7.5h4v1h-4zM2.5 8.5h1v1h-1zM5.5 8.5h1v1h-1zM10.5 8.5h1v1h-1zM2.5 9.5h3v1h-3zM9.5 9.5h1v1h-1zM2.5 10.5h1v1h-1zM5.5 10.5h1v1h-1zM8.5 10.5h1v1h-1z"/>
+<!-- 16x16pt menu bar glyph drawn on the 32px @2x grid. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <path fill="#000000" d="M0 0h14v4h-14zM18 0h14v4h-14zM0 4h4v6h-4zM10 4h4v6h-4zM18 4h4v6h-4zM0 10h14v4h-14zM18 10h14v4h-14zM0 18h14v4h-14zM18 18h14v4h-14zM0 22h4v3h-4zM10 22h4v3h-4zM28 22h4v3h-4zM0 25h10v3h-10zM25 25h3v3h-3zM0 28h4v4h-4zM10 28h4v4h-4zM22 28h3v4h-3z"/>
 </svg>
