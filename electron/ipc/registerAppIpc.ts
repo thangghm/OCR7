@@ -4,12 +4,16 @@ import type {
     IpcMainEvent,
     IpcMainInvokeEvent,
 } from 'electron'
-import type { AppSettings, CaptureSelection, IPCResult } from '../../shared/contracts.ts'
+import type { AppSettings, AutoCopyResult, CaptureSelection, HistoryEntry, HotkeyStatus, IPCResult } from '../../shared/contracts.ts'
 import { err, ok } from '../../shared/contracts.ts'
 import {
     ContractValidationError,
     validateCaptureRegion,
     validateCaptureSessionId,
+    validateClipboardText,
+    validateHistoryId,
+    validateProgressPercent,
+    validateHistoryText,
     validateImageData,
     validateJobId,
     validateModelId,
@@ -20,6 +24,7 @@ import {
 import type { APIRequestRegistry } from '../services/APIRequestRegistry'
 import type { APIServiceMain } from '../services/APIServiceMain'
 import type { TranslationServiceMain } from '../services/TranslationServiceMain'
+import { HotkeyError } from '../services/HotkeyManager.ts'
 import { ModelRepository, ModelRepositoryError } from '../services/ModelRepository.ts'
 import { canUseIpc } from './security.ts'
 import type { IpcCapability } from './security.ts'
@@ -27,6 +32,19 @@ import type { IpcCapability } from './security.ts'
 interface SettingsAccess {
     get(): AppSettings
     set<K extends keyof AppSettings>(key: K, value: AppSettings[K]): AppSettings
+}
+
+interface HistoryAccess {
+    list(): HistoryEntry[]
+    add(text: string): boolean
+    delete(id: string): HistoryEntry[]
+    clear(): void
+}
+
+interface HotkeyAccess {
+    getStatus(): HotkeyStatus
+    set(accelerator: string): HotkeyStatus
+    setSuspended(suspended: boolean): void
 }
 
 interface RegisterAppIpcOptions {
@@ -41,6 +59,11 @@ interface RegisterAppIpcOptions {
     captureRegion: (selection: CaptureSelection) => Promise<void>
     closeAfterCopy: () => void
     settings: SettingsAccess
+    autoCopy: (text: string) => AutoCopyResult
+    notifyOcrFailed: () => void
+    notifyProgress: (percent: number) => void
+    hotkeys: HotkeyAccess
+    history: HistoryAccess
     models: ModelRepository
     apiRequests: APIRequestRegistry
     apiService: APIServiceMain
@@ -52,7 +75,7 @@ type HandlerDisposer = () => void
 
 function toError(error: unknown): IPCResult<never> {
     if (error instanceof ContractValidationError) return err('INVALID_REQUEST', error.message)
-    if (error instanceof ModelRepositoryError) return err(error.code, error.message)
+    if (error instanceof ModelRepositoryError || error instanceof HotkeyError) return err(error.code, error.message)
     console.warn('[IPC] handler failed', { reason: 'internal' })
     return err('INTERNAL_ERROR', 'The operation could not be completed')
 }
@@ -131,6 +154,33 @@ export function registerAppIpc(options: RegisterAppIpcOptions): HandlerDisposer 
         if (update.key === 'startWithSystem') options.applyStartWithSystem(update.value as boolean)
         const settings = options.settings.set(update.key, update.value)
         return settings
+    })
+
+    handle('clipboard:autoCopy', 'main', (_event, text) => options.autoCopy(validateClipboardText(text)))
+    on('notify:ocrFailed', 'main', () => options.notifyOcrFailed())
+    on('notify:progress', 'main', (_event, percent) => options.notifyProgress(validateProgressPercent(percent)))
+
+    handle('history:list', 'main', () => options.history.list())
+    handle('history:add', 'main', (_event, text) => {
+        const validated = validateHistoryText(text)
+        // The setting is checked here, not in the renderer, so a stale window cannot keep recording.
+        if (!options.settings.get().historyEnabled) return false
+        return options.history.add(validated)
+    })
+    handle('history:delete', 'main', (_event, id) => options.history.delete(validateHistoryId(id)))
+    handle('history:clear', 'main', () => options.history.clear())
+
+    handle('hotkey:getStatus', 'main', () => options.hotkeys.getStatus())
+    handle('hotkey:set', 'main', (_event, accelerator) => {
+        if (typeof accelerator !== 'string') throw new ContractValidationError('Shortcut must be text')
+        // The shortcut is saved only after the operating system accepted it.
+        const status = options.hotkeys.set(accelerator)
+        options.settings.set('captureHotkey', status.accelerator)
+        return status
+    })
+    on('hotkey:setSuspended', 'main', (_event, suspended) => {
+        if (typeof suspended !== 'boolean') throw new ContractValidationError('Suspend flag must be boolean')
+        options.hotkeys.setSuspended(suspended)
     })
 
     handle('models:list', 'main', () => options.models.list())

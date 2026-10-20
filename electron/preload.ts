@@ -6,13 +6,16 @@ import type {
     APIRecognitionResult,
     APITestResult,
     AppErrorCode,
-    AppSettingKey,
     AppSettings,
     CaptureSelection,
+    AutoCopyResult,
     ElectronAPI,
+    HistoryEntry,
+    HotkeyStatus,
     IPCResult,
     TranslateRequest,
     TranslateResult,
+    WritableSettingKey,
 } from '../shared/contracts'
 import { subscribeToIpc, Unsubscribe } from './ipcSubscription'
 
@@ -55,7 +58,7 @@ const electronApi: ElectronAPI = {
 
     settings: {
         get: () => invoke<AppSettings>('settings:get'),
-        set: <K extends AppSettingKey>(key: K, value: AppSettings[K]) =>
+        set: <K extends WritableSettingKey>(key: K, value: AppSettings[K]) =>
             invoke<AppSettings>('settings:set', key, value),
     },
 
@@ -79,6 +82,28 @@ const electronApi: ElectronAPI = {
     translate: {
         call: (request: TranslateRequest) => invoke<TranslateResult>('translate:call', request),
         cancel: (jobId: string) => ipcRenderer.send('translate:cancel', jobId),
+    },
+
+    hotkey: {
+        getStatus: () => invoke<HotkeyStatus>('hotkey:getStatus'),
+        set: (accelerator: string) => invoke<HotkeyStatus>('hotkey:set', accelerator),
+        setSuspended: (suspended: boolean) => ipcRenderer.send('hotkey:setSuspended', suspended),
+    },
+
+    clipboard: {
+        autoCopy: (text: string) => invoke<AutoCopyResult>('clipboard:autoCopy', text),
+    },
+
+    history: {
+        list: () => invoke<HistoryEntry[]>('history:list'),
+        add: (text: string) => invoke<boolean>('history:add', text),
+        delete: (id: string) => invoke<HistoryEntry[]>('history:delete', id),
+        clear: () => invoke<void>('history:clear'),
+    },
+
+    notify: {
+        ocrFailed: () => ipcRenderer.send('notify:ocrFailed'),
+        progress: (percent: number) => ipcRenderer.send('notify:progress', percent),
     },
 
     closeAfterCopy: () => ipcRenderer.send('window:closeAfterCopy'),

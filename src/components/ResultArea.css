@@ -170,3 +170,14 @@
 .result-notice.info {
     color: var(--text-secondary);
 }
+
+/* Sits to the left of the copy button. */
+.cleanup-btn {
+    right: 42px;
+}
+
+.cleanup-btn.applied {
+    border-color: var(--primary-action);
+    color: var(--primary-action);
+    opacity: 1;
+}

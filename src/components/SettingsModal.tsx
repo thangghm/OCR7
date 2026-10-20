@@ -9,7 +9,7 @@
  * - API Model management list
  */
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { parseCURL, ParsedCURL, findImagePlaceholder } from '../utils/curlParser'
 import type {
     APIExecutionConfig,
@@ -33,7 +33,10 @@ import {
     TRANSLATION_LANGUAGES,
 } from '../../shared/translation'
 import type { AppSettings, TranslateEngine } from '../../shared/contracts'
+import { HotkeyField } from './HotkeyField'
 import './SettingsModal.css'
+
+type GeneralToggleKey = 'closeAfterCopy' | 'startWithSystem' | 'autoCopy' | 'autoCleanup' | 'historyEnabled'
 
 interface SettingsModalProps {
     isOpen: boolean
@@ -172,12 +175,50 @@ function createAPITestImage(): string {
     return canvas.toDataURL('image/png')
 }
 
+interface ToggleRowProps {
+    label: string
+    hint: string
+    checked: boolean
+    disabled?: boolean
+    onChange: (checked: boolean) => void
+}
+
+function ToggleRow({ label, hint, checked, disabled = false, onChange }: ToggleRowProps) {
+    return (
+        <div className="settings-row">
+            <span className="settings-row-text">
+                <span className="label">{label}</span>
+                <span className="settings-row-hint">{hint}</span>
+            </span>
+            <label className="toggle-switch">
+                <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={(event) => onChange(event.target.checked)}
+                    aria-label={label}
+                />
+                <span className="slider"></span>
+            </label>
+        </div>
+    )
+}
+
+type SettingsTab = 'general' | 'models'
+
+const SETTINGS_TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
+    { id: 'general', label: 'General' },
+    { id: 'models', label: 'Model' },
+]
+
 export function SettingsModal({
     isOpen,
     onClose,
     selectedModelId,
     onModelsChange
 }: SettingsModalProps) {
+    const [tab, setTab] = useState<SettingsTab>('general')
+    const overlayRef = useRef<HTMLDivElement>(null)
     const [isAdding, setIsAdding] = useState(false)
     const [addModelMode, setAddModelMode] = useState<'provider' | 'curl'>('provider')
     const [selectedProviderId, setSelectedProviderId] = useState<OCRProviderId>('openai')
@@ -197,8 +238,13 @@ export function SettingsModal({
     const [translateModelId, setTranslateModelId] = useState('')
 
     // General settings
-    const [closeAfterCopy, setCloseAfterCopy] = useState(false)
-    const [startWithSystem, setStartWithSystem] = useState(false)
+    const [toggles, setToggles] = useState<Record<GeneralToggleKey, boolean>>({
+        closeAfterCopy: false,
+        startWithSystem: false,
+        autoCopy: false,
+        autoCleanup: false,
+        historyEnabled: false,
+    })
     const [isLoadingSettings, setIsLoadingSettings] = useState(false)
 
     // Editable parsed fields
@@ -232,6 +278,7 @@ export function SettingsModal({
     // Load settings and models when modal opens
     useEffect(() => {
         if (isOpen) {
+            setTab('general')
             loadSettings()
             loadModels()
         }
@@ -242,8 +289,13 @@ export function SettingsModal({
             setIsLoadingSettings(true)
             const settings = await window.electron?.settings?.get()
             if (settings) {
-                setCloseAfterCopy(settings.closeAfterCopy)
-                setStartWithSystem(settings.startWithSystem)
+                setToggles({
+                    closeAfterCopy: settings.closeAfterCopy,
+                    startWithSystem: settings.startWithSystem,
+                    autoCopy: settings.autoCopy,
+                    autoCleanup: settings.autoCleanup,
+                    historyEnabled: settings.historyEnabled,
+                })
                 setTranslateLanguage(settings.translateTargetLanguage)
                 setTranslateEngine(settings.translateEngine)
                 setTranslateModelId(settings.translateModelId)
@@ -257,17 +309,15 @@ export function SettingsModal({
         }
     }
 
-    const handleToggleSetting = async (key: 'closeAfterCopy' | 'startWithSystem', value: boolean) => {
-        const previous = key === 'closeAfterCopy' ? closeAfterCopy : startWithSystem
+    const handleToggleSetting = async (key: GeneralToggleKey, value: boolean) => {
+        const previous = toggles[key]
         try {
             setFeedback(null)
-            if (key === 'closeAfterCopy') setCloseAfterCopy(value)
-            if (key === 'startWithSystem') setStartWithSystem(value)
+            setToggles(current => ({ ...current, [key]: value }))
             await window.electron?.settings?.set(key, value)
             console.log('[SettingsModal] Setting updated:', key, '=', value)
         } catch (error) {
-            if (key === 'closeAfterCopy') setCloseAfterCopy(previous)
-            if (key === 'startWithSystem') setStartWithSystem(previous)
+            setToggles(current => ({ ...current, [key]: previous }))
             console.warn('[SettingsModal] Failed to update setting')
             setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to update setting' })
         }
@@ -313,6 +363,20 @@ export function SettingsModal({
     }, [hasAdvancedContent])
 
     if (!isOpen) return null
+
+    // Each tab starts at its top, so a scroll position from the other tab never carries over.
+    const selectTab = (next: SettingsTab) => {
+        setTab(next)
+        overlayRef.current?.scrollTo({ top: 0 })
+    }
+
+    const handleTabKeyDown = (event: React.KeyboardEvent) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+        event.preventDefault()
+        const next: SettingsTab = tab === 'general' ? 'models' : 'general'
+        selectTab(next)
+        document.getElementById(`settings-tab-${next}`)?.focus()
+    }
 
     // Handle overlay click to close
     const handleOverlayClick = (e: React.MouseEvent) => {
@@ -744,8 +808,25 @@ export function SettingsModal({
     const visibleTestResult = testResult && testResult.signature === draftFingerprint ? testResult : null
 
     return (
-        <div className="settings-overlay" onClick={handleOverlayClick}>
+        <div className="settings-overlay" ref={overlayRef} onClick={handleOverlayClick}>
             <div className="settings-content">
+                <div className="settings-tabs" role="tablist" aria-label="Settings sections" onKeyDown={handleTabKeyDown}>
+                    {SETTINGS_TABS.map(item => (
+                        <button
+                            key={item.id}
+                            type="button"
+                            role="tab"
+                            id={`settings-tab-${item.id}`}
+                            aria-selected={tab === item.id}
+                            aria-controls={`settings-panel-${item.id}`}
+                            tabIndex={tab === item.id ? 0 : -1}
+                            className={`settings-tab ${tab === item.id ? 'active' : ''}`}
+                            onClick={() => selectTab(item.id)}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
+                </div>
                 {feedback && (
                     <div
                         className={`settings-feedback ${feedback.kind}`}
@@ -754,42 +835,48 @@ export function SettingsModal({
                         {feedback.message}
                     </div>
                 )}
-                {/* General Section */}
-                <div className="general-section">
+                {tab === 'general' && (
+                <div className="settings-panel" role="tabpanel" id="settings-panel-general" aria-labelledby="settings-tab-general">
                     <div className="section-header">
-                        <span className="label">General</span>
+                        <span className="label">Capture</span>
                     </div>
-                    <div className="settings-row">
-                        <span className="settings-row-text">
-                            <span className="label">Start with system</span>
-                            <span className="settings-row-hint">Launch OCR7 when you sign in</span>
-                        </span>
-                        <label className="toggle-switch">
-                            <input
-                                type="checkbox"
-                                checked={startWithSystem}
-                                onChange={(e) => handleToggleSetting('startWithSystem', e.target.checked)}
-                                disabled={isLoadingSettings}
-                            />
-                            <span className="slider"></span>
-                        </label>
+                    <HotkeyField />
+
+                    <div className="section-header">
+                        <span className="label">After recognition</span>
                     </div>
-                    <div className="settings-row">
-                        <span className="settings-row-text">
-                            <span className="label">Close window after copy</span>
-                            <span className="settings-row-hint">Hide the window once text is copied</span>
-                        </span>
-                        <label className="toggle-switch">
-                            <input
-                                type="checkbox"
-                                checked={closeAfterCopy}
-                                onChange={(e) => handleToggleSetting('closeAfterCopy', e.target.checked)}
-                                disabled={isLoadingSettings}
-                            />
-                            <span className="slider"></span>
-                        </label>
+                    <ToggleRow
+                        label="Copy text automatically"
+                        hint="Copies when ready; a small notice shows if OCR7 is hidden"
+                        checked={toggles.autoCopy}
+                        disabled={isLoadingSettings}
+                        onChange={(checked) => handleToggleSetting('autoCopy', checked)}
+                    />
+                    <ToggleRow
+                        label="Clean up text automatically"
+                        hint="Join broken lines and fix spacing"
+                        checked={toggles.autoCleanup}
+                        disabled={isLoadingSettings}
+                        onChange={(checked) => handleToggleSetting('autoCleanup', checked)}
+                    />
+                    <ToggleRow
+                        label="Close window after copy"
+                        hint="Hide the window once text is copied"
+                        checked={toggles.closeAfterCopy}
+                        disabled={isLoadingSettings}
+                        onChange={(checked) => handleToggleSetting('closeAfterCopy', checked)}
+                    />
+
+                    <div className="section-header">
+                        <span className="label">History</span>
                     </div>
-                </div>
+                    <ToggleRow
+                        label="Save recent results"
+                        hint="Keeps the last 10 as text. Open them with the clock button"
+                        checked={toggles.historyEnabled}
+                        disabled={isLoadingSettings}
+                        onChange={(checked) => handleToggleSetting('historyEnabled', checked)}
+                    />
 
                 {/* Translation Section */}
                 <div className="translation-section">
@@ -868,8 +955,21 @@ export function SettingsModal({
                     </p>
                 </div>
 
-                {/* API Model Section */}
-                <div className="api-model-section">
+                    <div className="section-header">
+                        <span className="label">App</span>
+                    </div>
+                    <ToggleRow
+                        label="Start with system"
+                        hint="Launch OCR7 when you sign in"
+                        checked={toggles.startWithSystem}
+                        disabled={isLoadingSettings}
+                        onChange={(checked) => handleToggleSetting('startWithSystem', checked)}
+                    />
+                </div>
+                )}
+
+                {tab === 'models' && (
+                <div className="api-model-section" role="tabpanel" id="settings-panel-models" aria-labelledby="settings-tab-models">
                     <div className="section-header">
                         <span className="label">API Models{apiModels.length > 0 ? ` (${apiModels.length})` : ''}</span>
                         <button
@@ -1562,8 +1662,8 @@ export function SettingsModal({
                         </div>
                     )}
                 </div>
+                )}
 
-                <p className="settings-footer">OCR7 v{__APP_VERSION__}</p>
             </div>
         </div>
     )

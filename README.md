@@ -8,7 +8,7 @@
 
 **English** · [Tiếng Việt](README.vi.md)
 
-[![Version](https://img.shields.io/badge/version-1.2.5-0ea5e9?style=flat-square)](package.json)
+[![Version](https://img.shields.io/badge/version-1.3.0-0ea5e9?style=flat-square)](package.json)
 ![Node.js](https://img.shields.io/badge/Node.js-24.x-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-34-47848F?style=flat-square&logo=electron&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-149ECA?style=flat-square&logo=react&logoColor=white)
@@ -34,7 +34,7 @@ Mistral, DeepSeek and others) with your own API key.
 
 | | |
 | --- | --- |
-| Version | 1.2.5 |
+| Version | 1.3.0 |
 | Platforms | Windows (x64), macOS (Apple Silicon, arm64) |
 | Default OCR | Tesseract (`tesseract.js`) |
 | Optional OCR | API models: provider templates or a custom HTTP request |
@@ -56,6 +56,11 @@ Mistral, DeepSeek and others) with your own API key.
 | 🌐 | Translation | MyMemory or a compatible saved API model |
 | 🔐 | Protected secrets | Credentials are encrypted with Electron `safeStorage` |
 | ⛔ | Cancellation | Long-running jobs reject stale results |
+| ⌨️ | Capture shortcut | Select a region from anywhere with `Ctrl+Alt+Shift+C` (`Cmd+Option+Shift+C` on macOS); change it in Settings |
+| 📋 | Automatic copy | Copies the result as soon as it is ready; a small notice appears in the corner while OCR7 is hidden |
+| 🧹 | Text cleanup | Joins lines broken by the source layout and fixes spacing, with undo |
+| 🗣️ | Several languages | Up to three OCR languages at once, shown as short tags such as `Vi-En-Kr` |
+| 🕘 | History | Optional: the last 10 results as plain text, to copy again or delete |
 
 ```mermaid
 flowchart LR
@@ -162,7 +167,7 @@ language data from the Tesseract CDN, then caches them.
 
 ### Windows
 
-1. Build or obtain `OCR7 Setup 1.2.5.exe` (see [Use this repository](#2-use-this-repository)).
+1. Build or obtain `OCR7 Setup 1.3.0.exe` (see [Use this repository](#2-use-this-repository)).
 2. Run the installer. It installs per user and creates Desktop and Start Menu shortcuts.
 
 The installer is not code-signed, so Windows SmartScreen may show a warning. Choose
@@ -170,7 +175,7 @@ The installer is not code-signed, so Windows SmartScreen may show a warning. Cho
 
 ### macOS (Apple Silicon)
 
-1. Build or obtain `OCR7-1.2.5-arm64.dmg`.
+1. Build or obtain `OCR7-1.3.0-arm64.dmg`.
 2. Open the DMG and drag **OCR7** to **Applications**.
 3. The app is not signed with an Apple Developer ID, so the first launch is blocked. Open
    **System Settings → Privacy & Security** and select **Open Anyway**. Or remove the quarantine
@@ -193,7 +198,7 @@ On macOS, closing the window keeps OCR7 in the menu bar. Quit from the menu bar 
 ### Quick start
 
 1. Click the **capture** button and drag over the area to read. Or click **upload** to open an image, or drag an image file onto the window.
-2. Choose a **language** and a **model** in the control bar.
+2. Choose up to three **languages** and a **model** in the control bar.
 3. The text appears in the result area. Edit it if needed.
 4. Click **copy**, or click **Translate**.
 
@@ -201,9 +206,9 @@ On macOS, closing the window keeps OCR7 in the menu bar. Quit from the menu bar 
 
 | Area | What it does |
 | --- | --- |
-| Header | Window buttons and **Settings** |
-| Control bar | Capture, upload, language, model |
-| Result area | Editable recognized text |
+| Header | Window buttons, **History** (clock) and **Settings** |
+| Control bar | Languages (up to three), model |
+| Result area | Editable recognized text, **clean up** and copy buttons |
 | Action bar | Copy, case formatting, **Translate** |
 
 Raw OCR text and your edits are kept separate. Copy and case formatting use the edited text.
@@ -212,11 +217,25 @@ Raw OCR text and your edits are kept separate. Copy and case formatting use the 
 
 | Section | Options |
 | --- | --- |
-| General | **Start with system**, **Close window after copy** |
-| Translation | Target language, engine (MyMemory or API model), model |
-| API Models | Add, edit, delete models. Badges: **In use**, **No key** |
+| General tab | **Shortcut**, **Copy text automatically**, **Clean up text automatically**, **Close window after copy**, **Save recent results**, translation (target language, engine, model), **Start with system** |
+| Model tab | Add, edit, delete API models. Badges: **In use**, **No key** |
 
 Deleting the selected model switches back to Tesseract.
+
+The **History** button in the header lists the saved results: click one to show it in the result box, or copy or delete it.
+
+### Capture shortcut and hidden mode
+
+The capture shortcut selects a region from any application. The default is `Ctrl+Alt+Shift+C`
+(`Cmd+Option+Shift+C` on macOS). When OCR7 is hidden in the tray, the capture runs without opening the
+window. A small notice appears in the corner as soon as the capture starts, shows a progress bar while
+the text is read, and, with **Copy text automatically** on, confirms that the text was copied (it shows
+only a character count, never the text).
+
+To change the shortcut, open **Settings**, click the shortcut and press the new combination. It needs
+at least two modifier keys, and OCR7 saves it only after the operating system accepts it. If another
+application already uses the combination, the previous shortcut stays active. OCR7 cannot detect a
+shortcut that another application only handles while it is focused.
 
 ### Translation
 
@@ -306,7 +325,7 @@ key is stored.
 | Windows | `%APPDATA%\ocr7-app` |
 | macOS | `~/Library/Application Support/ocr7-app` |
 
-Files: `config.json` (settings) and `api-models.json` (models, encrypted keys). To reset, close the
+Files: `config.json` (settings), `api-models.json` (models, encrypted keys) and `history.json` (recent results as plain text, only when history is on). To reset, close the
 app and delete the folder.
 
 ---
@@ -351,6 +370,10 @@ imgs/         icons (Windows .ico, macOS .icns, menu bar templates)
 | Add a setting | `shared/contracts.ts`, `shared/validation.ts`, defaults in `electron/main.ts` |
 | Add an IPC channel | `electron/ipc/registerAppIpc.ts`, `electron/preload.ts` |
 | Change the settings UI | `src/components/SettingsModal.tsx` |
+| Change the capture shortcut | `shared/hotkey.ts`, `electron/services/HotkeyManager.ts` |
+| Change the corner notice | `shared/toast.ts`, `electron/toast.ts`, `toast.html` |
+| Change text cleanup | `shared/textCleanup.ts` |
+| Change the history | `shared/history.ts`, `electron/services/HistoryRepository.ts` |
 
 ### Rules
 

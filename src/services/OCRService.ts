@@ -14,6 +14,20 @@ const LANGUAGE_MAP: Record<string, string> = {
     it: 'ita', ita: 'ita', th: 'tha', tha: 'tha',
 }
 
+/**
+ * Turns a language request into the Tesseract language string. A request may name several languages
+ * joined by "+" ("vie+eng"); the first one is the primary language. Unknown names are dropped and
+ * English is the fallback, so the worker never starts without a language.
+ */
+export function resolveOcrLanguage(language: string): string {
+    const codes: string[] = []
+    for (const part of language.split('+')) {
+        const code = LANGUAGE_MAP[part.trim().toLowerCase()]
+        if (code && !codes.includes(code)) codes.push(code)
+    }
+    return codes.length > 0 ? codes.join('+') : 'eng'
+}
+
 export const OCR_CANCELLED_MESSAGE = 'OCR was cancelled'
 export const OCR_ASSET_LOAD_FAILED_MESSAGE =
     'OCR engine or language data could not be loaded. Connect to the internet and try again.'
@@ -76,7 +90,7 @@ export class OCRService {
 
     async initializeWorker(language: string = 'auto'): Promise<void> {
         if (this.termination) await this.termination
-        const langCode = LANGUAGE_MAP[language] || 'eng'
+        const langCode = resolveOcrLanguage(language)
 
         if (this.worker && this.workerLanguage === langCode) return
         if (this.initialization?.language === langCode && this.initialization.generation === this.generation) {

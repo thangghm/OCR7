@@ -20,6 +20,7 @@ export type AppErrorCode =
     | 'PROVIDER_ERROR'
     | 'RESPONSE_INVALID'
     | 'LIMIT_EXCEEDED'
+    | 'HOTKEY_IN_USE'
     | 'INTERNAL_ERROR'
 
 export interface AppError {
@@ -47,9 +48,41 @@ export interface AppSettings {
     translateEngine: TranslateEngine
     /** Saved API model used when `translateEngine` is `model`; empty when unset. */
     translateModelId: string
+    /** Copy the recognized text to the clipboard as soon as OCR finishes. */
+    autoCopy: boolean
+    /** Run the text cleanup before auto-copy (and when the cleanup button is used). */
+    autoCleanup: boolean
+    /** Keep the most recent recognized texts (text only, never images). */
+    historyEnabled: boolean
+    /** One to three OCR language codes, in priority order. */
+    ocrLanguages: string[]
+    /** Global capture shortcut in Electron accelerator syntax; empty when turned off. Changed only through the hotkey channel. */
+    captureHotkey: string
+}
+
+/** A recognized text kept in the history (text only, never the image). */
+export interface HistoryEntry {
+    id: string
+    text: string
+    createdAt: number
+}
+
+export interface AutoCopyResult {
+    /** False when the text was blank, so the clipboard was left alone. */
+    copied: boolean
+    length: number
+}
+
+export interface HotkeyStatus {
+    /** The shortcut the user chose ('' = off). */
+    accelerator: string
+    /** False when another application owns the shortcut or delivery is paused. */
+    registered: boolean
 }
 
 export type AppSettingKey = keyof AppSettings
+/** Keys the renderer may write through the generic settings channel. */
+export type WritableSettingKey = Exclude<AppSettingKey, 'captureHotkey'>
 
 export type AuthorizationType = 'Bearer' | 'Basic' | 'API-Key' | 'None'
 export type BasicValueEncoding = 'raw' | 'base64'
@@ -245,7 +278,7 @@ export interface ElectronAPI {
     }
     settings: {
         get: () => Promise<AppSettings>
-        set: <K extends AppSettingKey>(key: K, value: AppSettings[K]) => Promise<AppSettings>
+        set: <K extends WritableSettingKey>(key: K, value: AppSettings[K]) => Promise<AppSettings>
     }
     models: {
         list: () => Promise<APIModelSummary[]>
@@ -262,6 +295,29 @@ export interface ElectronAPI {
     translate: {
         call: (request: TranslateRequest) => Promise<TranslateResult>
         cancel: (jobId: string) => void
+    }
+    hotkey: {
+        getStatus: () => Promise<HotkeyStatus>
+        set: (accelerator: string) => Promise<HotkeyStatus>
+        /** Pauses the global shortcut while a new combination is recorded. */
+        setSuspended: (suspended: boolean) => void
+    }
+    clipboard: {
+        /** Copies recognized text from the main process, which works while the window is hidden. */
+        autoCopy: (text: string) => Promise<AutoCopyResult>
+    }
+    history: {
+        list: () => Promise<HistoryEntry[]>
+        /** Stores a result when the history setting is on; resolves to whether it was stored. */
+        add: (text: string) => Promise<boolean>
+        delete: (id: string) => Promise<HistoryEntry[]>
+        clear: () => Promise<void>
+    }
+    notify: {
+        /** Lets a hidden OCR7 tell the user that recognition failed. */
+        ocrFailed: () => void
+        /** Moves the progress bar of the corner notice while OCR7 runs hidden (0-100). */
+        progress: (percent: number) => void
     }
     closeAfterCopy: () => void
 }

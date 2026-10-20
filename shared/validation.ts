@@ -14,6 +14,8 @@ import type {
     TranslateRequest,
 } from './contracts.ts'
 import { findSecretReferences } from './apiTemplate.ts'
+import { isHistoryId, MAX_HISTORY_TEXT_LENGTH } from './history.ts'
+import { MAX_OCR_LANGUAGES, parseOcrLanguages } from './ocrLanguages.ts'
 import { getTranslationLanguage, MAX_TRANSLATE_TEXT_LENGTH } from './translation.ts'
 
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
@@ -25,6 +27,10 @@ const SETTING_KEYS = new Set<AppSettingKey>([
     'translateTargetLanguage',
     'translateEngine',
     'translateModelId',
+    'autoCopy',
+    'autoCleanup',
+    'historyEnabled',
+    'ocrLanguages',
 ])
 const MAX_MODEL_NAME_LENGTH = 100
 const MAX_URL_LENGTH = 2_048
@@ -345,6 +351,35 @@ export function validateImageData(value: unknown): string {
     return value
 }
 
+/** Text the renderer asks the main process to copy; large enough for any OCR result, small enough to bound memory. */
+export const MAX_CLIPBOARD_TEXT_LENGTH = 2_000_000
+
+export function validateProgressPercent(value: unknown): number {
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new ContractValidationError('Progress must be a number')
+    return Math.max(0, Math.min(100, Math.round(value)))
+}
+
+export function validateClipboardText(value: unknown): string {
+    if (typeof value !== 'string') throw new ContractValidationError('Clipboard text must be text')
+    if (value.length > MAX_CLIPBOARD_TEXT_LENGTH) {
+        throw new ContractValidationError(`Clipboard text exceeds ${MAX_CLIPBOARD_TEXT_LENGTH} characters`)
+    }
+    return value
+}
+
+export function validateHistoryText(value: unknown): string {
+    if (typeof value !== 'string') throw new ContractValidationError('History text must be text')
+    if (value.length > MAX_HISTORY_TEXT_LENGTH) {
+        throw new ContractValidationError(`History text exceeds ${MAX_HISTORY_TEXT_LENGTH} characters`)
+    }
+    return value
+}
+
+export function validateHistoryId(value: unknown): string {
+    if (!isHistoryId(value)) throw new ContractValidationError('History entry ID is invalid')
+    return value
+}
+
 export function validateSettingUpdate(key: unknown, value: unknown): { key: AppSettingKey; value: AppSettings[AppSettingKey] } {
     if (typeof key !== 'string' || !SETTING_KEYS.has(key as AppSettingKey)) {
         throw new ContractValidationError('Setting key is invalid')
@@ -366,6 +401,13 @@ export function validateSettingUpdate(key: unknown, value: unknown): { key: AppS
     if (key === 'translateModelId') {
         if (value === '') return { key, value }
         return { key, value: validateModelId(value) }
+    }
+    if (key === 'ocrLanguages') {
+        const languages = parseOcrLanguages(value)
+        if (!languages) {
+            throw new ContractValidationError(`OCR languages must be 1 to ${MAX_OCR_LANGUAGES} unique supported languages`)
+        }
+        return { key, value: languages }
     }
     if (typeof value !== 'boolean') throw new ContractValidationError('Setting value must be boolean')
     return { key: key as AppSettingKey, value }

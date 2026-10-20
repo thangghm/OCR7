@@ -5,7 +5,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Header, ControlBar, ProgressBar, ResultArea, ActionBar, SettingsModal } from './components'
+import { Header, ControlBar, ProgressBar, ResultArea, ActionBar, SettingsModal, HistoryDialog } from './components'
 import { ocrService, OCR_CANCELLED_MESSAGE, OCRProgress } from './services/OCRService'
 import { OCRJobController, OCRJobEngine } from './services/OCRJobController'
 import {
@@ -27,6 +27,8 @@ import {
     TranslationState,
 } from './features/ocr/translationState'
 import { selectedModelAfterDeletion } from './features/models/modelSelection'
+import { cleanupText } from '../shared/textCleanup'
+import { DEFAULT_OCR_LANGUAGES } from '../shared/ocrLanguages'
 import {
     hasDraggedFiles,
     isSupportedImageType,
@@ -39,20 +41,23 @@ import './App.css'
 
 function App() {
     // State
-    const [language, setLanguage] = useState('eng')
+    const [languages, setLanguages] = useState<string[]>([...DEFAULT_OCR_LANGUAGES])
     const [model, setModel] = useState('tesseract')
     const [textState, setTextState] = useState<OCRTextState>(beginOCRResult)
     const [isProcessing, setIsProcessing] = useState(false)
     const [progress, setProgress] = useState(0)
     const [activeCase, setActiveCase] = useState<TextCase>('none')
+    // Text as it was before the cleanup button (or automatic cleanup) ran; null when there is nothing to undo.
+    const [cleanupUndo, setCleanupUndo] = useState<string | null>(null)
     const [statusText, setStatusText] = useState('')
     const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false)
     const [modelsVersion, setModelsVersion] = useState(0)  // Track model changes
     const [translation, setTranslation] = useState<TranslationState>(IDLE_TRANSLATION)
     const [resultView, setResultView] = useState<'original' | 'translated'>('original')
     const [isDragActive, setIsDragActive] = useState(false)
     // A drop starts OCR exactly like the upload button, so it is refused whenever that button is unavailable.
-    const canAcceptDrop = !isProcessing && !isSettingsOpen
+    const canAcceptDrop = !isProcessing && !isSettingsOpen && !isHistoryOpen
     const isTranslatedView = resultView === 'translated' && translation.status === 'done'
     // Case formatting is a derived view and applies to whichever text is on screen.
     const resultText = isTranslatedView
@@ -64,7 +69,8 @@ function App() {
     const fileInputRef = useRef<HTMLInputElement>(null)
     // dragenter/dragleave also fire when the pointer crosses child elements.
     const dragDepthRef = useRef(0)
-    const languageRef = useRef(language)
+    // Tesseract language request: the chosen languages joined by "+", first one primary.
+    const languageRef = useRef(languages.join('+'))
     const modelRef = useRef(model)
     const editedTextRef = useRef(textState.editedText)
     const translateJobRef = useRef<string | null>(null)
@@ -74,8 +80,28 @@ function App() {
 
     // Keep refs in sync with state
     useEffect(() => {
-        languageRef.current = language
-    }, [language])
+        languageRef.current = languages.join('+')
+    }, [languages])
+
+    // The chosen languages are remembered between sessions.
+    useEffect(() => {
+        let cancelled = false
+        window.electron?.settings?.get()
+            .then(settings => { if (!cancelled) setLanguages(settings.ocrLanguages) })
+            .catch(() => console.warn('[App] Could not load the saved OCR languages'))
+        return () => { cancelled = true }
+    }, [])
+
+    const handleLanguagesChange = (next: string[]) => {
+        setLanguages(next)
+        window.electron?.settings?.set('ocrLanguages', next)
+            .catch(() => console.warn('[App] Could not save the OCR languages'))
+    }
+
+    // A hidden OCR7 mirrors the progress in its corner notice; the main process ignores it otherwise.
+    useEffect(() => {
+        if (isProcessing) window.electron?.notify?.progress(progress)
+    }, [isProcessing, progress])
 
     useEffect(() => {
         modelRef.current = model
@@ -117,12 +143,40 @@ function App() {
         if (replaced?.engine === 'api') window.electron.api.cancel(replaced.id)
         if (replaced?.engine === 'tesseract') void ocrService.terminate()
         console.log('[App] processImageWithOCR: Job started', { jobId: job.id, engine })
+        let recognizedText = ''
+
+        // Cleanup and copying follow the settings. Copying goes through the main process so it also works
+        // while the window is hidden in the tray.
+        const deliverResult = async (text: string) => {
+            try {
+                const settings = await window.electron.settings.get()
+                // A newer capture may have started while the settings were being read.
+                if (!jobs.isCurrent(job.id)) return
+                let finalText = text
+                if (settings.autoCleanup) {
+                    const cleaned = cleanupText(text)
+                    if (cleaned !== text) {
+                        finalText = cleaned
+                        // Only replace the text while it is still exactly what OCR produced.
+                        setTextState(state => state.rawText === text && state.editedText === text
+                            ? editOCRResult(state, cleaned)
+                            : state)
+                        setCleanupUndo(text)
+                    }
+                }
+                if (settings.autoCopy) await window.electron.clipboard.autoCopy(finalText)
+                if (settings.historyEnabled && finalText.trim()) await window.electron.history.add(finalText)
+            } catch {
+                console.warn('[App] processImageWithOCR: Delivering the result failed')
+            }
+        }
 
         try {
             setIsProcessing(true)
             setProgress(0)
             setStatusText('Initializing...')
             setTextState(beginOCRResult())
+            setCleanupUndo(null)
             setActiveCase('none')
 
             // Check if using API model or Tesseract
@@ -143,6 +197,7 @@ function App() {
                 }
 
                 console.log('[App] processImageWithOCR: API Complete')
+                recognizedText = result.text
                 setTextState(completeOCRResult(result.text))
 
             } else {
@@ -158,6 +213,7 @@ function App() {
                 if (!jobs.isCurrent(job.id)) return
 
                 console.log('[App] processImageWithOCR: Complete, confidence:', result.confidence)
+                recognizedText = result.text
                 setTextState(completeOCRResult(result.text))
             }
 
@@ -166,6 +222,7 @@ function App() {
             setIsProcessing(false)
             setProgress(100)
             setStatusText('')
+            void deliverResult(recognizedText)
 
         } catch (error) {
             if (!jobs.isCurrent(job.id)) return
@@ -176,6 +233,7 @@ function App() {
                 setTextState(beginOCRResult())
             } else {
                 setTextState(failOCRResult(message))
+                window.electron?.notify?.ocrFailed()
             }
             setIsProcessing(false)
             setProgress(0)
@@ -214,7 +272,28 @@ function App() {
     // Handlers
     const handleSettingsClick = () => {
         console.log('[App] handleSettingsClick: Toggling settings')
+        setIsHistoryOpen(false)
         setIsSettingsOpen(prev => !prev)
+    }
+
+    const handleHistoryClick = () => {
+        setIsSettingsOpen(false)
+        setIsHistoryOpen(prev => !prev)
+    }
+
+    const handleHistoryClose = useCallback(() => setIsHistoryOpen(false), [])
+
+    // A saved result is shown like a new one, without running OCR again.
+    const handleHistoryUse = (text: string) => {
+        setTextState(completeOCRResult(text))
+        setCleanupUndo(null)
+        setActiveCase('none')
+        setIsHistoryOpen(false)
+    }
+
+    const handleHistoryOpenSettings = () => {
+        setIsHistoryOpen(false)
+        setIsSettingsOpen(true)
     }
 
     const handleSettingsClose = () => {
@@ -391,7 +470,21 @@ function App() {
 
     const handleResultTextChange = (text: string) => {
         setTextState(state => editOCRResult(state, text))
+        setCleanupUndo(null)
         setActiveCase('none')
+    }
+
+    // One button: clean the text up, or put the previous text back when it was just cleaned.
+    const handleCleanup = () => {
+        if (cleanupUndo !== null) {
+            setTextState(state => editOCRResult(state, cleanupUndo))
+            setCleanupUndo(null)
+            return
+        }
+        const cleaned = cleanupText(textState.editedText)
+        if (cleaned === textState.editedText) return
+        setCleanupUndo(textState.editedText)
+        setTextState(state => editOCRResult(state, cleaned))
     }
 
     const handleModelsChange = (change: { type: 'saved' | 'deleted'; modelId?: string }) => {
@@ -423,14 +516,16 @@ function App() {
             <Header
                 isSettingsOpen={isSettingsOpen}
                 onSettingsClick={handleSettingsClick}
+                isHistoryOpen={isHistoryOpen}
+                onHistoryClick={handleHistoryClick}
             />
 
             <ControlBar
-                language={language}
+                languages={languages}
                 model={model}
                 modelsVersion={modelsVersion}
                 isApiModel={model !== 'tesseract'}
-                onLanguageChange={setLanguage}
+                onLanguageChange={handleLanguagesChange}
                 onModelChange={setModel}
             />
 
@@ -455,6 +550,9 @@ function App() {
                 onViewChange={setResultView}
                 onTextChange={handleResultTextChange}
                 onCopy={handleCopy}
+                canCleanup={!isProcessing && !isTranslatedView && !textState.errorMessage && Boolean(textState.editedText.trim())}
+                cleanupApplied={cleanupUndo !== null}
+                onCleanup={handleCleanup}
             />
 
             <ActionBar
@@ -466,6 +564,13 @@ function App() {
                 translationStatus={translation.status}
                 canTranslate={!textState.errorMessage && Boolean(textState.editedText.trim())}
                 onTranslateClick={handleTranslateClick}
+            />
+
+            <HistoryDialog
+                isOpen={isHistoryOpen}
+                onClose={handleHistoryClose}
+                onUse={handleHistoryUse}
+                onOpenSettings={handleHistoryOpenSettings}
             />
 
             <SettingsModal

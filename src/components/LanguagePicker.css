@@ -1,0 +1,108 @@
+/* LanguagePicker Component Styles */
+
+.language-picker {
+    position: relative;
+    width: 100%;
+}
+
+.language-picker-trigger {
+    width: 100%;
+    padding: 6px 28px 6px 10px;
+    font-size: 12px;
+    font-family: inherit;
+    text-align: left;
+    color: var(--text-primary);
+    background-color: white;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+    background-position: right 6px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+}
+
+.language-picker-trigger:hover:not(:disabled) {
+    border-color: #9ca3af;
+}
+
+.language-picker-trigger:focus-visible,
+.language-picker-trigger[aria-expanded='true'] {
+    outline: none;
+    border-color: var(--primary-action);
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.language-picker-trigger:disabled {
+    background-color: #f3f4f6;
+    color: #9ca3af;
+    cursor: not-allowed;
+}
+
+.language-picker-list {
+    position: absolute;
+    z-index: 50;
+    top: calc(100% + 4px);
+    left: 0;
+    width: 100%;
+    min-width: 190px;
+    /* The window is short: scroll inside the list instead of running past its bottom edge. */
+    max-height: min(240px, calc(100vh - 96px));
+    overflow-y: auto;
+    padding: 4px;
+    margin: 0;
+    list-style: none;
+    background: white;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
+    outline: none;
+}
+
+.language-picker-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    font-size: 12px;
+    color: var(--text-primary);
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.language-picker-option.active {
+    background-color: #f3f4f6;
+}
+
+.language-picker-option.unavailable {
+    color: #9ca3af;
+    cursor: not-allowed;
+}
+
+.language-picker-check {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    font-size: 10px;
+    font-weight: 600;
+    border: 1px solid #d1d5db;
+    border-radius: 3px;
+    color: white;
+}
+
+.language-picker-option.selected .language-picker-check {
+    background-color: var(--primary-action);
+    border-color: var(--primary-action);
+}
+
+.language-picker-hint {
+    padding: 6px 8px 4px;
+    font-size: 10px;
+    color: #9ca3af;
+    border-top: 1px solid #f3f4f6;
+    margin-top: 4px;
+}

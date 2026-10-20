@@ -1,0 +1,61 @@
+/* HotkeyField Component Styles */
+
+.hotkey-controls {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+}
+
+.hotkey-button {
+    min-width: 108px;
+    padding: 5px 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #fff;
+    color: #1f2937;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.hotkey-button:hover:not(:disabled) {
+    border-color: #9ca3af;
+}
+
+.hotkey-button.recording {
+    border-color: var(--primary-action);
+    color: var(--primary-action);
+}
+
+.hotkey-button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.hotkey-link {
+    padding: 2px 0;
+    border: none;
+    background: none;
+    color: var(--primary-action);
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.hotkey-link:disabled {
+    color: #9ca3af;
+    cursor: default;
+}
+
+.hotkey-message {
+    font-size: 10px;
+}
+
+.hotkey-message.warning {
+    color: #92400e;
+}
+
+.hotkey-message.error {
+    color: #991b1b;
+}

@@ -35,12 +35,14 @@ function useLogoCellSize(): number {
 interface HeaderProps {
     onSettingsClick?: () => void
     isSettingsOpen?: boolean
+    onHistoryClick?: () => void
+    isHistoryOpen?: boolean
 }
 
 // macOS shows its native traffic-light buttons at the left edge of the header instead.
 const usesNativeWindowControls = window.electron?.platform === 'darwin'
 
-export function Header({ onSettingsClick, isSettingsOpen }: HeaderProps) {
+export function Header({ onSettingsClick, isSettingsOpen, onHistoryClick, isHistoryOpen }: HeaderProps) {
     const logoCell = useLogoCellSize()
     console.log('[Header] Rendering Header component')
 
@@ -68,10 +70,24 @@ export function Header({ onSettingsClick, isSettingsOpen }: HeaderProps) {
                     className="header-logo"
                     style={{ width: LOGO_COLS * logoCell, height: LOGO_ROWS * logoCell }}
                 />
-                {/* <span className="header-title">OCR Seven</span> */}
+                <span className="header-version" title={`OCR7 version ${__APP_VERSION__}`}>V{__APP_VERSION__}</span>
             </div>
 
             <div className="header-right">
+                {/* History Button */}
+                <button
+                    className={`header-btn ${isHistoryOpen ? 'active' : ''}`}
+                    onClick={onHistoryClick}
+                    title="History"
+                    aria-label="History"
+                    aria-pressed={isHistoryOpen}
+                >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <polyline points="1 4 1 10 7 10" />
+                        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                    </svg>
+                </button>
+
                 {/* Expand Button */}
                 <button
                     className="header-btn"
