@@ -1,0 +1,148 @@
+/**
+ * Implements the `window.electron` contract on top of Tauri, so the React UI runs unchanged in the
+ * Tauri build. Capture, OCR, clipboard and settings go to the Rust side; the features the Tauri
+ * build does not carry yet (API models, translation) answer with safe defaults.
+ */
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import type { AppSettings, ElectronAPI, HistoryEntry, HotkeyStatus, OCRResult } from '../../shared/contracts'
+import { checkHotkey } from '../../shared/hotkey'
+import { addHistoryEntry, isHistoryId, normalizeHistory } from '../../shared/history'
+import { normalizeSettings } from '../../shared/settings'
+import { validateSettingUpdate } from '../../shared/validation'
+
+const NOT_AVAILABLE = 'Not available in the Tauri build yet'
+
+function subscribe<T>(event: string, callback: (payload: T) => void): () => void {
+    let unlisten: (() => void) | null = null
+    let cancelled = false
+    void listen<T>(event, message => callback(message.payload)).then(stop => {
+        if (cancelled) stop()
+        else unlisten = stop
+    })
+    return () => {
+        cancelled = true
+        unlisten?.()
+    }
+}
+
+async function readSettings(): Promise<AppSettings> {
+    return normalizeSettings(await invoke<unknown>('store_read', { name: 'settings' }))
+}
+
+async function readHistory(): Promise<HistoryEntry[]> {
+    const settings = await readSettings()
+    return normalizeHistory(await invoke<unknown>('store_read', { name: 'history' }), settings.historyLimit)
+}
+
+function writeStore(name: string, value: unknown): Promise<void> {
+    return invoke('store_write', { name, value })
+}
+
+let historySequence = 0
+
+const tauriApi: ElectronAPI = {
+    // Replaced by the real platform in installTauriBridge.
+    platform: 'darwin',
+    ping: async () => 'pong',
+    minimize: () => void invoke('window_minimize'),
+    expand: () => void invoke('window_toggle_size'),
+    close: () => void invoke('window_hide'),
+
+    capture: {
+        start: () => void invoke('capture_start'),
+        selectRegion: selection => void invoke('capture_region', { selection }),
+        cancel: sessionId => void invoke('capture_cancel', { sessionId }),
+        onComplete: callback => subscribe<string>('capture:complete', callback),
+        onError: callback => subscribe<string>('capture:error', callback),
+    },
+
+    settings: {
+        get: readSettings,
+        set: async (key, value) => {
+            const update = validateSettingUpdate(key, value)
+            const next = { ...await readSettings(), [update.key]: update.value }
+            await writeStore('settings', next)
+            if (update.key === 'historyLimit') await writeStore('history', await readHistory())
+            return next
+        },
+    },
+
+    models: {
+        list: async () => [],
+        add: () => Promise.reject(new Error(NOT_AVAILABLE)),
+        update: () => Promise.reject(new Error(NOT_AVAILABLE)),
+        delete: async () => [],
+        get: async () => null,
+    },
+
+    api: {
+        call: () => Promise.reject(new Error(NOT_AVAILABLE)),
+        cancel: () => {},
+        test: () => Promise.reject(new Error(NOT_AVAILABLE)),
+    },
+
+    translate: {
+        call: () => Promise.reject(new Error(NOT_AVAILABLE)),
+        cancel: () => {},
+    },
+
+    hotkey: {
+        getStatus: () => invoke('hotkey_status'),
+        set: async accelerator => {
+            // The same rules as the Electron build; an empty value turns the shortcut off.
+            const checked = accelerator === '' ? { ok: true as const, accelerator: '' } : checkHotkey(accelerator, 'darwin')
+            if (!checked.ok) throw new Error(checked.reason)
+            return invoke<HotkeyStatus>('hotkey_set', { accelerator: checked.accelerator })
+        },
+        setSuspended: suspended => void invoke('hotkey_set_suspended', { suspended }),
+    },
+
+    clipboard: {
+        autoCopy: text => invoke('clipboard_auto_copy', { text }),
+    },
+
+    history: {
+        list: readHistory,
+        add: async text => {
+            const settings = await readSettings()
+            if (!settings.historyEnabled) return false
+            const current = await readHistory()
+            const now = Date.now()
+            const next = addHistoryEntry(current, text, `hist_${now}_${++historySequence}`, now, settings.historyLimit)
+            if (next === current) return false
+            await writeStore('history', next)
+            return true
+        },
+        delete: async id => {
+            if (!isHistoryId(id)) throw new Error('History id is invalid')
+            const next = (await readHistory()).filter(entry => entry.id !== id)
+            await writeStore('history', next)
+            return next
+        },
+        clear: () => writeStore('history', []),
+    },
+
+    notify: {
+        ocrFailed: () => void invoke('notify_ocr_failed'),
+        progress: percent => void invoke('notify_progress', { percent }),
+    },
+
+    closeAfterCopy: () => void invoke('window_hide'),
+
+    // Apple Vision on macOS; removed on platforms without a native OCR, so Tesseract is used.
+    ocr: {
+        recognize: (imageData, language) => invoke<OCRResult>('ocr_recognize', { imageData, language }),
+    },
+}
+
+interface PlatformInfo {
+    platform: NodeJS.Platform
+    nativeOcr: boolean
+}
+
+export async function installTauriBridge(): Promise<void> {
+    const info = await invoke<PlatformInfo>('platform_info')
+    const { ocr, ...rest } = tauriApi
+    window.electron = { ...rest, platform: info.platform, ...(info.nativeOcr ? { ocr } : {}) }
+}

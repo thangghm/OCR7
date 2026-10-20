@@ -8,6 +8,7 @@
 
 import { useState, useEffect } from 'react'
 import type { APIModelSummary } from '../../shared/contracts'
+import { builtInOcrName } from '../features/models/modelSelection'
 import { LanguagePicker } from './LanguagePicker'
 import './ControlBar.css'
 
@@ -68,8 +69,8 @@ export function ControlBar({
                     value={model}
                     onChange={handleModelChange}
                 >
-                    {/* Built-in Tesseract */}
-                    <option value="tesseract">Default (Tesseract)</option>
+                    {/* Built-in OCR */}
+                    <option value="tesseract">{`Default (${builtInOcrName()})`}</option>
 
                     {/* API Models */}
                     {apiModels.length > 0 && (

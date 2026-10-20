@@ -4,12 +4,12 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 
-const tsFiles = ['src/**/*.{ts,tsx}', 'electron/**/*.ts', 'shared/**/*.ts', 'vite.config.ts']
+const tsFiles = ['src/**/*.{ts,tsx}', 'electron/**/*.ts', 'shared/**/*.ts', 'vite.config.ts', 'vite.tauri.config.ts']
 
 export default [
     {
         ignores: [
-            '**/node_modules/**', 'dist/**', 'dist-electron/**', 'release/**',
+            '**/node_modules/**', 'dist/**', 'dist-electron/**', 'dist-tauri/**', 'src-tauri/**', 'release/**',
             'coverage/**', '.cache/**', '.vite/**',
         ],
     },
@@ -25,7 +25,7 @@ export default [
         },
     },
     {
-        files: ['electron/**/*.ts', 'shared/**/*.ts', 'vite.config.ts', 'eslint.config.js', 'scripts/**/*.{cjs,mjs}', 'tests/**/*.mjs'],
+        files: ['electron/**/*.ts', 'shared/**/*.ts', 'vite.config.ts', 'vite.tauri.config.ts', 'eslint.config.js', 'scripts/**/*.{cjs,mjs}', 'tests/**/*.mjs'],
         languageOptions: { globals: globals.node },
     },
     { linterOptions: { reportUnusedDisableDirectives: 'error' } },

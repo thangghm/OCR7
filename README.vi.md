@@ -405,6 +405,33 @@ imgs/         icon (.ico cho Windows, .icns cho macOS, template menu bar)
 - Icon: `imgs/icon-macos.svg` là nguồn của `imgs/icon.icns`. Menu bar dùng `imgs/trayTemplate.png`
   và `imgs/trayTemplate@2x.png`.
 
+### Bản build Tauri (thử nghiệm)
+
+Bản build Tauri nằm cạnh bản Electron trên nhánh `tauri-spike`. Nó dùng lại giao diện React và thay
+main process của Electron bằng Rust, nên ứng dụng macOS chỉ khoảng 2 MB thay vì khoảng 120 MB. Bản
+phát hành chính thức vẫn là bản Electron.
+
+- Chuẩn bị: [Rust](https://rustup.rs) (stable) và các yêu cầu của Tauri cho từng nền tảng: Xcode
+  Command Line Tools trên macOS; Microsoft C++ Build Tools và WebView2 trên Windows.
+- Lệnh: `npm run tauri:dev` (phát triển), `npm run tauri:build` (ứng dụng và bộ cài trong
+  `src-tauri/target/release/bundle/`). Giao diện được build bằng `vite.tauri.config.ts` vào `dist-tauri/`.
+- Cấu trúc: `src-tauri/src/main.rs` (cửa sổ, luồng chụp, các command), `hotkey.rs`, `toast.rs`,
+  `native.rs` (dịch vụ của hệ điều hành). Trên macOS, `native/macos.swift` lo chụp màn hình
+  (ScreenCaptureKit), nhận dạng chữ (Apple Vision), panel overlay và thông báo góc màn hình.
+  `src/platform/tauriBridge.ts` dựng `window.electron` trên Tauri nên giao diện không phải sửa.
+- Dữ liệu tách riêng với ứng dụng Electron (identifier `com.ocr7.tauri-spike`).
+
+| Hạng mục | macOS | Windows |
+| --- | --- | --- |
+| Tray, phím tắt chụp, đổi phím tắt | Xong | Đã viết; chưa build, chưa thử |
+| Chụp vùng trên mọi màn hình, đè lên app fullscreen | Xong | Chưa làm (báo chụp lỗi) |
+| Nhận dạng chữ | Apple Vision | Tesseract trong giao diện, như bản Electron |
+| Thông báo góc khi chạy ẩn, tự copy, lịch sử | Xong | Chưa đặt vị trí thông báo |
+| Model API, dịch | Chưa chuyển | Chưa chuyển |
+| Khởi động cùng hệ thống, một instance, tự cập nhật | Chưa chuyển | Chưa chuyển |
+| Nhập settings, lịch sử, model và key từ bản Electron | Chưa chuyển | Chưa chuyển |
+| Ký ứng dụng | Chỉ ad hoc | Chưa có |
+
 ### Tích hợp liên tục
 
 | Workflow | Kích hoạt | Tác dụng |

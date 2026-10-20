@@ -1,0 +1,26 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "OCR7",
+        "url": "index.html",
+        "width": 450,
+        "height": 280,
+        "minWidth": 400,
+        "minHeight": 280,
+        "maximizable": false,
+        "decorations": false
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons/icon.png",
+      "../imgs/icon.ico"
+    ],
+    "targets": [
+      "nsis"
+    ]
+  }
+}

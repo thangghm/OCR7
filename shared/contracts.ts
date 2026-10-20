@@ -322,4 +322,8 @@ export interface ElectronAPI {
         progress: (percent: number) => void
     }
     closeAfterCopy: () => void
+    /** Present in builds that read text with the operating system's OCR instead of Tesseract. */
+    ocr?: {
+        recognize: (imageData: string, language: string) => Promise<OCRResult>
+    }
 }

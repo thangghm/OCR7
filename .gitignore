@@ -4,6 +4,9 @@ node_modules/
 # Build and packaging outputs
 /dist/
 /dist-electron/
+/dist-tauri/
+/src-tauri/target/
+/src-tauri/gen/
 /release/
 *.tsbuildinfo
 

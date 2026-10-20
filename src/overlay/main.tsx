@@ -7,12 +7,13 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { CaptureOverlay } from './CaptureOverlay'
+import { whenPlatformReady } from '../platform/platformReady'
 import './CaptureOverlay.css'
 
 console.log('[Overlay] Initializing capture overlay')
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+void whenPlatformReady().then(() => ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
         <CaptureOverlay />
     </React.StrictMode>
-)
+))

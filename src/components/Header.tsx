@@ -62,7 +62,7 @@ export function Header({ onSettingsClick, isSettingsOpen, onHistoryClick, isHist
     }
 
     return (
-        <header className={`header ${usesNativeWindowControls ? 'header-native-controls' : ''}`}>
+        <header className={`header ${usesNativeWindowControls ? 'header-native-controls' : ''}`} data-tauri-drag-region>
             <div className="header-left">
                 <img
                     src={logo}

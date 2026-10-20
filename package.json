@@ -18,7 +18,12 @@
         "test:packaging": "node --test tests/packaging.test.mjs",
         "check": "npm run lint && npm run typecheck && npm test && npm run build:app",
         "preview": "vite preview",
-        "electron:dev": "vite"
+        "electron:dev": "vite",
+        "tauri": "tauri",
+        "tauri:vite": "vite --config vite.tauri.config.ts",
+        "tauri:vite:build": "vite build --config vite.tauri.config.ts",
+        "tauri:dev": "tauri dev",
+        "tauri:build": "tauri build"
     },
     "engines": {
         "node": ">=24 <25"
@@ -31,6 +36,8 @@
     },
     "devDependencies": {
         "@eslint/js": "9.39.2",
+        "@tauri-apps/api": "~2.12.4",
+        "@tauri-apps/cli": "~2.12.3",
         "@types/react": "^18.3.18",
         "@types/react-dom": "^18.3.5",
         "@typescript-eslint/eslint-plugin": "^8.21.0",

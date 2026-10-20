@@ -25,6 +25,7 @@
     },
     "include": [
         "vite.config.ts",
+        "vite.tauri.config.ts",
         "electron",
         "shared"
     ]

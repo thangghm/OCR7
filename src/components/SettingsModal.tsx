@@ -35,6 +35,7 @@ import {
 import { DEFAULT_HISTORY_LIMIT, MAX_HISTORY_LIMIT } from '../../shared/history'
 import type { AppSettings, TranslateEngine } from '../../shared/contracts'
 import { HotkeyField } from './HotkeyField'
+import { builtInOcrName } from '../features/models/modelSelection'
 import './SettingsModal.css'
 
 type GeneralToggleKey = 'closeAfterCopy' | 'startWithSystem' | 'autoCopy' | 'autoCleanup' | 'historyEnabled'
@@ -918,7 +919,7 @@ export function SettingsModal({
                             min={1}
                             max={MAX_HISTORY_LIMIT}
                             step={1}
-                            disabled={isLoadingSettings}
+                            disabled={isLoadingSettings || !toggles.historyEnabled}
                             onChange={(e) => setHistoryLimitDraft(e.target.value)}
                             onBlur={handleHistoryLimitCommit}
                             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
@@ -1032,11 +1033,11 @@ export function SettingsModal({
 
                     {!isAdding ? (
                         <div className="model-list">
-                            {/* Default Tesseract */}
+                            {/* Built-in OCR */}
                             <div className={`model-item ${selectedModelId === 'tesseract' ? 'active' : ''}`}>
-                                <span className="model-mark builtin" aria-hidden="true">T</span>
+                                <span className="model-mark builtin" aria-hidden="true">{builtInOcrName().charAt(0)}</span>
                                 <div className="model-info">
-                                    <div className="model-name">Default (Tesseract)</div>
+                                    <div className="model-name">{`Default (${builtInOcrName()})`}</div>
                                     <div className="model-sub">Built-in OCR</div>
                                 </div>
                                 {selectedModelId === 'tesseract' && <span className="model-badge active">In use</span>}

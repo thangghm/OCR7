@@ -56,9 +56,23 @@ interface Initialization {
     promise: Promise<OCRWorker>
 }
 
-const defaultWorkerFactory: WorkerFactory = async (language, onProgress) => Tesseract.createWorker(language, 1, {
-    logger: message => onProgress({ status: message.status, progress: message.progress }),
-})
+type NativeOcr = NonNullable<Window['electron']['ocr']>
+
+/** Wraps the operating system's OCR in the worker interface, so the lifecycle code stays the same. */
+function createNativeWorker(ocr: NativeOcr, language: string): OCRWorker {
+    return {
+        recognize: (async (image: string) => ({ data: await ocr.recognize(image, language) })) as unknown as OCRWorker['recognize'],
+        terminate: (async () => undefined) as unknown as OCRWorker['terminate'],
+    }
+}
+
+const defaultWorkerFactory: WorkerFactory = async (language, onProgress) => {
+    const nativeOcr = typeof window === 'undefined' ? undefined : window.electron?.ocr
+    if (nativeOcr) return createNativeWorker(nativeOcr, language)
+    return Tesseract.createWorker(language, 1, {
+        logger: message => onProgress({ status: message.status, progress: message.progress }),
+    })
+}
 
 export function mapWorkerProgress(progress: WorkerProgress): OCRProgress {
     const ratio = Math.max(0, Math.min(1, progress.progress))

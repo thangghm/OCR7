@@ -408,6 +408,33 @@ imgs/         icons (Windows .ico, macOS .icns, menu bar templates)
 - Icons: `imgs/icon-macos.svg` is the source of `imgs/icon.icns`. The menu bar uses
   `imgs/trayTemplate.png` and `imgs/trayTemplate@2x.png`.
 
+### Tauri build (experimental)
+
+A Tauri build lives next to the Electron one on the `tauri-spike` branch. It reuses the React UI
+and replaces the Electron main process with Rust, so the macOS app is about 2 MB instead of about
+120 MB. The Electron build is still the released app.
+
+- Setup: [Rust](https://rustup.rs) (stable) and the Tauri prerequisites for your platform: Xcode
+  Command Line Tools on macOS; Microsoft C++ Build Tools and WebView2 on Windows.
+- Commands: `npm run tauri:dev` (development), `npm run tauri:build` (app and installer in
+  `src-tauri/target/release/bundle/`). The UI is built with `vite.tauri.config.ts` into `dist-tauri/`.
+- Layout: `src-tauri/src/main.rs` (windows, capture flow, commands), `hotkey.rs`, `toast.rs`,
+  `native.rs` (operating-system services). On macOS `native/macos.swift` does screen capture
+  (ScreenCaptureKit), text recognition (Apple Vision), the overlay panels and the corner notice.
+  `src/platform/tauriBridge.ts` implements `window.electron` on top of Tauri, so the UI is unchanged.
+- Data is kept apart from the Electron app (identifier `com.ocr7.tauri-spike`).
+
+| Area | macOS | Windows |
+| --- | --- | --- |
+| Tray, capture shortcut, shortcut changes | Done | Written; not yet built or tested |
+| Region capture on every display, over fullscreen apps | Done | Not implemented (reports a capture failure) |
+| Text recognition | Apple Vision | Tesseract in the UI, as in the Electron build |
+| Corner notice while hidden, auto-copy, history | Done | Notice placement not implemented |
+| API models, translation | Not ported | Not ported |
+| Start with system, single instance, auto-update | Not ported | Not ported |
+| Importing settings, history, models and keys from the Electron app | Not ported | Not ported |
+| Signing | Ad hoc only | None |
+
 ### Continuous integration
 
 | Workflow | Trigger | What it does |
