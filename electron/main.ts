@@ -464,6 +464,9 @@ async function captureRegion(selection: CaptureSelection): Promise<void> {
 /** The global shortcut: capture without opening the window when OCR7 sits in the tray. */
 function captureFromHotkey(): void {
     if (!mainWindow || mainWindow.isDestroyed()) return
+    // A capture that is already preparing or selecting has hidden the window, so a second press (or a
+    // double-tap) must not read that as "OCR7 was hidden" and keep the window away afterwards.
+    if (captureSessions.snapshot) return
     const windowVisible = mainWindow.isVisible() && !mainWindow.isMinimized()
     console.log('[Main] captureFromHotkey: Triggered', { windowVisible })
     startCapture({ restoreMainWindow: windowVisible })
