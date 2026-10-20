@@ -5,6 +5,7 @@ import {
     OCR_ASSET_LOAD_FAILED_MESSAGE,
     OCR_CANCELLED_MESSAGE,
     mapWorkerProgress,
+    resolveOcrLanguage,
 } from '../src/services/OCRService.ts'
 
 function deferred() {
@@ -141,4 +142,25 @@ test('twenty complete and terminate cycles leave no ready worker', async () => {
     }
     assert.equal(creations, 20)
     assert.equal(terminations, 20)
+})
+
+test('several languages become one Tesseract language string, primary first', () => {
+    assert.equal(resolveOcrLanguage('vie+eng+kor'), 'vie+eng+kor')
+    assert.equal(resolveOcrLanguage('eng'), 'eng')
+    assert.equal(resolveOcrLanguage('chi+jpn'), 'chi_sim+jpn')
+    assert.equal(resolveOcrLanguage('eng+eng+vie'), 'eng+vie')
+    // Unknown names are dropped; with nothing left English is used.
+    assert.equal(resolveOcrLanguage('xx+vie'), 'vie')
+    assert.equal(resolveOcrLanguage('xx'), 'eng')
+    assert.equal(resolveOcrLanguage(''), 'eng')
+})
+
+test('a worker is created for the combined languages and reused until they change', async () => {
+    const created = []
+    const worker = { recognize: async () => result(), terminate: async () => {} }
+    const service = new OCRService(async language => { created.push(language); return worker })
+    await service.recognize('image-a', undefined, 'vie+eng')
+    await service.recognize('image-b', undefined, 'vie+eng')
+    await service.recognize('image-c', undefined, 'vie+eng+kor')
+    assert.deepEqual(created, ['vie+eng', 'vie+eng+kor'])
 })

@@ -2,37 +2,26 @@
  * ControlBar Component
  * 
  * Displays the control bar with:
- * - Language dropdown (English by default)
+ * - Language picker (up to three OCR languages, English by default)
  * - OCR Model dropdown (includes saved API models)
  */
 
 import { useState, useEffect } from 'react'
 import type { APIModelSummary } from '../../shared/contracts'
+import { LanguagePicker } from './LanguagePicker'
 import './ControlBar.css'
 
 interface ControlBarProps {
-    language: string
+    languages: string[]
     model: string
     modelsVersion?: number  // Increment to reload models
     isApiModel?: boolean
-    onLanguageChange?: (language: string) => void
+    onLanguageChange?: (languages: string[]) => void
     onModelChange?: (model: string) => void
 }
 
-const LANGUAGES = [
-    { value: 'eng', label: 'English' },
-    { value: 'vie', label: 'Vietnamese' },
-    { value: 'chi', label: 'Chinese' },
-    { value: 'jpn', label: 'Japanese' },
-    { value: 'kor', label: 'Korean' },
-    { value: 'rus', label: 'Russian' },
-    { value: 'deu', label: 'German' },
-    { value: 'fra', label: 'French' },
-    { value: 'spa', label: 'Spanish' },
-]
-
 export function ControlBar({
-    language,
+    languages,
     model,
     modelsVersion = 0,
     isApiModel = false,
@@ -55,12 +44,6 @@ export function ControlBar({
         loadModels()
     }, [modelsVersion])
 
-    const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-        const newLanguage = e.target.value
-        console.log('[ControlBar] handleLanguageChange:', newLanguage)
-        onLanguageChange?.(newLanguage)
-    }
-
     const handleModelChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const newModel = e.target.value
         console.log('[ControlBar] handleModelChange:', newModel)
@@ -70,19 +53,13 @@ export function ControlBar({
     return (
         <div className="control-bar">
             <div className={`control-item ${isApiModel ? 'disabled' : ''}`}>
-                <select
-                    className="control-select"
-                    value={language}
-                    onChange={handleLanguageChange}
+                <LanguagePicker
+                    languages={languages}
+                    onChange={onLanguageChange}
                     disabled={isApiModel}
-                    title={isApiModel ? 'Language is controlled by the API model' : 'Select OCR language'}
-                >
-                    {LANGUAGES.map(lang => (
-                        <option key={lang.value} value={lang.value}>
-                            {isApiModel ? 'Auto (API)' : lang.label}
-                        </option>
-                    ))}
-                </select>
+                    disabledLabel="Auto (API)"
+                    disabledTitle="Language is controlled by the API model"
+                />
             </div>
 
             <div className="control-item">

@@ -28,6 +28,7 @@ import {
 } from './features/ocr/translationState'
 import { selectedModelAfterDeletion } from './features/models/modelSelection'
 import { cleanupText } from '../shared/textCleanup'
+import { DEFAULT_OCR_LANGUAGES } from '../shared/ocrLanguages'
 import {
     hasDraggedFiles,
     isSupportedImageType,
@@ -40,7 +41,7 @@ import './App.css'
 
 function App() {
     // State
-    const [language, setLanguage] = useState('eng')
+    const [languages, setLanguages] = useState<string[]>([...DEFAULT_OCR_LANGUAGES])
     const [model, setModel] = useState('tesseract')
     const [textState, setTextState] = useState<OCRTextState>(beginOCRResult)
     const [isProcessing, setIsProcessing] = useState(false)
@@ -67,7 +68,8 @@ function App() {
     const fileInputRef = useRef<HTMLInputElement>(null)
     // dragenter/dragleave also fire when the pointer crosses child elements.
     const dragDepthRef = useRef(0)
-    const languageRef = useRef(language)
+    // Tesseract language request: the chosen languages joined by "+", first one primary.
+    const languageRef = useRef(languages.join('+'))
     const modelRef = useRef(model)
     const editedTextRef = useRef(textState.editedText)
     const translateJobRef = useRef<string | null>(null)
@@ -77,8 +79,23 @@ function App() {
 
     // Keep refs in sync with state
     useEffect(() => {
-        languageRef.current = language
-    }, [language])
+        languageRef.current = languages.join('+')
+    }, [languages])
+
+    // The chosen languages are remembered between sessions.
+    useEffect(() => {
+        let cancelled = false
+        window.electron?.settings?.get()
+            .then(settings => { if (!cancelled) setLanguages(settings.ocrLanguages) })
+            .catch(() => console.warn('[App] Could not load the saved OCR languages'))
+        return () => { cancelled = true }
+    }, [])
+
+    const handleLanguagesChange = (next: string[]) => {
+        setLanguages(next)
+        window.electron?.settings?.set('ocrLanguages', next)
+            .catch(() => console.warn('[App] Could not save the OCR languages'))
+    }
 
     useEffect(() => {
         modelRef.current = model
@@ -474,11 +491,11 @@ function App() {
             />
 
             <ControlBar
-                language={language}
+                languages={languages}
                 model={model}
                 modelsVersion={modelsVersion}
                 isApiModel={model !== 'tesseract'}
-                onLanguageChange={setLanguage}
+                onLanguageChange={handleLanguagesChange}
                 onModelChange={setModel}
             />
 
