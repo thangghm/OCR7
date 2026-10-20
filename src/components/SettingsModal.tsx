@@ -9,7 +9,7 @@
  * - API Model management list
  */
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { parseCURL, ParsedCURL, findImagePlaceholder } from '../utils/curlParser'
 import type {
     APIExecutionConfig,
@@ -218,6 +218,7 @@ export function SettingsModal({
     onModelsChange
 }: SettingsModalProps) {
     const [tab, setTab] = useState<SettingsTab>('general')
+    const overlayRef = useRef<HTMLDivElement>(null)
     const [isAdding, setIsAdding] = useState(false)
     const [addModelMode, setAddModelMode] = useState<'provider' | 'curl'>('provider')
     const [selectedProviderId, setSelectedProviderId] = useState<OCRProviderId>('openai')
@@ -363,11 +364,17 @@ export function SettingsModal({
 
     if (!isOpen) return null
 
+    // Each tab starts at its top, so a scroll position from the other tab never carries over.
+    const selectTab = (next: SettingsTab) => {
+        setTab(next)
+        overlayRef.current?.scrollTo({ top: 0 })
+    }
+
     const handleTabKeyDown = (event: React.KeyboardEvent) => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
         event.preventDefault()
         const next: SettingsTab = tab === 'general' ? 'models' : 'general'
-        setTab(next)
+        selectTab(next)
         document.getElementById(`settings-tab-${next}`)?.focus()
     }
 
@@ -801,7 +808,7 @@ export function SettingsModal({
     const visibleTestResult = testResult && testResult.signature === draftFingerprint ? testResult : null
 
     return (
-        <div className="settings-overlay" onClick={handleOverlayClick}>
+        <div className="settings-overlay" ref={overlayRef} onClick={handleOverlayClick}>
             <div className="settings-content">
                 <div className="settings-tabs" role="tablist" aria-label="Settings sections" onKeyDown={handleTabKeyDown}>
                     {SETTINGS_TABS.map(item => (
@@ -814,7 +821,7 @@ export function SettingsModal({
                             aria-controls={`settings-panel-${item.id}`}
                             tabIndex={tab === item.id ? 0 : -1}
                             className={`settings-tab ${tab === item.id ? 'active' : ''}`}
-                            onClick={() => setTab(item.id)}
+                            onClick={() => selectTab(item.id)}
                         >
                             {item.label}
                         </button>

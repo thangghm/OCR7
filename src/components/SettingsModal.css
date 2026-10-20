@@ -16,6 +16,8 @@
     flex-direction: column;
     /* Allows content to scroll if it exceeds window height */
     overflow-y: auto;
+    /* Keep the same width on every tab, whether or not it needs a scrollbar. */
+    scrollbar-gutter: stable;
     padding: 0;
 }
 
