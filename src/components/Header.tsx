@@ -70,7 +70,7 @@ export function Header({ onSettingsClick, isSettingsOpen, onHistoryClick, isHist
                     className="header-logo"
                     style={{ width: LOGO_COLS * logoCell, height: LOGO_ROWS * logoCell }}
                 />
-                {/* <span className="header-title">OCR Seven</span> */}
+                <span className="header-version" title={`OCR7 version ${__APP_VERSION__}`}>V{__APP_VERSION__}</span>
             </div>
 
             <div className="header-right">
@@ -83,8 +83,8 @@ export function Header({ onSettingsClick, isSettingsOpen, onHistoryClick, isHist
                     aria-pressed={isHistoryOpen}
                 >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <circle cx="12" cy="12" r="10" />
-                        <polyline points="12 6 12 12 16 14" />
+                        <polyline points="1 4 1 10 7 10" />
+                        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
                     </svg>
                 </button>
 
