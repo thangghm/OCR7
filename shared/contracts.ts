@@ -47,9 +47,19 @@ export interface AppSettings {
     translateEngine: TranslateEngine
     /** Saved API model used when `translateEngine` is `model`; empty when unset. */
     translateModelId: string
+    /** Copy the recognized text to the clipboard as soon as OCR finishes. */
+    autoCopy: boolean
+    /** Run the text cleanup before auto-copy (and when the cleanup button is used). */
+    autoCleanup: boolean
+    /** Keep the most recent recognized texts (text only, never images). */
+    historyEnabled: boolean
+    /** One to three OCR language codes, in priority order. */
+    ocrLanguages: string[]
 }
 
 export type AppSettingKey = keyof AppSettings
+/** Keys the renderer may write through the generic settings channel. */
+export type WritableSettingKey = AppSettingKey
 
 export type AuthorizationType = 'Bearer' | 'Basic' | 'API-Key' | 'None'
 export type BasicValueEncoding = 'raw' | 'base64'
@@ -245,7 +255,7 @@ export interface ElectronAPI {
     }
     settings: {
         get: () => Promise<AppSettings>
-        set: <K extends AppSettingKey>(key: K, value: AppSettings[K]) => Promise<AppSettings>
+        set: <K extends WritableSettingKey>(key: K, value: AppSettings[K]) => Promise<AppSettings>
     }
     models: {
         list: () => Promise<APIModelSummary[]>

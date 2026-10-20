@@ -6,13 +6,13 @@ import type {
     APIRecognitionResult,
     APITestResult,
     AppErrorCode,
-    AppSettingKey,
     AppSettings,
     CaptureSelection,
     ElectronAPI,
     IPCResult,
     TranslateRequest,
     TranslateResult,
+    WritableSettingKey,
 } from '../shared/contracts'
 import { subscribeToIpc, Unsubscribe } from './ipcSubscription'
 
@@ -55,7 +55,7 @@ const electronApi: ElectronAPI = {
 
     settings: {
         get: () => invoke<AppSettings>('settings:get'),
-        set: <K extends AppSettingKey>(key: K, value: AppSettings[K]) =>
+        set: <K extends WritableSettingKey>(key: K, value: AppSettings[K]) =>
             invoke<AppSettings>('settings:set', key, value),
     },
 

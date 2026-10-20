@@ -14,6 +14,7 @@ import type {
     TranslateRequest,
 } from './contracts.ts'
 import { findSecretReferences } from './apiTemplate.ts'
+import { MAX_OCR_LANGUAGES, parseOcrLanguages } from './ocrLanguages.ts'
 import { getTranslationLanguage, MAX_TRANSLATE_TEXT_LENGTH } from './translation.ts'
 
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
@@ -25,6 +26,10 @@ const SETTING_KEYS = new Set<AppSettingKey>([
     'translateTargetLanguage',
     'translateEngine',
     'translateModelId',
+    'autoCopy',
+    'autoCleanup',
+    'historyEnabled',
+    'ocrLanguages',
 ])
 const MAX_MODEL_NAME_LENGTH = 100
 const MAX_URL_LENGTH = 2_048
@@ -366,6 +371,13 @@ export function validateSettingUpdate(key: unknown, value: unknown): { key: AppS
     if (key === 'translateModelId') {
         if (value === '') return { key, value }
         return { key, value: validateModelId(value) }
+    }
+    if (key === 'ocrLanguages') {
+        const languages = parseOcrLanguages(value)
+        if (!languages) {
+            throw new ContractValidationError(`OCR languages must be 1 to ${MAX_OCR_LANGUAGES} unique supported languages`)
+        }
+        return { key, value: languages }
     }
     if (typeof value !== 'boolean') throw new ContractValidationError('Setting value must be boolean')
     return { key: key as AppSettingKey, value }

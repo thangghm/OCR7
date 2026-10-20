@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { formatOcrLanguageTag, parseOcrLanguages } from '../shared/ocrLanguages.ts'
+import { DEFAULT_SETTINGS, normalizeSettings } from '../shared/settings.ts'
+import { ContractValidationError, validateSettingUpdate } from '../shared/validation.ts'
+
+test('a store written by an older version keeps its values and gains the new defaults', () => {
+    const legacy = {
+        ocrQuality: 'best',
+        closeAfterCopy: true,
+        startWithSystem: true,
+        translateTargetLanguage: 'fr',
+        translateEngine: 'model',
+        translateModelId: 'model_abc123',
+    }
+    assert.deepEqual(normalizeSettings(legacy), {
+        ...legacy,
+        autoCopy: false,
+        autoCleanup: false,
+        historyEnabled: false,
+        ocrLanguages: ['eng'],
+    })
+})
+
+test('malformed stored settings fall back per key without discarding valid ones', () => {
+    const result = normalizeSettings({
+        ocrQuality: 'ultra',
+        closeAfterCopy: 'yes',
+        autoCopy: true,
+        translateTargetLanguage: 'zz-not-a-language',
+        translateModelId: 'not-a-model-id',
+        ocrLanguages: ['eng', 'eng'],
+    })
+    assert.equal(result.ocrQuality, DEFAULT_SETTINGS.ocrQuality)
+    assert.equal(result.closeAfterCopy, false)
+    assert.equal(result.autoCopy, true)
+    assert.equal(result.translateTargetLanguage, DEFAULT_SETTINGS.translateTargetLanguage)
+    assert.equal(result.translateModelId, '')
+    assert.deepEqual(result.ocrLanguages, ['eng'])
+    assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS)
+    assert.deepEqual(normalizeSettings([1, 2]), DEFAULT_SETTINGS)
+})
+
+test('OCR language lists are limited to three unique supported languages', () => {
+    assert.deepEqual(parseOcrLanguages(['vie', 'eng', 'kor']), ['vie', 'eng', 'kor'])
+    for (const invalid of [[], ['vie', 'eng', 'kor', 'jpn'], ['eng', 'eng'], ['xx'], 'eng', null, [1]]) {
+        assert.equal(parseOcrLanguages(invalid), null)
+    }
+    assert.equal(formatOcrLanguageTag(['vie', 'eng', 'kor']), 'Vi-En-Kr')
+    assert.equal(formatOcrLanguageTag(['eng']), 'En')
+})
+
+test('new settings are validated before they reach the store', () => {
+    assert.deepEqual(validateSettingUpdate('ocrLanguages', ['vie', 'eng']), { key: 'ocrLanguages', value: ['vie', 'eng'] })
+    for (const key of ['autoCopy', 'autoCleanup', 'historyEnabled']) {
+        assert.deepEqual(validateSettingUpdate(key, true), { key, value: true })
+        assert.throws(() => validateSettingUpdate(key, 'true'), ContractValidationError)
+    }
+    assert.throws(() => validateSettingUpdate('ocrLanguages', ['vie', 'eng', 'kor', 'jpn']), ContractValidationError)
+    assert.throws(() => validateSettingUpdate('ocrLanguages', ['klingon']), ContractValidationError)
+    assert.throws(() => validateSettingUpdate('unknownKey', true), ContractValidationError)
+})

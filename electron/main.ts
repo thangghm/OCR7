@@ -11,6 +11,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Store from 'electron-store'
 import type { AppSettings, CaptureSelection } from '../shared/contracts'
+import { DEFAULT_SETTINGS, normalizeSettings } from '../shared/settings'
 import { findCaptureSourceByDisplayId, mapDipSelectionToThumbnail } from '../shared/captureGeometry'
 import { registerAppIpc } from './ipc/registerAppIpc'
 import { guardNavigation } from './navigationGuard'
@@ -54,16 +55,10 @@ if (!app.isPackaged) {
     app.setPath('userData', path.join(app.getPath('appData'), 'ocr7-app-dev'))
 }
 
-const store = new Store<AppSettings>({
-    defaults: {
-        ocrQuality: 'fast',
-        closeAfterCopy: false,
-        startWithSystem: false,
-        translateTargetLanguage: 'vi',
-        translateEngine: 'mymemory',
-        translateModelId: '',
-    }
-})
+const store = new Store<AppSettings>({ defaults: DEFAULT_SETTINGS })
+// Older stores lack the newer keys and a damaged file may hold invalid values: keep what is valid, default the rest.
+const migratedSettings = normalizeSettings(store.store)
+if (JSON.stringify(migratedSettings) !== JSON.stringify(store.store)) store.set(migratedSettings)
 
 const modelsStore = new Store<Record<string, unknown>>({
     name: 'api-models',
@@ -510,7 +505,7 @@ app.whenReady().then(() => {
             if (store.get('closeAfterCopy')) mainWindow?.hide()
         },
         settings: {
-            get: () => store.store,
+            get: () => normalizeSettings(store.store),
             set: (key, value) => {
                 store.set(key, value)
                 return store.store
