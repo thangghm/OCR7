@@ -24,6 +24,11 @@ interface ResultAreaProps {
     onViewChange?: (view: 'original' | 'translated') => void
     onTextChange?: (text: string) => void
     onCopy?: () => void
+    /** Shows the cleanup button next to the copy button. */
+    canCleanup?: boolean
+    /** The text was just cleaned, so the button restores the previous text. */
+    cleanupApplied?: boolean
+    onCleanup?: () => void
 }
 
 export function ResultArea({
@@ -34,7 +39,10 @@ export function ResultArea({
     notice = null,
     onViewChange,
     onTextChange,
-    onCopy
+    onCopy,
+    canCleanup = false,
+    cleanupApplied = false,
+    onCleanup,
 }: ResultAreaProps) {
     const [copied, setCopied] = useState(false)
 
@@ -97,6 +105,22 @@ export function ResultArea({
             )}
             {text && (
                 <>
+                    {canCleanup && (
+                        <button
+                            type="button"
+                            className={`copy-btn cleanup-btn ${cleanupApplied ? 'applied' : ''}`}
+                            onClick={() => onCleanup?.()}
+                            title={cleanupApplied ? 'Undo cleanup' : 'Clean up text: join broken lines and fix spacing'}
+                            aria-label={cleanupApplied ? 'Undo cleanup' : 'Clean up text'}
+                            aria-pressed={cleanupApplied}
+                        >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                                <line x1="4" y1="6" x2="20" y2="6" />
+                                <line x1="4" y1="12" x2="20" y2="12" />
+                                <line x1="4" y1="18" x2="13" y2="18" />
+                            </svg>
+                        </button>
+                    )}
                     <button
                         className={`copy-btn ${copied ? 'copied' : ''}`}
                         onClick={handleCopy}

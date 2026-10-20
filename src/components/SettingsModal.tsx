@@ -36,7 +36,7 @@ import type { AppSettings, TranslateEngine } from '../../shared/contracts'
 import { HotkeyField } from './HotkeyField'
 import './SettingsModal.css'
 
-type GeneralToggleKey = 'closeAfterCopy' | 'startWithSystem' | 'autoCopy'
+type GeneralToggleKey = 'closeAfterCopy' | 'startWithSystem' | 'autoCopy' | 'autoCleanup'
 
 interface SettingsModalProps {
     isOpen: boolean
@@ -204,6 +204,7 @@ export function SettingsModal({
         closeAfterCopy: false,
         startWithSystem: false,
         autoCopy: false,
+        autoCleanup: false,
     })
     const [isLoadingSettings, setIsLoadingSettings] = useState(false)
 
@@ -252,6 +253,7 @@ export function SettingsModal({
                     closeAfterCopy: settings.closeAfterCopy,
                     startWithSystem: settings.startWithSystem,
                     autoCopy: settings.autoCopy,
+                    autoCleanup: settings.autoCleanup,
                 })
                 setTranslateLanguage(settings.translateTargetLanguage)
                 setTranslateEngine(settings.translateEngine)
@@ -808,6 +810,23 @@ export function SettingsModal({
                                 type="checkbox"
                                 checked={toggles.autoCopy}
                                 onChange={(e) => handleToggleSetting('autoCopy', e.target.checked)}
+                                disabled={isLoadingSettings}
+                            />
+                            <span className="slider"></span>
+                        </label>
+                    </div>
+                    <div className="settings-row">
+                        <span className="settings-row-text">
+                            <span className="label">Clean up text automatically</span>
+                            <span className="settings-row-hint">
+                                Join broken lines and fix spacing before the result is shown and copied
+                            </span>
+                        </span>
+                        <label className="toggle-switch">
+                            <input
+                                type="checkbox"
+                                checked={toggles.autoCleanup}
+                                onChange={(e) => handleToggleSetting('autoCleanup', e.target.checked)}
                                 disabled={isLoadingSettings}
                             />
                             <span className="slider"></span>

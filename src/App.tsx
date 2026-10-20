@@ -27,6 +27,7 @@ import {
     TranslationState,
 } from './features/ocr/translationState'
 import { selectedModelAfterDeletion } from './features/models/modelSelection'
+import { cleanupText } from '../shared/textCleanup'
 import {
     hasDraggedFiles,
     isSupportedImageType,
@@ -45,6 +46,8 @@ function App() {
     const [isProcessing, setIsProcessing] = useState(false)
     const [progress, setProgress] = useState(0)
     const [activeCase, setActiveCase] = useState<TextCase>('none')
+    // Text as it was before the cleanup button (or automatic cleanup) ran; null when there is nothing to undo.
+    const [cleanupUndo, setCleanupUndo] = useState<string | null>(null)
     const [statusText, setStatusText] = useState('')
     const [isSettingsOpen, setIsSettingsOpen] = useState(false)
     const [modelsVersion, setModelsVersion] = useState(0)  // Track model changes
@@ -119,15 +122,28 @@ function App() {
         console.log('[App] processImageWithOCR: Job started', { jobId: job.id, engine })
         let recognizedText = ''
 
-        // Copying goes through the main process so it also works while the window is hidden in the tray.
-        const copyWhenEnabled = async (text: string) => {
+        // Cleanup and copying follow the settings. Copying goes through the main process so it also works
+        // while the window is hidden in the tray.
+        const deliverResult = async (text: string) => {
             try {
                 const settings = await window.electron.settings.get()
-                // A newer capture may have started while the setting was being read.
-                if (!settings.autoCopy || !jobs.isCurrent(job.id)) return
-                await window.electron.clipboard.autoCopy(text)
+                // A newer capture may have started while the settings were being read.
+                if (!jobs.isCurrent(job.id)) return
+                let finalText = text
+                if (settings.autoCleanup) {
+                    const cleaned = cleanupText(text)
+                    if (cleaned !== text) {
+                        finalText = cleaned
+                        // Only replace the text while it is still exactly what OCR produced.
+                        setTextState(state => state.rawText === text && state.editedText === text
+                            ? editOCRResult(state, cleaned)
+                            : state)
+                        setCleanupUndo(text)
+                    }
+                }
+                if (settings.autoCopy) await window.electron.clipboard.autoCopy(finalText)
             } catch {
-                console.warn('[App] processImageWithOCR: Auto-copy failed')
+                console.warn('[App] processImageWithOCR: Delivering the result failed')
             }
         }
 
@@ -136,6 +152,7 @@ function App() {
             setProgress(0)
             setStatusText('Initializing...')
             setTextState(beginOCRResult())
+            setCleanupUndo(null)
             setActiveCase('none')
 
             // Check if using API model or Tesseract
@@ -181,7 +198,7 @@ function App() {
             setIsProcessing(false)
             setProgress(100)
             setStatusText('')
-            void copyWhenEnabled(recognizedText)
+            void deliverResult(recognizedText)
 
         } catch (error) {
             if (!jobs.isCurrent(job.id)) return
@@ -408,7 +425,21 @@ function App() {
 
     const handleResultTextChange = (text: string) => {
         setTextState(state => editOCRResult(state, text))
+        setCleanupUndo(null)
         setActiveCase('none')
+    }
+
+    // One button: clean the text up, or put the previous text back when it was just cleaned.
+    const handleCleanup = () => {
+        if (cleanupUndo !== null) {
+            setTextState(state => editOCRResult(state, cleanupUndo))
+            setCleanupUndo(null)
+            return
+        }
+        const cleaned = cleanupText(textState.editedText)
+        if (cleaned === textState.editedText) return
+        setCleanupUndo(textState.editedText)
+        setTextState(state => editOCRResult(state, cleaned))
     }
 
     const handleModelsChange = (change: { type: 'saved' | 'deleted'; modelId?: string }) => {
@@ -472,6 +503,9 @@ function App() {
                 onViewChange={setResultView}
                 onTextChange={handleResultTextChange}
                 onCopy={handleCopy}
+                canCleanup={!isProcessing && !isTranslatedView && !textState.errorMessage && Boolean(textState.editedText.trim())}
+                cleanupApplied={cleanupUndo !== null}
+                onCleanup={handleCleanup}
             />
 
             <ActionBar
