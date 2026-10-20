@@ -228,8 +228,9 @@ The **History** button in the header lists the saved results: click one to show 
 
 The capture shortcut selects a region from any application. The default is `Ctrl+Alt+Shift+C`
 (`Cmd+Option+Shift+C` on macOS). When OCR7 is hidden in the tray, the capture runs without opening the
-window; with **Copy text automatically** on, a small notice in the corner confirms that the text was
-copied (it shows only a character count, never the text).
+window. A small notice appears in the corner as soon as the capture starts, shows a progress bar while
+the text is read, and, with **Copy text automatically** on, confirms that the text was copied (it shows
+only a character count, never the text).
 
 To change the shortcut, open **Settings**, click the shortcut and press the new combination. It needs
 at least two modifier keys, and OCR7 saves it only after the operating system accepts it. If another

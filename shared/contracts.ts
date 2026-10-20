@@ -316,6 +316,8 @@ export interface ElectronAPI {
     notify: {
         /** Lets a hidden OCR7 tell the user that recognition failed. */
         ocrFailed: () => void
+        /** Moves the progress bar of the corner notice while OCR7 runs hidden (0-100). */
+        progress: (percent: number) => void
     }
     closeAfterCopy: () => void
 }

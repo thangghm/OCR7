@@ -227,8 +227,8 @@ Nút **History** ở header liệt kê các kết quả đã lưu: bấm vào m�
 
 Phím tắt chụp cho phép chọn vùng từ bất kỳ ứng dụng nào. Mặc định là `Ctrl+Alt+Shift+C`
 (`Cmd+Option+Shift+C` trên macOS). Khi OCR7 đang ẩn trong tray, việc chụp chạy mà không mở cửa sổ;
-nếu bật **Copy text automatically**, một thông báo nhỏ ở góc màn hình xác nhận đã copy (chỉ hiện số
-ký tự, không bao giờ hiện nội dung).
+một thông báo nhỏ ở góc màn hình hiện ngay khi bắt đầu chụp, có thanh tiến trình khi đọc chữ và, nếu bật
+**Copy text automatically**, xác nhận đã copy (chỉ hiện số ký tự, không bao giờ hiện nội dung).
 
 Để đổi phím, mở **Settings**, bấm vào phím tắt rồi nhấn tổ hợp mới. Cần ít nhất hai phím bổ trợ, và
 OCR7 chỉ lưu sau khi hệ điều hành chấp nhận. Nếu ứng dụng khác đã dùng tổ hợp đó, phím cũ vẫn giữ

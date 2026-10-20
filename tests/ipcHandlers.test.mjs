@@ -27,7 +27,7 @@ const event = (id, frameId = 1) => ({
 
 function setup() {
     const ipcMain = new FakeIpcMain()
-    const calls = { history: [], historyDeleted: [], historyCleared: 0, historyEnabled: true, copied: [], failureNotices: 0, hotkeySet: [], suspended: [], settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0, translate: 0, cancelled: [], translateModel: null }
+    const calls = { history: [], historyDeleted: [], historyCleared: 0, historyEnabled: true, copied: [], failureNotices: 0, progress: [], hotkeySet: [], suspended: [], settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0, translate: 0, cancelled: [], translateModel: null }
     const mainWindow = { webContents: webContents(10) }
     const overlay = { webContents: webContents(20) }
     const options = {
@@ -53,6 +53,7 @@ function setup() {
             return { copied: text.trim() !== '', length: text.length }
         },
         notifyOcrFailed: () => { calls.failureNotices++ },
+        notifyProgress: percent => { calls.progress.push(percent) },
         history: {
             list: () => [],
             add: text => { calls.history.push(text); return true },
@@ -265,6 +266,12 @@ test('auto-copy and failure notices accept only the main window and bounded text
     assert.equal(calls.failureNotices, 0)
     ipcMain.listeners.get('notify:ocrFailed')(event(10))
     assert.equal(calls.failureNotices, 1)
+
+    ipcMain.listeners.get('notify:progress')(event(20), 40)
+    ipcMain.listeners.get('notify:progress')(event(10), 40.4)
+    ipcMain.listeners.get('notify:progress')(event(10), 250)
+    ipcMain.listeners.get('notify:progress')(event(10), 'x')
+    assert.deepEqual(calls.progress, [40, 100])
     dispose()
 })
 

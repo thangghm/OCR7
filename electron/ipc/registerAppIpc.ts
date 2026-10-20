@@ -12,6 +12,7 @@ import {
     validateCaptureSessionId,
     validateClipboardText,
     validateHistoryId,
+    validateProgressPercent,
     validateHistoryText,
     validateImageData,
     validateJobId,
@@ -60,6 +61,7 @@ interface RegisterAppIpcOptions {
     settings: SettingsAccess
     autoCopy: (text: string) => AutoCopyResult
     notifyOcrFailed: () => void
+    notifyProgress: (percent: number) => void
     hotkeys: HotkeyAccess
     history: HistoryAccess
     models: ModelRepository
@@ -156,6 +158,7 @@ export function registerAppIpc(options: RegisterAppIpcOptions): HandlerDisposer 
 
     handle('clipboard:autoCopy', 'main', (_event, text) => options.autoCopy(validateClipboardText(text)))
     on('notify:ocrFailed', 'main', () => options.notifyOcrFailed())
+    on('notify:progress', 'main', (_event, percent) => options.notifyProgress(validateProgressPercent(percent)))
 
     handle('history:list', 'main', () => options.history.list())
     handle('history:add', 'main', (_event, text) => {

@@ -25,24 +25,72 @@
         #toast {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
+            position: relative;
+            overflow: hidden;
             height: 100%;
-            padding: 0 14px;
-            border-radius: 8px;
+            padding: 0 12px;
+            border-radius: 7px;
             background: #2c2c2c;
             color: #fff;
-            font-size: 13px;
+            font-size: 12px;
             white-space: nowrap;
-            opacity: 0;
-            animation: toast-in 160ms ease-out forwards, toast-out 220ms ease-in 1900ms forwards;
+            animation: toast-in 160ms ease-out backwards;
+        }
+
+        /* Finished notices fade out by themselves; pending ones wait for the next update. */
+        #toast.final {
+            animation: toast-out 220ms ease-in 1900ms forwards;
         }
 
         #toast::before {
             content: '';
             flex: none;
-            width: 8px;
-            height: 8px;
+            width: 7px;
+            height: 7px;
             background: #0ca64f;
+        }
+
+        #toast.info::before {
+            background: #3b82f6;
+        }
+
+        /* Thin bar along the bottom edge: a fill while reading text, a sweep while choosing the area. */
+        #bar {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.12);
+            display: none;
+        }
+
+        #toast.info #bar {
+            display: block;
+        }
+
+        #fill {
+            height: 100%;
+            width: 0;
+            background: #3b82f6;
+            transition: width 160ms ease-out;
+        }
+
+        #toast.selecting #fill {
+            width: 30%;
+            transition: none;
+            animation: toast-sweep 1.2s ease-in-out infinite;
+        }
+
+        @keyframes toast-sweep {
+            from {
+                transform: translateX(-100%);
+            }
+
+            to {
+                transform: translateX(340%);
+            }
         }
 
         #message {
@@ -72,11 +120,6 @@
                 opacity: 0;
                 transform: translateY(6px);
             }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
         }
 
         @keyframes toast-out {
@@ -87,7 +130,16 @@
 
         @media (prefers-reduced-motion: reduce) {
             #toast {
-                animation: toast-in 1ms forwards, toast-out 1ms 1900ms forwards;
+                animation: none;
+            }
+
+            #toast.final {
+                animation: toast-out 1ms 1900ms forwards;
+            }
+
+            #toast.selecting #fill {
+                animation: none;
+                width: 100%;
             }
         }
     </style>
@@ -97,6 +149,7 @@
     <div id="toast" role="status">
         <span id="message"></span>
         <img id="logo" src="/src/assets/logo-wide.svg" alt="" draggable="false" />
+        <div id="bar"><div id="fill"></div></div>
     </div>
     <script type="module" src="/src/toast/main.ts"></script>
 </body>

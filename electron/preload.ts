@@ -103,6 +103,7 @@ const electronApi: ElectronAPI = {
 
     notify: {
         ocrFailed: () => ipcRenderer.send('notify:ocrFailed'),
+        progress: (percent: number) => ipcRenderer.send('notify:progress', percent),
     },
 
     closeAfterCopy: () => ipcRenderer.send('window:closeAfterCopy'),

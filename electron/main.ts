@@ -342,15 +342,20 @@ let restoreMainWindowAfterCapture = true
  */
 function showMainWindowAfterCapture(outcome: 'cancelled' | 'completed'): void {
     const needsToBeSeen = outcome === 'completed' && !normalizeSettings(store.store).autoCopy
-    if (restoreMainWindowAfterCapture || needsToBeSeen) mainWindow?.show()
+    if (restoreMainWindowAfterCapture || needsToBeSeen) {
+        mainWindow?.show()
+        toaster?.dismissPending()
+    } else if (outcome === 'cancelled') {
+        toaster?.dismissPending()
+    }
 }
 
 function isMainWindowVisible(): boolean {
     return !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized()
 }
 
-function showToast(kind: ToastKind, count?: number): void {
-    toaster?.show({ kind, count })
+function showToast(kind: ToastKind, count?: number, percent?: number): void {
+    toaster?.show({ kind, count, percent })
 }
 
 /** The window shows capture problems when it was open; a hidden OCR7 uses a corner notice instead. */
@@ -385,6 +390,8 @@ function startCapture(options: { restoreMainWindow: boolean } = { restoreMainWin
         return
     }
     closeAllOverlays()
+    // A hidden OCR7 answers right away: the notice stays through selecting, grabbing and reading.
+    if (!restoreMainWindowAfterCapture) showToast('selecting')
     mainWindow?.hide()
     const sessionId = captureSessions.begin(activeSessionId => {
         try {
@@ -401,6 +408,7 @@ function startCapture(options: { restoreMainWindow: boolean } = { restoreMainWin
 function cancelCapture(sessionId: string): void {
     if (!captureSessions.cancel(sessionId)) return
     console.log('[Main] cancelCapture: Session cancelled', { sessionId })
+    toaster?.dismissPending()
     closeAllOverlays()
     showMainWindowAfterCapture('cancelled')
 }
@@ -416,6 +424,8 @@ async function captureRegion(selection: CaptureSelection): Promise<void> {
     })
 
     try {
+        // The notice would otherwise sit in the corner of the picture.
+        if (!restoreMainWindowAfterCapture) toaster?.conceal()
         closeAllOverlays()
         if (!await captureSessions.delay(selection.sessionId, 150)) return
 
@@ -442,6 +452,7 @@ async function captureRegion(selection: CaptureSelection): Promise<void> {
 
         if (!captureSessions.complete(selection.sessionId)) return
         showMainWindowAfterCapture('completed')
+        if (!restoreMainWindowAfterCapture && !isMainWindowVisible()) showToast('working', undefined, 0)
         mainWindow?.webContents.send('capture:complete', croppedImage.toDataURL())
         console.log('[Main] captureRegion: Capture completed', {
             sessionId: selection.sessionId,
@@ -600,6 +611,7 @@ app.whenReady().then(() => {
         notifyOcrFailed: () => {
             if (!isMainWindowVisible()) showToast('ocr-failed')
         },
+        notifyProgress: percent => toaster?.progress(percent),
         hotkeys,
         history,
         models: modelRepository,

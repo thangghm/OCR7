@@ -354,6 +354,11 @@ export function validateImageData(value: unknown): string {
 /** Text the renderer asks the main process to copy; large enough for any OCR result, small enough to bound memory. */
 export const MAX_CLIPBOARD_TEXT_LENGTH = 2_000_000
 
+export function validateProgressPercent(value: unknown): number {
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new ContractValidationError('Progress must be a number')
+    return Math.max(0, Math.min(100, Math.round(value)))
+}
+
 export function validateClipboardText(value: unknown): string {
     if (typeof value !== 'string') throw new ContractValidationError('Clipboard text must be text')
     if (value.length > MAX_CLIPBOARD_TEXT_LENGTH) {

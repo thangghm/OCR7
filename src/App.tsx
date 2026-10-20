@@ -98,6 +98,11 @@ function App() {
             .catch(() => console.warn('[App] Could not save the OCR languages'))
     }
 
+    // A hidden OCR7 mirrors the progress in its corner notice; the main process ignores it otherwise.
+    useEffect(() => {
+        if (isProcessing) window.electron?.notify?.progress(progress)
+    }, [isProcessing, progress])
+
     useEffect(() => {
         modelRef.current = model
     }, [model])
