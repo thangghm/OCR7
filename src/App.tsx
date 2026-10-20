@@ -5,7 +5,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Header, ControlBar, ProgressBar, ResultArea, ActionBar, SettingsModal } from './components'
+import { Header, ControlBar, ProgressBar, ResultArea, ActionBar, SettingsModal, HistoryDialog } from './components'
 import { ocrService, OCR_CANCELLED_MESSAGE, OCRProgress } from './services/OCRService'
 import { OCRJobController, OCRJobEngine } from './services/OCRJobController'
 import {
@@ -51,12 +51,13 @@ function App() {
     const [cleanupUndo, setCleanupUndo] = useState<string | null>(null)
     const [statusText, setStatusText] = useState('')
     const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false)
     const [modelsVersion, setModelsVersion] = useState(0)  // Track model changes
     const [translation, setTranslation] = useState<TranslationState>(IDLE_TRANSLATION)
     const [resultView, setResultView] = useState<'original' | 'translated'>('original')
     const [isDragActive, setIsDragActive] = useState(false)
     // A drop starts OCR exactly like the upload button, so it is refused whenever that button is unavailable.
-    const canAcceptDrop = !isProcessing && !isSettingsOpen
+    const canAcceptDrop = !isProcessing && !isSettingsOpen && !isHistoryOpen
     const isTranslatedView = resultView === 'translated' && translation.status === 'done'
     // Case formatting is a derived view and applies to whichever text is on screen.
     const resultText = isTranslatedView
@@ -266,7 +267,28 @@ function App() {
     // Handlers
     const handleSettingsClick = () => {
         console.log('[App] handleSettingsClick: Toggling settings')
+        setIsHistoryOpen(false)
         setIsSettingsOpen(prev => !prev)
+    }
+
+    const handleHistoryClick = () => {
+        setIsSettingsOpen(false)
+        setIsHistoryOpen(prev => !prev)
+    }
+
+    const handleHistoryClose = useCallback(() => setIsHistoryOpen(false), [])
+
+    // A saved result is shown like a new one, without running OCR again.
+    const handleHistoryUse = (text: string) => {
+        setTextState(completeOCRResult(text))
+        setCleanupUndo(null)
+        setActiveCase('none')
+        setIsHistoryOpen(false)
+    }
+
+    const handleHistoryOpenSettings = () => {
+        setIsHistoryOpen(false)
+        setIsSettingsOpen(true)
     }
 
     const handleSettingsClose = () => {
@@ -489,6 +511,8 @@ function App() {
             <Header
                 isSettingsOpen={isSettingsOpen}
                 onSettingsClick={handleSettingsClick}
+                isHistoryOpen={isHistoryOpen}
+                onHistoryClick={handleHistoryClick}
             />
 
             <ControlBar
@@ -535,6 +559,13 @@ function App() {
                 translationStatus={translation.status}
                 canTranslate={!textState.errorMessage && Boolean(textState.editedText.trim())}
                 onTranslateClick={handleTranslateClick}
+            />
+
+            <HistoryDialog
+                isOpen={isHistoryOpen}
+                onClose={handleHistoryClose}
+                onUse={handleHistoryUse}
+                onOpenSettings={handleHistoryOpenSettings}
             />
 
             <SettingsModal

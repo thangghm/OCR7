@@ -85,8 +85,8 @@ export function HotkeyField() {
     return (
         <div className="settings-row hotkey-row">
             <span className="settings-row-text">
-                <span className="label">Capture shortcut</span>
-                <span className="settings-row-hint">Select a region from anywhere, even when OCR7 is in the tray</span>
+                <span className="label">Shortcut</span>
+                <span className="settings-row-hint">Select a region from anywhere, even from the tray</span>
                 {inactive && (
                     <span className="hotkey-message warning" role="alert">
                         Not active: another application may be using it. Pick a different shortcut.

@@ -33,7 +33,6 @@ import {
     TRANSLATION_LANGUAGES,
 } from '../../shared/translation'
 import type { AppSettings, TranslateEngine } from '../../shared/contracts'
-import { HistoryPanel } from './HistoryPanel'
 import { HotkeyField } from './HotkeyField'
 import './SettingsModal.css'
 
@@ -176,12 +175,49 @@ function createAPITestImage(): string {
     return canvas.toDataURL('image/png')
 }
 
+interface ToggleRowProps {
+    label: string
+    hint: string
+    checked: boolean
+    disabled?: boolean
+    onChange: (checked: boolean) => void
+}
+
+function ToggleRow({ label, hint, checked, disabled = false, onChange }: ToggleRowProps) {
+    return (
+        <div className="settings-row">
+            <span className="settings-row-text">
+                <span className="label">{label}</span>
+                <span className="settings-row-hint">{hint}</span>
+            </span>
+            <label className="toggle-switch">
+                <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={(event) => onChange(event.target.checked)}
+                    aria-label={label}
+                />
+                <span className="slider"></span>
+            </label>
+        </div>
+    )
+}
+
+type SettingsTab = 'general' | 'models'
+
+const SETTINGS_TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
+    { id: 'general', label: 'General' },
+    { id: 'models', label: 'Model' },
+]
+
 export function SettingsModal({
     isOpen,
     onClose,
     selectedModelId,
     onModelsChange
 }: SettingsModalProps) {
+    const [tab, setTab] = useState<SettingsTab>('general')
     const [isAdding, setIsAdding] = useState(false)
     const [addModelMode, setAddModelMode] = useState<'provider' | 'curl'>('provider')
     const [selectedProviderId, setSelectedProviderId] = useState<OCRProviderId>('openai')
@@ -241,6 +277,7 @@ export function SettingsModal({
     // Load settings and models when modal opens
     useEffect(() => {
         if (isOpen) {
+            setTab('general')
             loadSettings()
             loadModels()
         }
@@ -325,6 +362,14 @@ export function SettingsModal({
     }, [hasAdvancedContent])
 
     if (!isOpen) return null
+
+    const handleTabKeyDown = (event: React.KeyboardEvent) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+        event.preventDefault()
+        const next: SettingsTab = tab === 'general' ? 'models' : 'general'
+        setTab(next)
+        document.getElementById(`settings-tab-${next}`)?.focus()
+    }
 
     // Handle overlay click to close
     const handleOverlayClick = (e: React.MouseEvent) => {
@@ -758,6 +803,23 @@ export function SettingsModal({
     return (
         <div className="settings-overlay" onClick={handleOverlayClick}>
             <div className="settings-content">
+                <div className="settings-tabs" role="tablist" aria-label="Settings sections" onKeyDown={handleTabKeyDown}>
+                    {SETTINGS_TABS.map(item => (
+                        <button
+                            key={item.id}
+                            type="button"
+                            role="tab"
+                            id={`settings-tab-${item.id}`}
+                            aria-selected={tab === item.id}
+                            aria-controls={`settings-panel-${item.id}`}
+                            tabIndex={tab === item.id ? 0 : -1}
+                            className={`settings-tab ${tab === item.id ? 'active' : ''}`}
+                            onClick={() => setTab(item.id)}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
+                </div>
                 {feedback && (
                     <div
                         className={`settings-feedback ${feedback.kind}`}
@@ -766,100 +828,48 @@ export function SettingsModal({
                         {feedback.message}
                     </div>
                 )}
-                {/* General Section */}
-                <div className="general-section">
+                {tab === 'general' && (
+                <div className="settings-panel" role="tabpanel" id="settings-panel-general" aria-labelledby="settings-tab-general">
                     <div className="section-header">
-                        <span className="label">General</span>
-                    </div>
-                    <div className="settings-row">
-                        <span className="settings-row-text">
-                            <span className="label">Start with system</span>
-                            <span className="settings-row-hint">Launch OCR7 when you sign in</span>
-                        </span>
-                        <label className="toggle-switch">
-                            <input
-                                type="checkbox"
-                                checked={toggles.startWithSystem}
-                                onChange={(e) => handleToggleSetting('startWithSystem', e.target.checked)}
-                                disabled={isLoadingSettings}
-                            />
-                            <span className="slider"></span>
-                        </label>
-                    </div>
-                    <div className="settings-row">
-                        <span className="settings-row-text">
-                            <span className="label">Close window after copy</span>
-                            <span className="settings-row-hint">Hide the window once text is copied</span>
-                        </span>
-                        <label className="toggle-switch">
-                            <input
-                                type="checkbox"
-                                checked={toggles.closeAfterCopy}
-                                onChange={(e) => handleToggleSetting('closeAfterCopy', e.target.checked)}
-                                disabled={isLoadingSettings}
-                            />
-                            <span className="slider"></span>
-                        </label>
-                    </div>
-                    <div className="settings-row">
-                        <span className="settings-row-text">
-                            <span className="label">Copy text automatically</span>
-                            <span className="settings-row-hint">
-                                Copy the result as soon as it is ready. A small notice appears in the corner when OCR7 is hidden
-                            </span>
-                        </span>
-                        <label className="toggle-switch">
-                            <input
-                                type="checkbox"
-                                checked={toggles.autoCopy}
-                                onChange={(e) => handleToggleSetting('autoCopy', e.target.checked)}
-                                disabled={isLoadingSettings}
-                            />
-                            <span className="slider"></span>
-                        </label>
-                    </div>
-                    <div className="settings-row">
-                        <span className="settings-row-text">
-                            <span className="label">Clean up text automatically</span>
-                            <span className="settings-row-hint">
-                                Join broken lines and fix spacing before the result is shown and copied
-                            </span>
-                        </span>
-                        <label className="toggle-switch">
-                            <input
-                                type="checkbox"
-                                checked={toggles.autoCleanup}
-                                onChange={(e) => handleToggleSetting('autoCleanup', e.target.checked)}
-                                disabled={isLoadingSettings}
-                            />
-                            <span className="slider"></span>
-                        </label>
+                        <span className="label">Capture</span>
                     </div>
                     <HotkeyField />
-                </div>
 
-                {/* History Section */}
-                <div className="history-section">
+                    <div className="section-header">
+                        <span className="label">After recognition</span>
+                    </div>
+                    <ToggleRow
+                        label="Copy text automatically"
+                        hint="Copies when ready; a small notice shows if OCR7 is hidden"
+                        checked={toggles.autoCopy}
+                        disabled={isLoadingSettings}
+                        onChange={(checked) => handleToggleSetting('autoCopy', checked)}
+                    />
+                    <ToggleRow
+                        label="Clean up text automatically"
+                        hint="Join broken lines and fix spacing"
+                        checked={toggles.autoCleanup}
+                        disabled={isLoadingSettings}
+                        onChange={(checked) => handleToggleSetting('autoCleanup', checked)}
+                    />
+                    <ToggleRow
+                        label="Close window after copy"
+                        hint="Hide the window once text is copied"
+                        checked={toggles.closeAfterCopy}
+                        disabled={isLoadingSettings}
+                        onChange={(checked) => handleToggleSetting('closeAfterCopy', checked)}
+                    />
+
                     <div className="section-header">
                         <span className="label">History</span>
                     </div>
-                    <div className="settings-row">
-                        <span className="settings-row-text">
-                            <span className="label">Save recent results</span>
-                            <span className="settings-row-hint">Lets you copy a result again later</span>
-                        </span>
-                        <label className="toggle-switch">
-                            <input
-                                type="checkbox"
-                                checked={toggles.historyEnabled}
-                                onChange={(e) => handleToggleSetting('historyEnabled', e.target.checked)}
-                                disabled={isLoadingSettings}
-                            />
-                            <span className="slider"></span>
-                        </label>
-                    </div>
-                    <HistoryPanel enabled={toggles.historyEnabled} />
-                </div>
+                    <ToggleRow
+                        label="Save recent results"
+                        hint="Keeps the last 10 as text. Open them with the clock button"
+                        checked={toggles.historyEnabled}
+                        disabled={isLoadingSettings}
+                        onChange={(checked) => handleToggleSetting('historyEnabled', checked)}
+                    />
 
                 {/* Translation Section */}
                 <div className="translation-section">
@@ -938,8 +948,21 @@ export function SettingsModal({
                     </p>
                 </div>
 
-                {/* API Model Section */}
-                <div className="api-model-section">
+                    <div className="section-header">
+                        <span className="label">App</span>
+                    </div>
+                    <ToggleRow
+                        label="Start with system"
+                        hint="Launch OCR7 when you sign in"
+                        checked={toggles.startWithSystem}
+                        disabled={isLoadingSettings}
+                        onChange={(checked) => handleToggleSetting('startWithSystem', checked)}
+                    />
+                </div>
+                )}
+
+                {tab === 'models' && (
+                <div className="api-model-section" role="tabpanel" id="settings-panel-models" aria-labelledby="settings-tab-models">
                     <div className="section-header">
                         <span className="label">API Models{apiModels.length > 0 ? ` (${apiModels.length})` : ''}</span>
                         <button
@@ -1632,6 +1655,7 @@ export function SettingsModal({
                         </div>
                     )}
                 </div>
+                )}
 
                 <p className="settings-footer">OCR7 v{__APP_VERSION__}</p>
             </div>

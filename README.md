@@ -206,7 +206,7 @@ On macOS, closing the window keeps OCR7 in the menu bar. Quit from the menu bar 
 
 | Area | What it does |
 | --- | --- |
-| Header | Window buttons and **Settings** |
+| Header | Window buttons, **History** (clock) and **Settings** |
 | Control bar | Languages (up to three), model |
 | Result area | Editable recognized text, **clean up** and copy buttons |
 | Action bar | Copy, case formatting, **Translate** |
@@ -217,12 +217,12 @@ Raw OCR text and your edits are kept separate. Copy and case formatting use the 
 
 | Section | Options |
 | --- | --- |
-| General | **Start with system**, **Close window after copy**, **Copy text automatically**, **Clean up text automatically**, **Capture shortcut** |
-| History | **Save recent results**, copy, delete or clear the saved results |
-| Translation | Target language, engine (MyMemory or API model), model |
-| API Models | Add, edit, delete models. Badges: **In use**, **No key** |
+| General tab | **Shortcut**, **Copy text automatically**, **Clean up text automatically**, **Close window after copy**, **Save recent results**, translation (target language, engine, model), **Start with system** |
+| Model tab | Add, edit, delete API models. Badges: **In use**, **No key** |
 
 Deleting the selected model switches back to Tesseract.
+
+The **History** button in the header lists the saved results: click one to show it in the result box, or copy or delete it.
 
 ### Capture shortcut and hidden mode
 

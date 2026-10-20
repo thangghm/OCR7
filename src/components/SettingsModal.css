@@ -132,7 +132,7 @@ input:checked+.slider:before {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    height: 40px;
+    height: 34px;
     box-sizing: border-box;
 }
 
@@ -1266,7 +1266,9 @@ button.example-item {
 
 .settings-row {
     height: auto;
-    min-height: 52px;
+    min-height: 46px;
+    padding-top: 8px;
+    padding-bottom: 8px;
 }
 
 .settings-row-text {
@@ -1437,4 +1439,41 @@ button.example-item {
     color: #94a3b8;
     font-size: 10px;
     text-align: center;
+}
+
+/* Tabs: General / Model */
+.settings-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    background-color: #fff;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.settings-tab {
+    flex: 1;
+    padding: 10px 0 8px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: #6b7280;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.settings-tab:hover {
+    color: #333;
+}
+
+.settings-tab.active {
+    color: #111;
+    border-bottom-color: #333;
+}
+
+.settings-tab:focus-visible {
+    outline: 2px solid rgba(59, 130, 246, 0.5);
+    outline-offset: -2px;
 }

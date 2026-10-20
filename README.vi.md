@@ -205,7 +205,7 @@ Trên macOS, đóng cửa sổ chỉ đưa OCR7 xuống menu bar. Thoát từ bi
 
 | Khu vực | Chức năng |
 | --- | --- |
-| Header | Nút cửa sổ và **Settings** |
+| Header | Nút cửa sổ, **History** (đồng hồ) và **Settings** |
 | Control bar | Ngôn ngữ (tối đa ba), model |
 | Result area | Văn bản nhận dạng, có thể sửa; nút **dọn văn bản** và copy |
 | Action bar | Copy, định dạng chữ hoa/thường, **Translate** |
@@ -216,12 +216,12 @@ Văn bản OCR gốc và phần bạn sửa được lưu tách biệt. Copy và
 
 | Mục | Tuỳ chọn |
 | --- | --- |
-| General | **Start with system**, **Close window after copy**, **Copy text automatically**, **Clean up text automatically**, **Capture shortcut** |
-| History | **Save recent results**, copy, xoá hoặc xoá hết các kết quả đã lưu |
-| Translation | Ngôn ngữ đích, engine (MyMemory hoặc API model), model |
-| API Models | Thêm, sửa, xoá model. Nhãn: **In use**, **No key** |
+| Tab General | **Shortcut**, **Copy text automatically**, **Clean up text automatically**, **Close window after copy**, **Save recent results**, dịch (ngôn ngữ đích, engine, model), **Start with system** |
+| Tab Model | Thêm, sửa, xoá model API. Nhãn: **In use**, **No key** |
 
 Xoá model đang chọn sẽ chuyển về Tesseract.
+
+Nút **History** ở header liệt kê các kết quả đã lưu: bấm vào một mục để hiện nó trong khung kết quả, hoặc copy, xoá.
 
 ### Phím tắt chụp và chế độ chạy ẩn
 
