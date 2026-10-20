@@ -38,6 +38,7 @@ interface HistoryAccess {
     list(): HistoryEntry[]
     add(text: string): boolean
     delete(id: string): HistoryEntry[]
+    trim(): void
     clear(): void
 }
 
@@ -153,6 +154,7 @@ export function registerAppIpc(options: RegisterAppIpcOptions): HandlerDisposer 
         const update = validateSettingUpdate(key, value)
         if (update.key === 'startWithSystem') options.applyStartWithSystem(update.value as boolean)
         const settings = options.settings.set(update.key, update.value)
+        if (update.key === 'historyLimit') options.history.trim()
         return settings
     })
 

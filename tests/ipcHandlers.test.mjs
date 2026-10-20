@@ -27,7 +27,7 @@ const event = (id, frameId = 1) => ({
 
 function setup() {
     const ipcMain = new FakeIpcMain()
-    const calls = { history: [], historyDeleted: [], historyCleared: 0, historyEnabled: true, copied: [], failureNotices: 0, progress: [], hotkeySet: [], suspended: [], settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0, translate: 0, cancelled: [], translateModel: null }
+    const calls = { history: [], historyDeleted: [], historyCleared: 0, historyTrimmed: 0, historyEnabled: true, copied: [], failureNotices: 0, progress: [], hotkeySet: [], suspended: [], settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0, translate: 0, cancelled: [], translateModel: null }
     const mainWindow = { webContents: webContents(10) }
     const overlay = { webContents: webContents(20) }
     const options = {
@@ -58,6 +58,7 @@ function setup() {
             list: () => [],
             add: text => { calls.history.push(text); return true },
             delete: id => { calls.historyDeleted.push(id); return [] },
+            trim: () => { calls.historyTrimmed++ },
             clear: () => { calls.historyCleared++ },
         },
         hotkeys: {
@@ -299,5 +300,12 @@ test('history channels validate input, check the sender, and honour the history 
     assert.equal(calls.historyCleared, 0)
     assert.equal((await ipcMain.handlers.get('history:clear')(event(10))).ok, true)
     assert.equal(calls.historyCleared, 1)
+
+    // A new history limit trims the stored results right away; other settings leave them alone.
+    assert.equal((await ipcMain.handlers.get('settings:set')(event(10), 'historyLimit', 5)).ok, true)
+    assert.equal(calls.historyTrimmed, 1)
+    assert.equal((await ipcMain.handlers.get('settings:set')(event(10), 'historyLimit', 51)).ok, false)
+    assert.equal((await ipcMain.handlers.get('settings:set')(event(10), 'autoCopy', true)).ok, true)
+    assert.equal(calls.historyTrimmed, 1)
     dispose()
 })

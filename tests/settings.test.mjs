@@ -18,6 +18,7 @@ test('a store written by an older version keeps its values and gains the new def
         autoCopy: false,
         autoCleanup: false,
         historyEnabled: false,
+        historyLimit: 10,
         ocrLanguages: ['eng'],
         captureHotkey: 'CommandOrControl+Alt+Shift+C',
     })
@@ -32,7 +33,9 @@ test('malformed stored settings fall back per key without discarding valid ones'
         translateModelId: 'not-a-model-id',
         ocrLanguages: ['eng', 'eng'],
         captureHotkey: 'Ctrl+Nope',
+        historyLimit: 80,
     })
+    assert.equal(result.historyLimit, DEFAULT_SETTINGS.historyLimit)
     assert.equal(result.captureHotkey, DEFAULT_SETTINGS.captureHotkey)
     assert.equal(result.ocrQuality, DEFAULT_SETTINGS.ocrQuality)
     assert.equal(result.closeAfterCopy, false)
@@ -58,6 +61,10 @@ test('new settings are validated before they reach the store', () => {
     for (const key of ['autoCopy', 'autoCleanup', 'historyEnabled']) {
         assert.deepEqual(validateSettingUpdate(key, true), { key, value: true })
         assert.throws(() => validateSettingUpdate(key, 'true'), ContractValidationError)
+    }
+    assert.deepEqual(validateSettingUpdate('historyLimit', 50), { key: 'historyLimit', value: 50 })
+    for (const invalid of [0, 51, 7.5, '20']) {
+        assert.throws(() => validateSettingUpdate('historyLimit', invalid), ContractValidationError)
     }
     assert.throws(() => validateSettingUpdate('ocrLanguages', ['vie', 'eng', 'kor', 'jpn']), ContractValidationError)
     assert.throws(() => validateSettingUpdate('ocrLanguages', ['klingon']), ContractValidationError)

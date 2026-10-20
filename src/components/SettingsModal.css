@@ -1422,6 +1422,11 @@ button.example-item {
     font-size: 12px;
 }
 
+.settings-number {
+    width: 64px;
+    text-align: right;
+}
+
 .settings-select:disabled {
     opacity: 0.6;
 }

@@ -60,7 +60,7 @@ Claude, Mistral, DeepSeek và các dịch vụ khác) bằng API key của bạn
 | 📋 | Tự động copy | Copy kết quả ngay khi xong; có thông báo nhỏ ở góc màn hình khi OCR7 đang ẩn |
 | 🧹 | Dọn văn bản | Nối các dòng bị ngắt theo bố cục nguồn và sửa khoảng trắng, có hoàn tác |
 | 🗣️ | Nhiều ngôn ngữ | Tối đa ba ngôn ngữ OCR cùng lúc, hiển thị dạng viết tắt như `Vi-En-Kr` |
-| 🕘 | Lịch sử | Tuỳ chọn: 10 kết quả gần nhất dạng văn bản, để copy lại hoặc xoá |
+| 🕘 | Lịch sử | Tuỳ chọn: 10 kết quả gần nhất (tối đa 50, chỉnh trong Settings) dạng văn bản, để copy lại hoặc xoá |
 
 ```mermaid
 flowchart LR

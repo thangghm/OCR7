@@ -60,7 +60,7 @@ Mistral, DeepSeek and others) with your own API key.
 | 📋 | Automatic copy | Copies the result as soon as it is ready; a small notice appears in the corner while OCR7 is hidden |
 | 🧹 | Text cleanup | Joins lines broken by the source layout and fixes spacing, with undo |
 | 🗣️ | Several languages | Up to three OCR languages at once, shown as short tags such as `Vi-En-Kr` |
-| 🕘 | History | Optional: the last 10 results as plain text, to copy again or delete |
+| 🕘 | History | Optional: the last 10 results (up to 50, set in Settings) as plain text, to copy again or delete |
 
 ```mermaid
 flowchart LR

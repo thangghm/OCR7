@@ -14,7 +14,7 @@ import type {
     TranslateRequest,
 } from './contracts.ts'
 import { findSecretReferences } from './apiTemplate.ts'
-import { isHistoryId, MAX_HISTORY_TEXT_LENGTH } from './history.ts'
+import { isHistoryId, isHistoryLimit, MAX_HISTORY_LIMIT, MAX_HISTORY_TEXT_LENGTH } from './history.ts'
 import { MAX_OCR_LANGUAGES, parseOcrLanguages } from './ocrLanguages.ts'
 import { getTranslationLanguage, MAX_TRANSLATE_TEXT_LENGTH } from './translation.ts'
 
@@ -30,6 +30,7 @@ const SETTING_KEYS = new Set<AppSettingKey>([
     'autoCopy',
     'autoCleanup',
     'historyEnabled',
+    'historyLimit',
     'ocrLanguages',
 ])
 const MAX_MODEL_NAME_LENGTH = 100
@@ -408,6 +409,10 @@ export function validateSettingUpdate(key: unknown, value: unknown): { key: AppS
             throw new ContractValidationError(`OCR languages must be 1 to ${MAX_OCR_LANGUAGES} unique supported languages`)
         }
         return { key, value: languages }
+    }
+    if (key === 'historyLimit') {
+        if (!isHistoryLimit(value)) throw new ContractValidationError(`History limit must be a whole number from 1 to ${MAX_HISTORY_LIMIT}`)
+        return { key, value }
     }
     if (typeof value !== 'boolean') throw new ContractValidationError('Setting value must be boolean')
     return { key: key as AppSettingKey, value }

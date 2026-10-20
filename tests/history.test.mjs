@@ -1,22 +1,41 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { HistoryRepository } from '../electron/services/HistoryRepository.ts'
-import { MAX_HISTORY_ENTRIES, MAX_HISTORY_TEXT_LENGTH, addHistoryEntry, isHistoryId, normalizeHistory } from '../shared/history.ts'
+import { DEFAULT_HISTORY_LIMIT, MAX_HISTORY_LIMIT, MAX_HISTORY_TEXT_LENGTH, addHistoryEntry, isHistoryId, isHistoryLimit, normalizeHistory } from '../shared/history.ts'
 
-function repository(initial = []) {
+function repository(initial = [], limit = undefined) {
     let stored = initial
     let clock = 1000
-    const repo = new HistoryRepository({ read: () => stored, write: entries => { stored = entries } }, () => clock++)
+    const repo = new HistoryRepository({ read: () => stored, write: entries => { stored = entries } }, () => clock++, limit)
     return { repo, stored: () => stored }
 }
 
-test('results are listed newest first and capped at ten', () => {
+test('results are listed newest first and capped at ten by default', () => {
     const { repo } = repository()
     for (let index = 1; index <= 12; index++) repo.add(`result ${index}`)
     const entries = repo.list()
-    assert.equal(entries.length, MAX_HISTORY_ENTRIES)
+    assert.equal(entries.length, DEFAULT_HISTORY_LIMIT)
     assert.equal(entries[0].text, 'result 12')
     assert.equal(entries.at(-1).text, 'result 3')
+})
+
+test('the history follows the configured limit and trimming drops what is beyond it', () => {
+    let limit = MAX_HISTORY_LIMIT
+    const { repo, stored } = repository([], () => limit)
+    for (let index = 1; index <= 55; index++) repo.add(`result ${index}`)
+    assert.equal(repo.list().length, MAX_HISTORY_LIMIT)
+    limit = 3
+    assert.deepEqual(repo.list().map(entry => entry.text), ['result 55', 'result 54', 'result 53'])
+    repo.trim()
+    assert.equal(stored().length, 3)
+    // Raising the limit again does not bring the trimmed results back.
+    limit = 20
+    assert.equal(repo.list().length, 3)
+})
+
+test('history limits are whole numbers from 1 to 50', () => {
+    for (const value of [1, 10, 50]) assert.equal(isHistoryLimit(value), true)
+    for (const value of [0, 51, 2.5, -1, '10', null, Number.NaN]) assert.equal(isHistoryLimit(value), false)
 })
 
 test('blank, oversized and repeated results are not stored', () => {

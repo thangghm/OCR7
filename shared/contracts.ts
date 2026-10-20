@@ -54,6 +54,8 @@ export interface AppSettings {
     autoCleanup: boolean
     /** Keep the most recent recognized texts (text only, never images). */
     historyEnabled: boolean
+    /** How many results the history keeps, 1 to 50. */
+    historyLimit: number
     /** One to three OCR language codes, in priority order. */
     ocrLanguages: string[]
     /** Global capture shortcut in Electron accelerator syntax; empty when turned off. Changed only through the hotkey channel. */

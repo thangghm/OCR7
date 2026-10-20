@@ -32,6 +32,7 @@ import {
     DEFAULT_TRANSLATION_LANGUAGE,
     TRANSLATION_LANGUAGES,
 } from '../../shared/translation'
+import { DEFAULT_HISTORY_LIMIT, MAX_HISTORY_LIMIT } from '../../shared/history'
 import type { AppSettings, TranslateEngine } from '../../shared/contracts'
 import { HotkeyField } from './HotkeyField'
 import './SettingsModal.css'
@@ -245,6 +246,9 @@ export function SettingsModal({
         autoCleanup: false,
         historyEnabled: false,
     })
+    const [historyLimit, setHistoryLimit] = useState(DEFAULT_HISTORY_LIMIT)
+    // What the number box shows while typing; saved on blur or Enter.
+    const [historyLimitDraft, setHistoryLimitDraft] = useState(String(DEFAULT_HISTORY_LIMIT))
     const [isLoadingSettings, setIsLoadingSettings] = useState(false)
 
     // Editable parsed fields
@@ -296,6 +300,8 @@ export function SettingsModal({
                     autoCleanup: settings.autoCleanup,
                     historyEnabled: settings.historyEnabled,
                 })
+                setHistoryLimit(settings.historyLimit)
+                setHistoryLimitDraft(String(settings.historyLimit))
                 setTranslateLanguage(settings.translateTargetLanguage)
                 setTranslateEngine(settings.translateEngine)
                 setTranslateModelId(settings.translateModelId)
@@ -318,6 +324,29 @@ export function SettingsModal({
             console.log('[SettingsModal] Setting updated:', key, '=', value)
         } catch (error) {
             setToggles(current => ({ ...current, [key]: previous }))
+            console.warn('[SettingsModal] Failed to update setting')
+            setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to update setting' })
+        }
+    }
+
+    const handleHistoryLimitCommit = async () => {
+        const parsed = Math.round(Number(historyLimitDraft))
+        if (!historyLimitDraft.trim() || !Number.isFinite(parsed)) {
+            setHistoryLimitDraft(String(historyLimit))
+            return
+        }
+        const next = Math.min(MAX_HISTORY_LIMIT, Math.max(1, parsed))
+        setHistoryLimitDraft(String(next))
+        if (next === historyLimit) return
+        const previous = historyLimit
+        try {
+            setFeedback(null)
+            setHistoryLimit(next)
+            await window.electron?.settings?.set('historyLimit', next)
+            console.log('[SettingsModal] Setting updated: historyLimit =', next)
+        } catch (error) {
+            setHistoryLimit(previous)
+            setHistoryLimitDraft(String(previous))
             console.warn('[SettingsModal] Failed to update setting')
             setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to update setting' })
         }
@@ -872,11 +901,30 @@ export function SettingsModal({
                     </div>
                     <ToggleRow
                         label="Save recent results"
-                        hint="Keeps the last 10 as text. Open them with the clock button"
+                        hint="Keeps recent results as text. Open them with the clock button"
                         checked={toggles.historyEnabled}
                         disabled={isLoadingSettings}
                         onChange={(checked) => handleToggleSetting('historyEnabled', checked)}
                     />
+                    <div className="settings-row">
+                        <span className="settings-row-text">
+                            <span className="label">Results to keep</span>
+                            <span className="settings-row-hint">{`1 to ${MAX_HISTORY_LIMIT}; older results are removed`}</span>
+                        </span>
+                        <input
+                            type="number"
+                            className="settings-select settings-number"
+                            value={historyLimitDraft}
+                            min={1}
+                            max={MAX_HISTORY_LIMIT}
+                            step={1}
+                            disabled={isLoadingSettings}
+                            onChange={(e) => setHistoryLimitDraft(e.target.value)}
+                            onBlur={handleHistoryLimitCommit}
+                            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                            aria-label="Number of results to keep"
+                        />
+                    </div>
 
                 {/* Translation Section */}
                 <div className="translation-section">

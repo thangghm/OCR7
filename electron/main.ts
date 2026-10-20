@@ -574,7 +574,7 @@ app.whenReady().then(() => {
     const history = new HistoryRepository({
         read: () => historyStore.get('entries'),
         write: entries => historyStore.set('entries', entries),
-    })
+    }, Date.now, () => normalizeSettings(store.store).historyLimit)
     toaster = createToaster({ isMac, devServerUrl: VITE_DEV_SERVER_URL, distPath: process.env.DIST! })
     const hotkeys = new HotkeyManager({
         shortcuts: globalShortcut,

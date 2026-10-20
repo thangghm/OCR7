@@ -1,4 +1,5 @@
 import type { AppSettings } from './contracts.ts'
+import { DEFAULT_HISTORY_LIMIT, isHistoryLimit } from './history.ts'
 import { DEFAULT_CAPTURE_HOTKEY, isStoredHotkeyValue } from './hotkey.ts'
 import { DEFAULT_OCR_LANGUAGES, parseOcrLanguages } from './ocrLanguages.ts'
 import { getTranslationLanguage } from './translation.ts'
@@ -13,6 +14,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     autoCopy: false,
     autoCleanup: false,
     historyEnabled: false,
+    historyLimit: DEFAULT_HISTORY_LIMIT,
     ocrLanguages: [...DEFAULT_OCR_LANGUAGES],
     captureHotkey: DEFAULT_CAPTURE_HOTKEY,
 }
@@ -51,6 +53,7 @@ export function normalizeSettings(raw: unknown): AppSettings {
         autoCopy: bool(stored.autoCopy, defaults.autoCopy),
         autoCleanup: bool(stored.autoCleanup, defaults.autoCleanup),
         historyEnabled: bool(stored.historyEnabled, defaults.historyEnabled),
+        historyLimit: isHistoryLimit(stored.historyLimit) ? stored.historyLimit : defaults.historyLimit,
         ocrLanguages: parseOcrLanguages(stored.ocrLanguages) ?? [...defaults.ocrLanguages],
         captureHotkey: isStoredHotkeyValue(stored.captureHotkey) ? stored.captureHotkey : defaults.captureHotkey,
     }
