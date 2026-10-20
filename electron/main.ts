@@ -293,7 +293,7 @@ function createOverlayWindows(sessionId: string): void {
             if (!intentional
                 && overlayWindows.length === 0
                 && captureSessions.cancel(sessionId)) {
-                showMainWindowAfterCapture()
+                showMainWindowAfterCapture('cancelled')
             }
         })
 
@@ -335,9 +335,14 @@ function hasScreenCapturePermission(): boolean {
 /** Whether the main window comes back after the current capture; false when it was hidden in the tray. */
 let restoreMainWindowAfterCapture = true
 
-/** Capture results always reach the renderer, but the window only reappears if it was open before. */
-function showMainWindowAfterCapture(): void {
-    if (restoreMainWindowAfterCapture) mainWindow?.show()
+/**
+ * Capture results always reach the renderer. The window reappears if it was open before the capture,
+ * and also for a finished capture while automatic copy is off: a hidden OCR7 would otherwise recognize
+ * the text where nobody can see it. A cancelled capture never opens a window that was hidden.
+ */
+function showMainWindowAfterCapture(outcome: 'cancelled' | 'completed'): void {
+    const needsToBeSeen = outcome === 'completed' && !normalizeSettings(store.store).autoCopy
+    if (restoreMainWindowAfterCapture || needsToBeSeen) mainWindow?.show()
 }
 
 function isMainWindowVisible(): boolean {
@@ -397,7 +402,7 @@ function cancelCapture(sessionId: string): void {
     if (!captureSessions.cancel(sessionId)) return
     console.log('[Main] cancelCapture: Session cancelled', { sessionId })
     closeAllOverlays()
-    showMainWindowAfterCapture()
+    showMainWindowAfterCapture('cancelled')
 }
 
 async function captureRegion(selection: CaptureSelection): Promise<void> {
@@ -436,7 +441,7 @@ async function captureRegion(selection: CaptureSelection): Promise<void> {
         }
 
         if (!captureSessions.complete(selection.sessionId)) return
-        showMainWindowAfterCapture()
+        showMainWindowAfterCapture('completed')
         mainWindow?.webContents.send('capture:complete', croppedImage.toDataURL())
         console.log('[Main] captureRegion: Capture completed', {
             sessionId: selection.sessionId,
