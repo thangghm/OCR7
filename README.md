@@ -56,6 +56,11 @@ Mistral, DeepSeek and others) with your own API key.
 | 🌐 | Translation | MyMemory or a compatible saved API model |
 | 🔐 | Protected secrets | Credentials are encrypted with Electron `safeStorage` |
 | ⛔ | Cancellation | Long-running jobs reject stale results |
+| ⌨️ | Capture shortcut | Select a region from anywhere with `Ctrl+Alt+Shift+C` (`Cmd+Option+Shift+C` on macOS); change it in Settings |
+| 📋 | Automatic copy | Copies the result as soon as it is ready; a small notice appears in the corner while OCR7 is hidden |
+| 🧹 | Text cleanup | Joins lines broken by the source layout and fixes spacing, with undo |
+| 🗣️ | Several languages | Up to three OCR languages at once, shown as short tags such as `Vi-En-Kr` |
+| 🕘 | History | Optional: the last 10 results as plain text, to copy again or delete |
 
 ```mermaid
 flowchart LR
@@ -193,7 +198,7 @@ On macOS, closing the window keeps OCR7 in the menu bar. Quit from the menu bar 
 ### Quick start
 
 1. Click the **capture** button and drag over the area to read. Or click **upload** to open an image, or drag an image file onto the window.
-2. Choose a **language** and a **model** in the control bar.
+2. Choose up to three **languages** and a **model** in the control bar.
 3. The text appears in the result area. Edit it if needed.
 4. Click **copy**, or click **Translate**.
 
@@ -202,8 +207,8 @@ On macOS, closing the window keeps OCR7 in the menu bar. Quit from the menu bar 
 | Area | What it does |
 | --- | --- |
 | Header | Window buttons and **Settings** |
-| Control bar | Capture, upload, language, model |
-| Result area | Editable recognized text |
+| Control bar | Languages (up to three), model |
+| Result area | Editable recognized text, **clean up** and copy buttons |
 | Action bar | Copy, case formatting, **Translate** |
 
 Raw OCR text and your edits are kept separate. Copy and case formatting use the edited text.
@@ -212,11 +217,24 @@ Raw OCR text and your edits are kept separate. Copy and case formatting use the 
 
 | Section | Options |
 | --- | --- |
-| General | **Start with system**, **Close window after copy** |
+| General | **Start with system**, **Close window after copy**, **Copy text automatically**, **Clean up text automatically**, **Capture shortcut** |
+| History | **Save recent results**, copy, delete or clear the saved results |
 | Translation | Target language, engine (MyMemory or API model), model |
 | API Models | Add, edit, delete models. Badges: **In use**, **No key** |
 
 Deleting the selected model switches back to Tesseract.
+
+### Capture shortcut and hidden mode
+
+The capture shortcut selects a region from any application. The default is `Ctrl+Alt+Shift+C`
+(`Cmd+Option+Shift+C` on macOS). When OCR7 is hidden in the tray, the capture runs without opening the
+window; with **Copy text automatically** on, a small notice in the corner confirms that the text was
+copied (it shows only a character count, never the text).
+
+To change the shortcut, open **Settings**, click the shortcut and press the new combination. It needs
+at least two modifier keys, and OCR7 saves it only after the operating system accepts it. If another
+application already uses the combination, the previous shortcut stays active. OCR7 cannot detect a
+shortcut that another application only handles while it is focused.
 
 ### Translation
 
@@ -306,7 +324,7 @@ key is stored.
 | Windows | `%APPDATA%\ocr7-app` |
 | macOS | `~/Library/Application Support/ocr7-app` |
 
-Files: `config.json` (settings) and `api-models.json` (models, encrypted keys). To reset, close the
+Files: `config.json` (settings), `api-models.json` (models, encrypted keys) and `history.json` (recent results as plain text, only when history is on). To reset, close the
 app and delete the folder.
 
 ---
@@ -351,6 +369,10 @@ imgs/         icons (Windows .ico, macOS .icns, menu bar templates)
 | Add a setting | `shared/contracts.ts`, `shared/validation.ts`, defaults in `electron/main.ts` |
 | Add an IPC channel | `electron/ipc/registerAppIpc.ts`, `electron/preload.ts` |
 | Change the settings UI | `src/components/SettingsModal.tsx` |
+| Change the capture shortcut | `shared/hotkey.ts`, `electron/services/HotkeyManager.ts` |
+| Change the corner notice | `shared/toast.ts`, `electron/toast.ts`, `toast.html` |
+| Change text cleanup | `shared/textCleanup.ts` |
+| Change the history | `shared/history.ts`, `electron/services/HistoryRepository.ts` |
 
 ### Rules
 

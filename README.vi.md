@@ -56,6 +56,11 @@ Claude, Mistral, DeepSeek và các dịch vụ khác) bằng API key của bạn
 | 🌐 | Dịch văn bản | MyMemory hoặc model API tương thích đã lưu |
 | 🔐 | Bảo vệ secret | Credential được mã hoá bằng Electron `safeStorage` |
 | ⛔ | Huỷ tác vụ | Tác vụ dài loại bỏ kết quả cũ sau khi huỷ |
+| ⌨️ | Phím tắt chụp | Chọn vùng từ bất kỳ đâu bằng `Ctrl+Alt+Shift+C` (`Cmd+Option+Shift+C` trên macOS); đổi trong Settings |
+| 📋 | Tự động copy | Copy kết quả ngay khi xong; có thông báo nhỏ ở góc màn hình khi OCR7 đang ẩn |
+| 🧹 | Dọn văn bản | Nối các dòng bị ngắt theo bố cục nguồn và sửa khoảng trắng, có hoàn tác |
+| 🗣️ | Nhiều ngôn ngữ | Tối đa ba ngôn ngữ OCR cùng lúc, hiển thị dạng viết tắt như `Vi-En-Kr` |
+| 🕘 | Lịch sử | Tuỳ chọn: 10 kết quả gần nhất dạng văn bản, để copy lại hoặc xoá |
 
 ```mermaid
 flowchart LR
@@ -192,7 +197,7 @@ Trên macOS, đóng cửa sổ chỉ đưa OCR7 xuống menu bar. Thoát từ bi
 ### Bắt đầu nhanh
 
 1. Bấm nút **chụp** và kéo chọn vùng cần đọc. Hoặc bấm **upload** để mở một ảnh, hoặc kéo-thả tệp ảnh vào cửa sổ.
-2. Chọn **ngôn ngữ** và **model** ở control bar.
+2. Chọn tối đa ba **ngôn ngữ** và một **model** ở control bar.
 3. Chữ hiện ra trong khung kết quả. Chỉnh sửa nếu cần.
 4. Bấm **copy**, hoặc bấm **Translate**.
 
@@ -201,8 +206,8 @@ Trên macOS, đóng cửa sổ chỉ đưa OCR7 xuống menu bar. Thoát từ bi
 | Khu vực | Chức năng |
 | --- | --- |
 | Header | Nút cửa sổ và **Settings** |
-| Control bar | Chụp, upload, ngôn ngữ, model |
-| Result area | Văn bản nhận dạng, có thể sửa |
+| Control bar | Ngôn ngữ (tối đa ba), model |
+| Result area | Văn bản nhận dạng, có thể sửa; nút **dọn văn bản** và copy |
 | Action bar | Copy, định dạng chữ hoa/thường, **Translate** |
 
 Văn bản OCR gốc và phần bạn sửa được lưu tách biệt. Copy và định dạng chữ dùng phần đã sửa.
@@ -211,11 +216,23 @@ Văn bản OCR gốc và phần bạn sửa được lưu tách biệt. Copy và
 
 | Mục | Tuỳ chọn |
 | --- | --- |
-| General | **Start with system**, **Close window after copy** |
+| General | **Start with system**, **Close window after copy**, **Copy text automatically**, **Clean up text automatically**, **Capture shortcut** |
+| History | **Save recent results**, copy, xoá hoặc xoá hết các kết quả đã lưu |
 | Translation | Ngôn ngữ đích, engine (MyMemory hoặc API model), model |
 | API Models | Thêm, sửa, xoá model. Nhãn: **In use**, **No key** |
 
 Xoá model đang chọn sẽ chuyển về Tesseract.
+
+### Phím tắt chụp và chế độ chạy ẩn
+
+Phím tắt chụp cho phép chọn vùng từ bất kỳ ứng dụng nào. Mặc định là `Ctrl+Alt+Shift+C`
+(`Cmd+Option+Shift+C` trên macOS). Khi OCR7 đang ẩn trong tray, việc chụp chạy mà không mở cửa sổ;
+nếu bật **Copy text automatically**, một thông báo nhỏ ở góc màn hình xác nhận đã copy (chỉ hiện số
+ký tự, không bao giờ hiện nội dung).
+
+Để đổi phím, mở **Settings**, bấm vào phím tắt rồi nhấn tổ hợp mới. Cần ít nhất hai phím bổ trợ, và
+OCR7 chỉ lưu sau khi hệ điều hành chấp nhận. Nếu ứng dụng khác đã dùng tổ hợp đó, phím cũ vẫn giữ
+nguyên. OCR7 không phát hiện được phím mà ứng dụng khác chỉ xử lý khi nó đang được focus.
 
 ### Dịch
 
@@ -305,7 +322,7 @@ chưa.
 | Windows | `%APPDATA%\ocr7-app` |
 | macOS | `~/Library/Application Support/ocr7-app` |
 
-Tệp: `config.json` (cài đặt) và `api-models.json` (model, key đã mã hoá). Để reset, đóng ứng dụng
+Tệp: `config.json` (cài đặt), `api-models.json` (model, key đã mã hoá) và `history.json` (kết quả gần đây dạng văn bản thường, chỉ khi bật lịch sử). Để reset, đóng ứng dụng
 và xoá thư mục này.
 
 ---
@@ -350,6 +367,10 @@ imgs/         icon (.ico cho Windows, .icns cho macOS, template menu bar)
 | Thêm thiết lập | `shared/contracts.ts`, `shared/validation.ts`, mặc định trong `electron/main.ts` |
 | Thêm kênh IPC | `electron/ipc/registerAppIpc.ts`, `electron/preload.ts` |
 | Chỉnh giao diện cài đặt | `src/components/SettingsModal.tsx` |
+| Đổi phím tắt chụp | `shared/hotkey.ts`, `electron/services/HotkeyManager.ts` |
+| Đổi thông báo ở góc | `shared/toast.ts`, `electron/toast.ts`, `toast.html` |
+| Đổi cách dọn văn bản | `shared/textCleanup.ts` |
+| Đổi lịch sử | `shared/history.ts`, `electron/services/HistoryRepository.ts` |
 
 ### Quy tắc
 
