@@ -13,8 +13,9 @@
 }
 
 .header-native-controls {
-    /* Leaves room for the macOS traffic-light buttons. */
-    padding-left: 78px;
+    /* Leaves room for the macOS traffic-light buttons (three 14px buttons 23px apart from 13px in,
+       as on macOS 26) plus the same 13px before the logo. */
+    padding-left: 86px;
 }
 
 .header-left {

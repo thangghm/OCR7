@@ -14,10 +14,9 @@
     border-radius: 0 0 var(--window-radius) var(--window-radius);
     box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.08);
     flex-direction: column;
-    /* Allows content to scroll if it exceeds window height */
-    overflow-y: auto;
-    /* Keep the same width on every tab, whether or not it needs a scrollbar. */
-    scrollbar-gutter: stable;
+    /* Always keeps the thin scrollbar below, so every tab has the same width whether or not it
+       scrolls. scrollbar-gutter is not used: WebKit reserves its default, wider gutter for it. */
+    overflow-y: scroll;
     padding: 0;
 }
 
@@ -143,12 +142,18 @@ input:checked+.slider:before {
     color: white;
     border: none;
     border-radius: 4px;
-    padding: 4px 10px;
+    /* One fixed size for both labels, so "Add New" and "Cancel" sit in exactly the same place. */
+    box-sizing: border-box;
+    width: 84px;
+    height: 26px;
+    padding: 0 10px;
     font-size: 11px;
     font-weight: 600;
+    line-height: 1;
     cursor: pointer;
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
 }
 
@@ -345,7 +350,7 @@ input:checked+.slider:before {
 
 .field-hint {
     font-size: 10px;
-    color: #94a3b8;
+    color: #64748b;
     font-weight: 400;
 }
 
@@ -606,7 +611,7 @@ input:checked+.slider:before {
 }
 
 .provider-meta dt {
-    color: #94a3b8;
+    color: #64748b;
 }
 
 .provider-meta dd {
@@ -1129,7 +1134,7 @@ input:checked+.slider:before {
     align-items: center;
     gap: 8px;
     margin-top: 4px;
-    color: #94a3b8;
+    color: #64748b;
     font-size: 10px;
 }
 
@@ -1235,7 +1240,7 @@ input:checked+.slider:before {
 }
 
 .curl-advanced-hint {
-    color: #94a3b8;
+    color: #64748b;
     font-size: 10px;
     font-weight: 400;
 }
@@ -1281,7 +1286,7 @@ button.example-item {
 }
 
 .settings-row-hint {
-    color: #94a3b8;
+    color: #64748b;
     font-size: 10px;
 }
 
@@ -1414,27 +1419,52 @@ button.example-item {
 .settings-select {
     flex: none;
     max-width: 55%;
-    padding: 5px 8px;
+    padding: 5px 28px 5px 10px;
     border: 1px solid #d1d5db;
     border-radius: 4px;
-    background: #fff;
+    /* The same look as the selects on the main screen, instead of the platform's own. */
+    appearance: none;
+    background: #fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") no-repeat right 6px center / 16px;
     color: #1f2937;
+    font-family: inherit;
     font-size: 12px;
+    cursor: pointer;
+}
+
+.settings-select:hover:not(:disabled) {
+    border-color: #9ca3af;
+}
+
+.settings-select:focus {
+    outline: none;
+    border-color: var(--primary-action);
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
 
 .settings-number {
-    width: 64px;
-    text-align: right;
+    width: 56px;
+    padding-right: 10px;
+    background-image: none;
+    text-align: center;
+    cursor: text;
+    appearance: textfield;
+}
+
+.settings-number::-webkit-inner-spin-button,
+.settings-number::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
 }
 
 .settings-select:disabled {
     opacity: 0.6;
+    cursor: not-allowed;
 }
 
 .translation-privacy {
     margin: 0;
     padding: 8px 16px 12px;
-    color: #94a3b8;
+    color: #64748b;
     font-size: 10px;
     line-height: 1.4;
 }
