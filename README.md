@@ -189,6 +189,9 @@ xattr -dr com.apple.quarantine /Applications/OCR7.app
 
 On macOS, closing the window keeps OCR7 in the menu bar. Quit from the menu bar icon or with
 **Cmd+Q**. After an update, macOS may ask for Screen Recording permission and keychain access again.
+Because the app is unsigned, macOS treats each update as a new app: if Screen Recording is on but
+capture still fails, quit OCR7, remove **OCR7** from the Screen Recording list with **−** (or run
+`tccutil reset ScreenCapture com.ocr7.desktop`), then open OCR7 and allow it again.
 
 ---
 
@@ -433,26 +436,18 @@ below is done.
 | Translation (MyMemory, saved model) | Builds; not yet tried in the app | Done |
 | Start with system, single instance | Done; the sign-in entry is a launch agent | Done |
 | Auto-update | Not built (the Electron build has none either) | Not built (the Electron build has none either) |
-| Importing settings, history, models and keys from the Electron app | Not ported | Not ported |
-| Signing | Ad hoc only | None |
+| Signing | Ad hoc only; OCR7 is free, so it stays unsigned | None; it stays unsigned |
 
 ### Plan: retire the Electron build
 
 Version 2.0.0 ships only the Tauri build. The Electron build stays at v1.3.0 and is then removed from
-the repository. Electron v1.3.0 has no auto-update, so its users install 2.0.0 by hand.
+the repository. OCR7 has not been published yet, so 2.0.0 does not import data from the Electron
+build. OCR7 is free and stays unsigned; the install steps above cover the warnings that causes.
 
 **1. Must be done before 2.0.0 is released**
 
 - [ ] Windows: build and try the app again after the identifier change to `com.ocr7.desktop`.
 - [ ] macOS: try API models and translation in the app.
-- [ ] Import from the Electron app on first start: settings, history and models from
-  `%APPDATA%\ocr7-app` and `~/Library/Application Support/ocr7-app`. Credentials there are encrypted with
-  Electron `safeStorage`; decide whether to decrypt them or to import models without keys and ask for
-  them again.
-- [ ] Windows installer: remove or replace the Electron install so the user does not end up with two
-  OCR7 entries in Apps.
-- [ ] Signing: Developer ID and notarization on macOS (without it the Screen Recording permission is
-  lost after every update), and a code-signing certificate on Windows if SmartScreen warnings matter.
 - [ ] CI: `Package Windows` and `Package macOS` build the Tauri installers; `Checks` builds and tests
   the Tauri app on both platforms.
 

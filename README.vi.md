@@ -188,6 +188,9 @@ xattr -dr com.apple.quarantine /Applications/OCR7.app
 
 Trên macOS, đóng cửa sổ chỉ đưa OCR7 xuống menu bar. Thoát từ biểu tượng menu bar hoặc bằng
 **Cmd+Q**. Sau khi cập nhật, macOS có thể hỏi lại quyền Screen Recording và quyền truy cập keychain.
+Vì ứng dụng không được ký, macOS coi mỗi bản cập nhật là một ứng dụng mới: nếu Screen Recording đã bật
+mà vẫn không chụp được, hãy thoát OCR7, xoá **OCR7** khỏi danh sách Screen Recording bằng nút **−** (hoặc
+chạy `tccutil reset ScreenCapture com.ocr7.desktop`), rồi mở OCR7 và cho phép lại.
 
 ---
 
@@ -428,24 +431,18 @@ main process của Electron bằng Rust, nên ứng dụng macOS chỉ khoảng 
 | Dịch (MyMemory, model đã lưu) | Build được; chưa thử trong app | Xong |
 | Khởi động cùng hệ thống, một instance | Xong; mục đăng nhập là một launch agent | Xong |
 | Tự cập nhật | Chưa làm (bản Electron cũng không có) | Chưa làm (bản Electron cũng không có) |
-| Nhập settings, lịch sử, model và key từ bản Electron | Chưa chuyển | Chưa chuyển |
-| Ký ứng dụng | Chỉ ad hoc | Chưa có |
+| Ký ứng dụng | Chỉ ad hoc; OCR7 miễn phí nên không ký | Không; không ký |
 
 ### Kế hoạch: bỏ bản Electron
 
 Phiên bản 2.0.0 chỉ phát hành bản Tauri. Bản Electron dừng ở v1.3.0 rồi được xoá khỏi repo. Bản
-Electron v1.3.0 không có tự cập nhật, nên người dùng tự cài 2.0.0.
+OCR7 chưa từng được phát hành công khai, nên 2.0.0 không nhập dữ liệu từ bản Electron.
+OCR7 miễn phí và không ký; các bước cài đặt ở trên đã hướng dẫn cách vượt qua cảnh báo do việc này.
 
 **1. Phải xong trước khi phát hành 2.0.0**
 
 - [ ] Windows: build và thử lại ứng dụng sau khi đổi identifier sang `com.ocr7.desktop`.
 - [ ] macOS: thử model API và dịch trong ứng dụng.
-- [ ] Nhập dữ liệu từ bản Electron ở lần chạy đầu: settings, lịch sử và model trong
-  `%APPDATA%\ocr7-app` và `~/Library/Application Support/ocr7-app`. Khoá bí mật ở đó được mã hoá bằng
-  `safeStorage` của Electron; cần quyết định giải mã chúng hay nhập model không kèm khoá và hỏi lại.
-- [ ] Bộ cài Windows: gỡ hoặc thay bản Electron đã cài, để người dùng không có hai mục OCR7 trong Apps.
-- [ ] Ký ứng dụng: Developer ID và notarize trên macOS (thiếu nó thì quyền Screen Recording mất sau mỗi
-  lần cập nhật), và chứng chỉ ký code trên Windows nếu cần tránh cảnh báo SmartScreen.
 - [ ] CI: `Package Windows` và `Package macOS` build bộ cài Tauri; `Checks` build và test bản Tauri trên
   cả hai nền tảng.
 
