@@ -141,10 +141,12 @@ input:checked+.slider:before {
     color: var(--color-on-solid);
     border: none;
     border-radius: var(--radius-sm);
-    /* One fixed size for both labels, so "Add New" and "Cancel" sit in exactly the same place. */
+    /* One minimum size for both labels, so "Add New" and "Cancel" sit in the same place. It is a
+       minimum, not a fixed width, so a wider system font grows the button instead of wrapping the label. */
     box-sizing: border-box;
-    width: 84px;
+    min-width: 96px;
     height: 26px;
+    white-space: nowrap;
     padding: 0 var(--sp-12);
     font-size: var(--fs-11);
     font-weight: var(--fw-semibold);
