@@ -8,7 +8,7 @@
 
 [English](README.md) · **Tiếng Việt**
 
-[![Phiên bản](https://img.shields.io/badge/version-1.3.0-0ea5e9?style=flat-square)](package.json)
+[![Phiên bản](https://img.shields.io/badge/version-2.0.0-0ea5e9?style=flat-square)](package.json)
 ![Node.js](https://img.shields.io/badge/Node.js-24.x-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-34-47848F?style=flat-square&logo=electron&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-149ECA?style=flat-square&logo=react&logoColor=white)
@@ -34,7 +34,7 @@ Claude, Mistral, DeepSeek và các dịch vụ khác) bằng API key của bạn
 
 | | |
 | --- | --- |
-| Phiên bản | 1.3.0 |
+| Phiên bản | 2.0.0 |
 | Nền tảng | Windows (x64), macOS (Apple Silicon, arm64) |
 | OCR mặc định | Tesseract (`tesseract.js`) |
 | OCR tuỳ chọn | Model API: template nhà cung cấp hoặc yêu cầu HTTP tự định nghĩa |
@@ -166,7 +166,7 @@ Tesseract CDN rồi cache lại.
 
 ### Windows
 
-1. Build hoặc lấy tệp `OCR7 Setup 1.3.0.exe` (xem [Sử dụng repository](#2-sử-dụng-repository)).
+1. Build hoặc lấy tệp `OCR7 Setup 2.0.0.exe` (xem [Sử dụng repository](#2-sử-dụng-repository)).
 2. Chạy bộ cài. Ứng dụng được cài theo từng người dùng và tạo shortcut ở Desktop và Start Menu.
 
 Bộ cài chưa được ký số nên Windows SmartScreen có thể cảnh báo. Chọn
@@ -174,7 +174,7 @@ Bộ cài chưa được ký số nên Windows SmartScreen có thể cảnh báo
 
 ### macOS (Apple Silicon)
 
-1. Build hoặc lấy tệp `OCR7-1.3.0-arm64.dmg`.
+1. Build hoặc lấy tệp `OCR7-2.0.0-arm64.dmg`.
 2. Mở DMG và kéo **OCR7** vào **Applications**.
 3. Ứng dụng chưa được ký bằng Apple Developer ID nên lần mở đầu bị chặn. Vào
    **System Settings → Privacy & Security** và chọn **Open Anyway**. Hoặc gỡ cờ quarantine:

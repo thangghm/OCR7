@@ -8,7 +8,7 @@
 
 **English** · [Tiếng Việt](README.vi.md)
 
-[![Version](https://img.shields.io/badge/version-1.3.0-0ea5e9?style=flat-square)](package.json)
+[![Version](https://img.shields.io/badge/version-2.0.0-0ea5e9?style=flat-square)](package.json)
 ![Node.js](https://img.shields.io/badge/Node.js-24.x-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-34-47848F?style=flat-square&logo=electron&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-149ECA?style=flat-square&logo=react&logoColor=white)
@@ -34,7 +34,7 @@ Mistral, DeepSeek and others) with your own API key.
 
 | | |
 | --- | --- |
-| Version | 1.3.0 |
+| Version | 2.0.0 |
 | Platforms | Windows (x64), macOS (Apple Silicon, arm64) |
 | Default OCR | Tesseract (`tesseract.js`) |
 | Optional OCR | API models: provider templates or a custom HTTP request |
@@ -166,7 +166,7 @@ language data from the Tesseract CDN, then caches them.
 
 ### Windows
 
-1. Build or obtain `OCR7 Setup 1.3.0.exe` (see [Use this repository](#2-use-this-repository)).
+1. Build or obtain `OCR7 Setup 2.0.0.exe` (see [Use this repository](#2-use-this-repository)).
 2. Run the installer. It installs per user and creates Desktop and Start Menu shortcuts.
 
 The installer is not code-signed, so Windows SmartScreen may show a warning. Choose
@@ -174,7 +174,7 @@ The installer is not code-signed, so Windows SmartScreen may show a warning. Cho
 
 ### macOS (Apple Silicon)
 
-1. Build or obtain `OCR7-1.3.0-arm64.dmg`.
+1. Build or obtain `OCR7-2.0.0-arm64.dmg`.
 2. Open the DMG and drag **OCR7** to **Applications**.
 3. The app is not signed with an Apple Developer ID, so the first launch is blocked. Open
    **System Settings → Privacy & Security** and select **Open Anyway**. Or remove the quarantine
