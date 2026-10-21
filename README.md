@@ -432,8 +432,8 @@ below is done.
 | Region capture on every display, over fullscreen apps | Done | Works at 100% and 150% scaling and on two displays with different scaling |
 | Text recognition | Apple Vision | Tesseract in the UI, as in the Electron build |
 | History | Done | Shared code |
-| API models (saving, credentials, calling) | Builds; credentials are stored in the Keychain; not yet tried in the app | Done; credentials in Credential Manager |
-| Translation (MyMemory, saved model) | Builds; not yet tried in the app | Done |
+| API models (saving, credentials, calling) | Done; credentials in the Keychain | Done; credentials in Credential Manager |
+| Translation (MyMemory, saved model) | Done | Done |
 | Start with system, single instance | Done; the sign-in entry is a launch agent | Done |
 | Auto-update | Not built (the Electron build has none either) | Not built (the Electron build has none either) |
 | Signing | Ad hoc only; OCR7 is free, so it stays unsigned | None; it stays unsigned |
@@ -446,8 +446,8 @@ build. OCR7 is free and stays unsigned; the install steps above cover the warnin
 
 **1. Must be done before 2.0.0 is released**
 
-- [ ] Windows: build and try the app again after the identifier change to `com.ocr7.desktop`.
-- [ ] macOS: try API models and translation in the app.
+- [x] Windows: build and try the app again after the identifier change to `com.ocr7.desktop`.
+- [x] macOS: try API models and translation in the app.
 - [x] CI: `Package Windows` and `Package macOS` build the Tauri installers; `Checks` builds and tests
   the Tauri app on both platforms.
 

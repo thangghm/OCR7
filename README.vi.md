@@ -427,8 +427,8 @@ main process của Electron bằng Rust, nên ứng dụng macOS chỉ khoảng 
 | Chụp vùng trên mọi màn hình, đè lên app fullscreen | Xong | Chạy được ở scale 100% và 150%, và trên hai màn hình khác scale |
 | Nhận dạng chữ | Apple Vision | Tesseract trong giao diện, như bản Electron |
 | Lịch sử | Xong | Dùng chung code |
-| Model API (lưu, khoá bí mật, gọi API) | Build được; khoá lưu trong Keychain; chưa thử trong app | Xong; khoá lưu trong Credential Manager |
-| Dịch (MyMemory, model đã lưu) | Build được; chưa thử trong app | Xong |
+| Model API (lưu, khoá bí mật, gọi API) | Xong; khoá lưu trong Keychain | Xong; khoá lưu trong Credential Manager |
+| Dịch (MyMemory, model đã lưu) | Xong | Xong |
 | Khởi động cùng hệ thống, một instance | Xong; mục đăng nhập là một launch agent | Xong |
 | Tự cập nhật | Chưa làm (bản Electron cũng không có) | Chưa làm (bản Electron cũng không có) |
 | Ký ứng dụng | Chỉ ad hoc; OCR7 miễn phí nên không ký | Không; không ký |
@@ -441,8 +441,8 @@ OCR7 miễn phí và không ký; các bước cài đặt ở trên đã hướn
 
 **1. Phải xong trước khi phát hành 2.0.0**
 
-- [ ] Windows: build và thử lại ứng dụng sau khi đổi identifier sang `com.ocr7.desktop`.
-- [ ] macOS: thử model API và dịch trong ứng dụng.
+- [x] Windows: build và thử lại ứng dụng sau khi đổi identifier sang `com.ocr7.desktop`.
+- [x] macOS: thử model API và dịch trong ứng dụng.
 - [x] CI: `Package Windows` và `Package macOS` build bộ cài Tauri; `Checks` build và test bản Tauri trên
   cả hai nền tảng.
 
