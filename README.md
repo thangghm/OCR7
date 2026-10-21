@@ -424,11 +424,12 @@ and replaces the Electron main process with Rust, so the macOS app is about 2 MB
 
 | Area | macOS | Windows |
 | --- | --- | --- |
-| Tray, capture shortcut, shortcut changes | Done | Builds and runs; tray, hide and shortcut tried on one machine |
-| Region capture on every display, over fullscreen apps | Done | Works on a single display; scaling and several displays not yet tested |
+| Tray, capture shortcut, shortcut changes | Done | Done; the installer builds and was tried on one machine |
+| Region capture on every display, over fullscreen apps | Done | Works at 100% and 150% scaling and on two displays with different scaling |
 | Text recognition | Apple Vision | Tesseract in the UI, as in the Electron build |
 | History | Done | Shared code |
-| API models, translation | Not ported | Not ported |
+| API models (saving, credentials, calling) | Written; not yet built or tried on a Mac | Done; credentials in Credential Manager |
+| Translation | Not ported | Not ported |
 | Start with system, single instance, auto-update | Not ported | Not ported |
 | Importing settings, history, models and keys from the Electron app | Not ported | Not ported |
 | Signing | Ad hoc only | None |

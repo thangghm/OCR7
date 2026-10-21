@@ -2,7 +2,11 @@
 //! image to the React UI, which reads the text through the operating system's OCR.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod api;
+mod credentials;
+mod extraction;
 mod hotkey;
+mod models;
 mod native;
 
 use std::fs;
@@ -409,6 +413,8 @@ fn main() {
     tauri::Builder::default()
         .manage(CaptureState::default())
         .manage(Hotkeys::default())
+        .manage(models::Models::default())
+        .manage(api::ApiJobs::default())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -443,6 +449,14 @@ fn main() {
             ocr_recognize,
             store_read,
             store_write,
+            models::models_list,
+            models::models_get,
+            models::models_add,
+            models::models_update,
+            models::models_delete,
+            api::api_call,
+            api::api_test,
+            api::api_cancel,
             hotkey_status,
             hotkey_set,
             hotkey_set_suspended,

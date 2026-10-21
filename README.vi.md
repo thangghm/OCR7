@@ -420,11 +420,12 @@ phát hành chính thức vẫn là bản Electron.
 
 | Hạng mục | macOS | Windows |
 | --- | --- | --- |
-| Tray, phím tắt chụp, đổi phím tắt | Xong | Build và chạy được; tray, ẩn hiện và phím tắt đã thử trên một máy |
-| Chụp vùng trên mọi màn hình, đè lên app fullscreen | Xong | Chạy được trên một màn hình; scale và nhiều màn hình chưa thử |
+| Tray, phím tắt chụp, đổi phím tắt | Xong | Xong; bộ cài build được và đã thử trên một máy |
+| Chụp vùng trên mọi màn hình, đè lên app fullscreen | Xong | Chạy được ở scale 100% và 150%, và trên hai màn hình khác scale |
 | Nhận dạng chữ | Apple Vision | Tesseract trong giao diện, như bản Electron |
 | Lịch sử | Xong | Dùng chung code |
-| Model API, dịch | Chưa chuyển | Chưa chuyển |
+| Model API (lưu, khoá bí mật, gọi API) | Đã viết; chưa build, chưa thử trên Mac | Xong; khoá lưu trong Credential Manager |
+| Dịch | Chưa chuyển | Chưa chuyển |
 | Khởi động cùng hệ thống, một instance, tự cập nhật | Chưa chuyển | Chưa chuyển |
 | Nhập settings, lịch sử, model và key từ bản Electron | Chưa chuyển | Chưa chuyển |
 | Ký ứng dụng | Chỉ ad hoc | Chưa có |

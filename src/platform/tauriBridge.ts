@@ -1,17 +1,34 @@
 /**
  * Implements the `window.electron` contract on top of Tauri, so the React UI runs unchanged in the
- * Tauri build. Capture, OCR, clipboard and settings go to the Rust side; the features the Tauri
- * build does not carry yet (API models, translation) answer with safe defaults.
+ * Tauri build. Capture, OCR, settings and API models (saving and calling them) go to the Rust side; the features the Tauri
+ * build does not carry yet (translation) answer with an error.
  */
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import type { AppSettings, ElectronAPI, HistoryEntry, HotkeyStatus, OCRResult } from '../../shared/contracts'
+import type {
+    APIRecognitionResult,
+    APITestResult,
+    AppSettings,
+    ElectronAPI,
+    HistoryEntry,
+    HotkeyStatus,
+    OCRResult,
+} from '../../shared/contracts'
 import { checkHotkey } from '../../shared/hotkey'
 import { addHistoryEntry, isHistoryId, normalizeHistory } from '../../shared/history'
 import { normalizeSettings } from '../../shared/settings'
 import { validateSettingUpdate } from '../../shared/validation'
 
 const NOT_AVAILABLE = 'Not available in the Tauri build yet'
+
+/** Rust commands fail with plain text; the UI reads `error.message`, so the text becomes an Error. */
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+    try {
+        return await invoke<T>(command, args)
+    } catch (error) {
+        throw error instanceof Error ? error : new Error(typeof error === 'string' ? error : 'The request failed')
+    }
+}
 
 function subscribe<T>(event: string, callback: (payload: T) => void): () => void {
     let unlisten: (() => void) | null = null
@@ -68,18 +85,20 @@ const tauriApi: ElectronAPI = {
         },
     },
 
+    // The Rust side checks every input again and keeps credentials in the operating system's store.
     models: {
-        list: async () => [],
-        add: () => Promise.reject(new Error(NOT_AVAILABLE)),
-        update: () => Promise.reject(new Error(NOT_AVAILABLE)),
-        delete: async () => [],
-        get: async () => null,
+        list: () => call('models_list'),
+        add: model => call('models_add', { model }),
+        update: (id, model) => call('models_update', { id, model }),
+        delete: id => call('models_delete', { id }),
+        get: id => call('models_get', { id }),
     },
 
+    // Requests are built and sent by Rust from the saved model, so credentials never reach the page.
     api: {
-        call: () => Promise.reject(new Error(NOT_AVAILABLE)),
-        cancel: () => {},
-        test: () => Promise.reject(new Error(NOT_AVAILABLE)),
+        call: (jobId, modelId, imageData) => call<APIRecognitionResult>('api_call', { jobId, modelId, imageData }),
+        cancel: jobId => void call('api_cancel', { jobId }).catch(() => undefined),
+        test: (jobId, modelId, model, imageData) => call<APITestResult>('api_test', { jobId, modelId, model, imageData }),
     },
 
     translate: {
