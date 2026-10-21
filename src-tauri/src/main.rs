@@ -381,7 +381,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     let icon = Image::from_bytes(include_bytes!("../../imgs/trayTemplate@2x.png"))?;
     #[cfg(not(target_os = "macos"))]
-    let icon = Image::from_bytes(include_bytes!("../../imgs/icon.ico"))?;
+    let icon = Image::from_bytes(include_bytes!("../../imgs/tray-windows.png"))?;
     let builder = TrayIconBuilder::with_id("main")
         .icon(icon)
         .icon_as_template(cfg!(target_os = "macos"))
