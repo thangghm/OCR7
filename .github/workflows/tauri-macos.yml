@@ -1,0 +1,45 @@
+name: Tauri macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [tauri-spike]
+    paths: ['src-tauri/**', 'src/**', 'shared/**', 'package.json', '.github/workflows/tauri-macos.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tauri-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # macos-latest runs on Apple Silicon, which matches the arm64 app.
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Fast checks
+        run: npm run check
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build the app and the DMG
+        run: npm run tauri:build
+      - name: Upload the DMG for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: OCR7-tauri-macOS-${{ github.sha }}
+          path: src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 7
