@@ -12,25 +12,27 @@ concurrency:
 
 jobs:
   package:
-    # macos-latest runs on Apple Silicon, which matches the arm64-only DMG target.
+    # macos-latest runs on Apple Silicon, which matches the arm64 app.
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Run fast checks
-        run: npm run check
-      - name: Build DMG
-        run: npm run build
-      - name: Upload DMG for review
+      - name: Build the app and the DMG
+        run: npm run tauri:build
+      - name: Upload the DMG for review
         uses: actions/upload-artifact@v4
         with:
           name: OCR7-macOS-${{ github.sha }}
-          path: release/OCR7-*-arm64.dmg
+          path: src-tauri/target/release/bundle/dmg/*.dmg
           if-no-files-found: error
           retention-days: 7

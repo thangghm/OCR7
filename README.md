@@ -448,7 +448,7 @@ build. OCR7 is free and stays unsigned; the install steps above cover the warnin
 
 - [ ] Windows: build and try the app again after the identifier change to `com.ocr7.desktop`.
 - [ ] macOS: try API models and translation in the app.
-- [ ] CI: `Package Windows` and `Package macOS` build the Tauri installers; `Checks` builds and tests
+- [x] CI: `Package Windows` and `Package macOS` build the Tauri installers; `Checks` builds and tests
   the Tauri app on both platforms.
 
 **2. Remove Electron from the repository (after 2.0.0 is released)**
@@ -474,9 +474,9 @@ build. OCR7 is free and stays unsigned; the install steps above cover the warnin
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `Checks` | push, pull request, manual | Lint, typecheck, tests and bundle build on Windows and macOS |
-| `Package Windows` | manual | Builds the installer as an artifact |
-| `Package macOS` | manual | Builds the arm64 DMG as an artifact |
+| `Checks` | push, pull request (`main`, `tauri-spike`), manual | Lint, typecheck, JS tests, the Tauri UI build and Rust tests on Windows and macOS |
+| `Package Windows` | manual | Builds the Tauri NSIS installer as an artifact |
+| `Package macOS` | manual | Builds the Tauri arm64 DMG as an artifact |
 
 Packaging workflows never publish a release.
 

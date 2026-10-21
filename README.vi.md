@@ -443,7 +443,7 @@ OCR7 miễn phí và không ký; các bước cài đặt ở trên đã hướn
 
 - [ ] Windows: build và thử lại ứng dụng sau khi đổi identifier sang `com.ocr7.desktop`.
 - [ ] macOS: thử model API và dịch trong ứng dụng.
-- [ ] CI: `Package Windows` và `Package macOS` build bộ cài Tauri; `Checks` build và test bản Tauri trên
+- [x] CI: `Package Windows` và `Package macOS` build bộ cài Tauri; `Checks` build và test bản Tauri trên
   cả hai nền tảng.
 
 **2. Xoá Electron khỏi repo (sau khi phát hành 2.0.0)**
@@ -468,9 +468,9 @@ OCR7 miễn phí và không ký; các bước cài đặt ở trên đã hướn
 
 | Workflow | Kích hoạt | Tác dụng |
 | --- | --- | --- |
-| `Checks` | push, pull request, chạy tay | Lint, typecheck, test và build bundle trên Windows và macOS |
-| `Package Windows` | chạy tay | Build bộ cài thành artifact |
-| `Package macOS` | chạy tay | Build DMG arm64 thành artifact |
+| `Checks` | push, pull request (`main`, `tauri-spike`), chạy tay | Lint, typecheck, test JS, build giao diện Tauri và test Rust trên Windows và macOS |
+| `Package Windows` | chạy tay | Build bộ cài NSIS của Tauri thành artifact |
+| `Package macOS` | chạy tay | Build DMG arm64 của Tauri thành artifact |
 
 Các workflow đóng gói không bao giờ phát hành release.
 

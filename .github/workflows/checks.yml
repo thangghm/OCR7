@@ -2,9 +2,9 @@ name: Checks
 
 on:
   push:
-    branches: [V1.2, V1.2-macos, main]
+    branches: [main, tauri-spike]
   pull_request:
-    branches: [V1.2, V1.2-macos, main]
+    branches: [main, tauri-spike]
   workflow_dispatch:
 
 permissions:
@@ -15,42 +15,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 15
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Install locked dependencies
-        run: npm ci --no-audit --no-fund
-      - name: Lint
-        run: npm run lint
-      - name: Typecheck renderer and Electron
-        run: npm run typecheck
-      - name: Unit tests (no external services)
-        run: npm test
-      - name: Build application bundles
-        run: npm run build:app
-
-  macos:
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
         with:
-          node-version-file: .nvmrc
-          cache: npm
+          workspaces: src-tauri
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Lint
         run: npm run lint
-      - name: Typecheck renderer and Electron
+      - name: Typecheck
         run: npm run typecheck
       - name: Unit tests (no external services)
         run: npm test
-      - name: Build application bundles
-        run: npm run build:app
+      - name: Build the UI
+        run: npm run tauri:vite:build
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml

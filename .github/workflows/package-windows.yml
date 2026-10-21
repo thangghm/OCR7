@@ -13,23 +13,25 @@ concurrency:
 jobs:
   package:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Run fast checks
-        run: npm run check
-      - name: Build NSIS installer
-        run: npm run build
-      - name: Upload installer for review
+      - name: Build the app and the NSIS installer
+        run: npm run tauri:build
+      - name: Upload the installer for review
         uses: actions/upload-artifact@v4
         with:
           name: OCR7-Windows-${{ github.sha }}
-          path: release/OCR7 Setup *.exe
+          path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
           retention-days: 7
