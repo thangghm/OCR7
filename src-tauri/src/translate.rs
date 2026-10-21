@@ -1,8 +1,7 @@
-//! Translates text with MyMemory or with a saved API model. A port of
-//! electron/services/TranslationServiceMain.ts and shared/translation.ts: the same languages, the
-//! same segmenting, prompts and messages. It reuses the request engine of the API module, so the
-//! same limits apply: 10 MB of response, one 60-second timer, cancellation, and redirects that stay
-//! inside the provider's origin. Logs carry counts only, never the text.
+//! Translates text with MyMemory or with a saved API model, with the languages and segmenting of
+//! shared/translation.ts. It reuses the request engine of the API module, so the same limits apply:
+//! 10 MB of response, one 60-second timer, cancellation, and redirects that stay inside the
+//! provider's origin. Logs carry counts only, never the text.
 use std::time::{Duration, Instant};
 
 use reqwest::Method;

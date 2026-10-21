@@ -808,7 +808,7 @@ impl<R: RawStore> Repository<R> {
     }
 
     /// An unsaved edit, for testing a connection. `keep` takes the credential of the saved model
-    /// `existing_id`, as in the Electron build.
+    /// `existing_id`.
     pub fn runtime_draft(&self, existing_id: Option<&str>, value: &Value) -> Result<RuntimeModel, String> {
         let input = validate_model_input(value)?;
         let existing = match existing_id {

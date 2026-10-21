@@ -160,7 +160,7 @@ fn create_overlay(app: &AppHandle, session_id: &str, index: usize, display: &nat
     let handle = window.clone();
     window.run_on_main_thread(move || native::prepare_overlay(&handle, display_id))?;
 
-    // The overlay page reads its session and display from the query string, as in the Electron build.
+    // The overlay page reads its session and display from the query string.
     let script = format!(
         "if (!location.search) history.replaceState(null, '', location.pathname + '?sessionId={session_id}&displayId={display_id}')"
     );
@@ -299,7 +299,7 @@ pub(crate) fn read_store(app: &AppHandle, name: &str) -> Value {
         .unwrap_or(Value::Null)
 }
 
-/// Returns the stored JSON, or null; the UI normalizes it with the same code as the Electron build.
+/// Returns the stored JSON, or null; the UI normalizes it with the code in `shared/`.
 #[tauri::command]
 fn store_read(app: AppHandle, name: String) -> Result<Value, String> {
     store_path(&app, &name)?;
@@ -325,7 +325,7 @@ fn store_write(window: WebviewWindow, app: AppHandle, name: String, value: Value
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct PlatformInfo {
-    /// Node-style name, as the UI expects from the Electron build: darwin, win32 or linux.
+    /// Node-style name, as the UI expects: darwin, win32 or linux.
     platform: &'static str,
     native_ocr: bool,
 }
@@ -397,7 +397,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             "quit" => app.exit(0),
             _ => {}
         });
-    // As in the Electron build: on Windows a click shows or hides the window and the menu opens with
+    // On Windows a click shows or hides the window and the menu opens with
     // the right button. On macOS a click on a menu bar item always opens its menu.
     #[cfg(not(target_os = "macos"))]
     let builder = builder.show_menu_on_left_click(false).on_tray_icon_event(|tray, event| {
@@ -455,7 +455,7 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the main window hides OCR7 in the tray, as in the Electron build.
+            // Closing the main window hides OCR7 in the tray.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
                     api.prevent_close();

@@ -12,21 +12,15 @@
         "allowImportingTsExtensions": true,
         "isolatedModules": true,
         "moduleDetection": "force",
-        "emitDeclarationOnly": true,
+        "noEmit": true,
         /* Linting */
         "strict": true,
         "noUnusedLocals": true,
         "noUnusedParameters": true,
-        "noFallthroughCasesInSwitch": true,
-        /* Emit */
-        "outDir": "./dist-electron",
-        "declaration": true,
-        "declarationMap": true
+        "noFallthroughCasesInSwitch": true
     },
     "include": [
-        "vite.config.ts",
         "vite.tauri.config.ts",
-        "electron",
         "shared"
     ]
 }

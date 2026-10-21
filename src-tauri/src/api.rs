@@ -1,5 +1,4 @@
-//! Calls an OCR provider's API for a saved model. A port of electron/services/APIServiceMain.ts:
-//! the request is built here from the saved model and its credentials, so the page never handles
+//! Calls an OCR provider's API for a saved model. The request is built here from the saved model and its credentials, so the page never handles
 //! credentials and cannot pair one with an address of its choosing.
 //!
 //! Limits: 20 MB of image, 10 MB of response, and one 60-second timer around the whole operation

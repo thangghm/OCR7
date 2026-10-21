@@ -1,12 +1,35 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { HistoryRepository } from '../electron/services/HistoryRepository.ts'
 import { DEFAULT_HISTORY_LIMIT, MAX_HISTORY_LIMIT, MAX_HISTORY_TEXT_LENGTH, addHistoryEntry, isHistoryId, isHistoryLimit, normalizeHistory } from '../shared/history.ts'
 
-function repository(initial = [], limit = undefined) {
+/** Keeps history in memory the way the app's platform bridge keeps it in its store. */
+function repository(initial = [], limit = () => DEFAULT_HISTORY_LIMIT) {
     let stored = initial
     let clock = 1000
-    const repo = new HistoryRepository({ read: () => stored, write: entries => { stored = entries } }, () => clock++, limit)
+    let sequence = 0
+    const list = () => normalizeHistory(stored, limit())
+    const repo = {
+        list,
+        add(text) {
+            const current = list()
+            const now = clock++
+            const next = addHistoryEntry(current, text, `hist_${now}_${++sequence}`, now, limit())
+            if (next === current) return false
+            stored = next
+            return true
+        },
+        delete(id) {
+            stored = list().filter(entry => entry.id !== id)
+            return stored
+        },
+        // A changed limit rewrites the stored history, so entries beyond it are dropped.
+        trim() {
+            stored = list()
+        },
+        clear() {
+            stored = []
+        },
+    }
     return { repo, stored: () => stored }
 }
 

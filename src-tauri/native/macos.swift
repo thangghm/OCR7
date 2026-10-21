@@ -195,7 +195,7 @@ private var mouseForwarderKey: UInt8 = 0
 @_cdecl("ocr7_prepare_overlay")
 public func ocr7PrepareOverlay(_ windowPointer: UnsafeMutableRawPointer, _ displayId: UInt32) {
     let window = Unmanaged<NSWindow>.fromOpaque(windowPointer).takeUnretainedValue()
-    // Only a panel may appear over another app's fullscreen window, as with Electron's `type: 'panel'`.
+    // Only a panel may appear over another app's fullscreen window.
     object_setClass(window, OverlayPanel.self)
     window.styleMask.insert(.nonactivatingPanel)
     (window as? NSPanel)?.becomesKeyOnlyIfNeeded = false

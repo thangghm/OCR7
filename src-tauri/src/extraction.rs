@@ -1,5 +1,4 @@
-//! Finds the recognized text in a provider's JSON response. A port of shared/responseExtraction.ts,
-//! which the Electron build uses, with the same paths, shapes and messages.
+//! Finds the recognized text in a provider's JSON response.
 use serde_json::Value;
 
 const NO_PATH_RESULT: &str = "Configured response path was not found or was empty";

@@ -1,6 +1,6 @@
-//! The global capture shortcut, with the same rules as the Electron build's HotkeyManager: the saved
-//! shortcut stays the desired one even when another app owns it, a rejected change restores the
-//! previous shortcut, and recording a new combination pauses delivery for at most 30 seconds.
+//! The global capture shortcut. The saved shortcut stays the desired one even when another app owns
+//! it, a rejected change restores the previous shortcut, and recording a new combination pauses
+//! delivery for at most 30 seconds.
 use std::sync::Mutex;
 use std::time::Duration;
 
