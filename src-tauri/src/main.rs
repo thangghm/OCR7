@@ -9,6 +9,9 @@ mod extraction;
 mod hotkey;
 mod models;
 mod native;
+mod store_check;
+#[cfg(test)]
+mod store_check_tests;
 mod translate;
 
 use std::fs;
@@ -313,7 +316,9 @@ pub(crate) fn write_store(app: &AppHandle, name: &str, value: &Value) -> Result<
 }
 
 #[tauri::command]
-fn store_write(app: AppHandle, name: String, value: Value) -> Result<(), String> {
+fn store_write(window: WebviewWindow, app: AppHandle, name: String, value: Value) -> Result<(), String> {
+    models::require_main(&window)?;
+    store_check::validate(&name, &value)?;
     write_store(&app, &name, &value)
 }
 
@@ -417,6 +422,8 @@ fn main() {
     // so enabling it here replaces that entry instead of starting both apps at sign-in.
     let autostart_name = context.config().identifier.clone();
     tauri::Builder::default()
+        // Registered first: a second launch shows the running window and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main_window(app)))
         .manage(CaptureState::default())
         .manage(Hotkeys::default())
         .manage(models::Models::default())

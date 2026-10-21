@@ -49,6 +49,11 @@ const LANGUAGES: [(&str, &str); 19] = [
     ("tr", "Turkish"),
 ];
 
+/// Whether `code` is one of the target languages.
+pub(crate) fn is_language(code: &str) -> bool {
+    language(code).is_some()
+}
+
 fn language(code: &str) -> Option<(&'static str, &'static str)> {
     LANGUAGES.iter().copied().find(|(known, _)| *known == code)
 }

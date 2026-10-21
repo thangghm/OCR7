@@ -426,7 +426,8 @@ phát hành chính thức vẫn là bản Electron.
 | Lịch sử | Xong | Dùng chung code |
 | Model API (lưu, khoá bí mật, gọi API) | Đã viết; chưa build, chưa thử trên Mac | Xong; khoá lưu trong Credential Manager |
 | Dịch (MyMemory, model đã lưu) | Đã viết; chưa build, chưa thử trên Mac | Xong |
-| Khởi động cùng hệ thống, một instance, tự cập nhật | Chưa chuyển | Chưa chuyển |
+| Khởi động cùng hệ thống, một instance | Đã viết; chưa thử trên Mac | Xong |
+| Tự cập nhật | Chưa chuyển | Chưa chuyển |
 | Nhập settings, lịch sử, model và key từ bản Electron | Chưa chuyển | Chưa chuyển |
 | Ký ứng dụng | Chỉ ad hoc | Chưa có |
 
