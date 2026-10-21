@@ -7,6 +7,9 @@ use crate::models::require_main;
 
 /// The argument the system adds when it starts OCR7 at sign-in.
 pub const AUTOSTART_ARG: &str = "--autostarted";
+/// The sign-in entry's name. On Windows the Electron build named its entry after its app user model ID,
+/// so using the same name replaces that entry instead of starting both apps at sign-in.
+pub const ENTRY_NAME: &str = "com.ocr7.app";
 const FAILED: &str = "Could not change the start-with-system setting";
 
 pub fn started_by_system() -> bool {

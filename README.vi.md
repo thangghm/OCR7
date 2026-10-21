@@ -416,7 +416,7 @@ phát hành chính thức vẫn là bản Electron.
   `native.rs` (dịch vụ của hệ điều hành; trên Windows chụp màn hình bằng GDI). Trên macOS,
   `native/macos.swift` lo chụp màn hình (ScreenCaptureKit), nhận dạng chữ (Apple Vision) và panel overlay.
   `src/platform/tauriBridge.ts` dựng `window.electron` trên Tauri nên giao diện không phải sửa.
-- Identifier của ứng dụng là `com.ocr7.app`: dữ liệu nằm trong `%APPDATA%\com.ocr7.app` trên Windows và khoá bí mật trong kho của hệ điều hành dưới cùng tên. Ứng dụng không đọc dữ liệu từ bản Electron.
+- Identifier của ứng dụng là `com.ocr7.desktop` trên cả hai nền tảng: dữ liệu nằm trong `%APPDATA%\com.ocr7.desktop` trên Windows và `~/Library/Application Support/com.ocr7.desktop` trên macOS, khoá bí mật trong kho của hệ điều hành dưới cùng tên. Ứng dụng không đọc dữ liệu từ bản Electron. Mục khởi động cùng hệ thống vẫn giữ tên của bản Electron là `com.ocr7.app`, nên trên Windows nó thay thế mục của bản Electron.
 
 | Hạng mục | macOS | Windows |
 | --- | --- | --- |

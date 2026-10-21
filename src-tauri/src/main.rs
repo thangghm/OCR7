@@ -418,9 +418,6 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
 
 fn main() {
     let context = tauri::generate_context!();
-    // The sign-in entry is named like the app identifier, which is how the Electron build named its own,
-    // so enabling it here replaces that entry instead of starting both apps at sign-in.
-    let autostart_name = context.config().identifier.clone();
     tauri::Builder::default()
         // Registered first: a second launch shows the running window and exits.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main_window(app)))
@@ -430,7 +427,7 @@ fn main() {
         .manage(api::ApiJobs::default())
         .plugin(
             tauri_plugin_autostart::Builder::new()
-                .app_name(autostart_name)
+                .app_name(autostart::ENTRY_NAME)
                 .arg(autostart::AUTOSTART_ARG)
                 .build(),
         )
