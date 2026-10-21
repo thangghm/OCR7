@@ -207,6 +207,21 @@ test('returns a plain text provider response without JSON parsing', async () => 
     assert.deepEqual(result, { text: 'Plain OCR result', success: true })
 })
 
+test('a reply declared as plain text is the text itself, and other non-JSON replies stay errors', async () => {
+    const reply = (body, type) => new Response(body, { headers: type ? { 'Content-Type': type } : {} })
+    fetch.mock.mockImplementation(async () => reply('  Plain OCR result\n', 'text/plain; charset=utf-8'))
+    assert.deepEqual(await apiServiceMain.recognize(makeModel(), pngDataUrl), { text: 'Plain OCR result', success: true })
+
+    fetch.mock.mockImplementation(async () => reply('<html>login</html>', 'text/html'))
+    assert.equal((await apiServiceMain.recognize(makeModel(), pngDataUrl)).error.message, 'API returned invalid JSON')
+
+    fetch.mock.mockImplementation(async () => reply('Plain OCR result', 'application/octet-stream'))
+    assert.equal((await apiServiceMain.recognize(makeModel(), pngDataUrl)).error.code, 'RESPONSE_INVALID')
+
+    fetch.mock.mockImplementation(async () => reply('{"text": "from json"}', 'text/plain'))
+    assert.deepEqual(await apiServiceMain.recognize(makeModel(), pngDataUrl), { text: 'from json', success: true })
+})
+
 test('sends the decoded image as a binary body with its original MIME type', async () => {
     await apiServiceMain.recognize(makeModel({
         requestBodyType: 'binary',

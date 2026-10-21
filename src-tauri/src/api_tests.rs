@@ -352,6 +352,35 @@ async fn responses_are_read_as_json_or_plain_text() {
 }
 
 #[tokio::test]
+async fn a_reply_declared_as_plain_text_is_the_text_itself_without_any_setting() {
+    let plain = |body: &str, content_type: &str| {
+        let (body, content_type) = (body.as_bytes().to_vec(), content_type.to_string());
+        serve(move |_, _| Reply::Respond(200, vec![("Content-Type", content_type.clone())], body.clone()))
+    };
+
+    // JSON format with no setting changed: text/plain that is not JSON is the text.
+    let server = plain("  Plain OCR result
+", "text/plain; charset=utf-8").await;
+    let result = call(&model(&server.url)).await;
+    assert_eq!((result.success, result.text.as_str()), (true, "Plain OCR result"));
+
+    // The same bytes with any other type are not trusted: an HTML page is an error, not a result.
+    let server = plain("<html>login</html>", "text/html").await;
+    assert_eq!(error_of(&call(&model(&server.url)).await).1, "API returned invalid JSON");
+    let server = plain("Plain OCR result", "application/octet-stream").await;
+    assert_eq!(error_of(&call(&model(&server.url)).await).0, "RESPONSE_INVALID");
+
+    // text/plain that holds JSON still goes through the path.
+    let server = plain(r#"{"text": "from json"}"#, "text/plain").await;
+    let result = call(&model(&server.url)).await;
+    assert_eq!((result.success, result.text.as_str()), (true, "from json"));
+
+    // An empty plain-text reply is an error.
+    let server = plain("   ", "text/plain").await;
+    assert_eq!(error_of(&call(&model(&server.url)).await).1, "API returned an empty text response");
+}
+
+#[tokio::test]
 async fn a_binary_body_carries_the_decoded_image_and_its_type() {
     let server = serve(|_, _| json_reply(json!({ "text": "ok" }))).await;
     let mut model = model(&server.url);

@@ -215,19 +215,27 @@ export class APIServiceMain {
     private async extractResponse(model: APIModel, response: Response, signal: AbortSignal): Promise<ResponseOutcome> {
         const responseText = await this.readResponseText(response, signal)
         if (!response.ok) throw new SafeAPIError('PROVIDER_ERROR', `API request failed with status ${response.status}`)
-        return this.extractPayload(model, responseText)
+        const declaredPlainText = /^\s*text\/plain/i.test(response.headers.get('content-type') ?? '')
+        return this.extractPayload(model, responseText, declaredPlainText)
     }
 
-    private extractPayload(model: APIModel, responseText: string): ResponseOutcome {
-        if (model.responseFormat === 'text') {
-            const text = responseText.trim()
-            if (!text) throw new SafeAPIError('RESPONSE_INVALID', 'API returned an empty text response')
-            return { text, responseBytes: Buffer.byteLength(responseText) }
-        }
+    private plainTextPayload(responseText: string): ResponseOutcome {
+        const text = responseText.trim()
+        if (!text) throw new SafeAPIError('RESPONSE_INVALID', 'API returned an empty text response')
+        return { text, responseBytes: Buffer.byteLength(responseText) }
+    }
+
+    /**
+     * A reply is read as JSON, except that one the provider declares as plain text (text/plain) and that
+     * is not JSON is the text itself. Any other reply that is not JSON, such as an HTML error page, is an error.
+     */
+    private extractPayload(model: APIModel, responseText: string, declaredPlainText = false): ResponseOutcome {
+        if (model.responseFormat === 'text') return this.plainTextPayload(responseText)
         let responseData: unknown
         try {
             responseData = JSON.parse(responseText)
         } catch {
+            if (declaredPlainText) return this.plainTextPayload(responseText)
             throw new SafeAPIError('RESPONSE_INVALID', 'API returned invalid JSON')
         }
         const extraction = extractOCRText(responseData, model.responsePath)

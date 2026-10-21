@@ -379,15 +379,26 @@ pub(crate) async fn read_text(mut response: Response, what: &str) -> Result<Stri
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-fn extract_payload(model: &RuntimeModel, text: &str) -> Result<String, ApiError> {
-    if model.response_format == ResponseFormat::Text {
-        let trimmed = text.trim();
-        if trimmed.is_empty() {
-            return Err(fail("RESPONSE_INVALID", "API returned an empty text response"));
-        }
-        return Ok(trimmed.to_string());
+fn plain_text_payload(text: &str) -> Result<String, ApiError> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Err(fail("RESPONSE_INVALID", "API returned an empty text response"));
     }
-    let data: Value = serde_json::from_str(text).map_err(|_| fail("RESPONSE_INVALID", "API returned invalid JSON"))?;
+    Ok(trimmed.to_string())
+}
+
+/// The recognized text of a reply. A reply is read as JSON, except that one the provider declares as
+/// plain text (`text/plain`) and that is not JSON is the text itself, so the editor needs no setting
+/// for it. Any other reply that is not JSON, such as an HTML error page, stays an error.
+fn extract_payload(model: &RuntimeModel, text: &str, declared_plain_text: bool) -> Result<String, ApiError> {
+    if model.response_format == ResponseFormat::Text {
+        return plain_text_payload(text);
+    }
+    let data: Value = match serde_json::from_str(text) {
+        Ok(data) => data,
+        Err(_) if declared_plain_text => return plain_text_payload(text),
+        Err(_) => return Err(fail("RESPONSE_INVALID", "API returned invalid JSON")),
+    };
     extract_ocr_text(&data, model.response_path.as_deref()).map_err(|message| fail("RESPONSE_INVALID", message))
 }
 
@@ -456,7 +467,7 @@ async fn poll(
             return Err(fail("PROVIDER_ERROR", format!("Provider job failed with status {status_value}")));
         }
         if success.contains(&normalized) {
-            return extract_payload(model, &text);
+            return extract_payload(model, &text, false);
         }
         delay = match retry_after {
             Some(seconds) if seconds.is_finite() && seconds > 0.0 => ((seconds * 1000.0) as u64).min(30_000),
@@ -484,11 +495,16 @@ async fn run(model: &RuntimeModel, image_data: &str) -> Result<String, ApiError>
         return poll(model, &model.execution, response, &prepared.url, &prepared.headers, &client).await;
     }
     let status = response.status();
+    let declared_plain_text = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.trim_start().to_ascii_lowercase().starts_with("text/plain"));
     let text = read_text(response, "API response").await?;
     if !status.is_success() {
         return Err(fail("PROVIDER_ERROR", format!("API request failed with status {}", status.as_u16())));
     }
-    extract_payload(model, &text)
+    extract_payload(model, &text, declared_plain_text)
 }
 
 /// Runs `work` under one timer and a cancellation token. Cancelling or running past `timeout` drops
