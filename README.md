@@ -9,8 +9,8 @@
 **English** · [Tiếng Việt](README.vi.md)
 
 [![Version](https://img.shields.io/badge/version-2.0.0-0ea5e9?style=flat-square)](package.json)
-![Node.js](https://img.shields.io/badge/Node.js-24.x-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
-![Electron](https://img.shields.io/badge/Electron-34-47848F?style=flat-square&logo=electron&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-stable-B7410E?style=flat-square&logo=rust&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-149ECA?style=flat-square&logo=react&logoColor=white)
 ![Platform](https://img.shields.io/badge/Windows_x64_%7C_macOS_arm64-555?style=flat-square)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
@@ -28,33 +28,35 @@
 
 ## 1. ✨ Overview and features
 
-OCR7 is a desktop app built with Electron and React. It reads text locally with Tesseract by
-default. Optionally, it sends images to an OCR API or a vision AI model (OpenAI, Gemini, Claude,
-Mistral, DeepSeek and others) with your own API key.
+OCR7 is a free desktop app built with Tauri, Rust and React. It reads text on your computer: with
+Apple Vision on macOS and with Tesseract on Windows. Optionally, it sends images to an OCR API or a
+vision AI model (OpenAI, Gemini, Claude, Mistral, DeepSeek and others) with your own API key. The
+macOS app is about 7 MB and the Windows installer about 3 MB.
 
 | | |
 | --- | --- |
 | Version | 2.0.0 |
-| Platforms | Windows (x64), macOS (Apple Silicon, arm64) |
-| Default OCR | Tesseract (`tesseract.js`) |
+| Platforms | Windows (x64), macOS 14 or later (Apple Silicon, arm64) |
+| Built-in OCR | Apple Vision on macOS, Tesseract (`tesseract.js`) on Windows |
 | Optional OCR | API models: provider templates or a custom HTTP request |
 | Translation | MyMemory (free) or a saved API model |
-| Key storage | Encrypted with the OS (`safeStorage`) |
+| Key storage | The system credential store: Keychain on macOS, Credential Manager on Windows |
 
-> **Internet note:** the first Tesseract run downloads language data from a CDN and caches it.
-> API models and online translation always need internet.
+> **Internet note:** on Windows, the first Tesseract run downloads language data from a CDN and
+> caches it. Apple Vision on macOS works offline. API models and online translation always need
+> internet.
 
 ### ✨ Highlights
 
 | | Feature | Details |
 | --- | --- | --- |
-| 📸 | Region capture | Select an area on any display, including multi-monitor layouts |
+| 📸 | Region capture | Select an area on any display, including multi-monitor layouts and fullscreen apps |
 | 🖼️ | Image upload | Recognize text from an existing image, opened or dragged onto the window |
-| 🔤 | Local OCR | Tesseract is the default engine; no API key required |
+| 🔤 | Built-in OCR | Apple Vision or Tesseract; no API key required |
 | 🔌 | OCR providers | Presets plus custom JSON, multipart, binary and polling APIs |
 | ✍️ | Editable results | Raw OCR, user edits and errors stay separate |
 | 🌐 | Translation | MyMemory or a compatible saved API model |
-| 🔐 | Protected secrets | Credentials are encrypted with Electron `safeStorage` |
+| 🔐 | Protected secrets | Keys stay in the system credential store and never reach the page |
 | ⛔ | Cancellation | Long-running jobs reject stale results |
 | ⌨️ | Capture shortcut | Select a region from anywhere with `Ctrl+Alt+Shift+C` (`Cmd+Option+Shift+C` on macOS); change it in Settings |
 | 🧹 | Text cleanup | Joins lines broken by the source layout and fixes spacing, with undo |
@@ -64,7 +66,7 @@ Mistral, DeepSeek and others) with your own API key.
 ```mermaid
 flowchart LR
     A[📸 Capture region<br/>or upload image] --> B{Choose engine}
-    B -->|Local| C[🔤 Tesseract]
+    B -->|Built-in| C[🔤 Apple Vision / Tesseract]
     B -->|Cloud| D[🔌 API model]
     C --> E[✍️ Edit result]
     D --> E
@@ -83,98 +85,112 @@ flowchart LR
 | [Git](https://git-scm.com/downloads) | Current | Clone and manage the repository |
 | [Node.js](https://nodejs.org/) | **24.x** | Runtime pinned in [`.nvmrc`](.nvmrc) |
 | npm | Bundled with Node.js | Install packages and run scripts |
+| [Rust](https://rustup.rs) | stable | Builds the app |
+| Platform tools | — | macOS: Xcode Command Line Tools. Windows: Microsoft C++ Build Tools and WebView2 (included in Windows 11) |
 | Windows x64 or macOS Apple Silicon | — | Supported build targets |
 
 Recommended environment setup:
 
 ```powershell
-# Windows — reopen the terminal after installing nvm-windows
+# Windows — reopen the terminal after installing
 winget install CoreyButler.NVMforWindows
+winget install Rustlang.Rustup
+winget install Microsoft.VisualStudio.2022.BuildTools  # select "Desktop development with C++"
 nvm install 24
 nvm use 24
 ```
 
 ```bash
 # macOS — with Homebrew
-brew install node@24 git
+brew install node@24 git rustup
 brew link --force --overwrite node@24
-xcode-select --install  # required only for macOS packaging
+rustup default stable
+xcode-select --install
 ```
 
-Confirm that `node --version` prints `v24.x.x`, then clone, install, and run:
+Confirm that `node --version` prints `v24.x.x` and `cargo --version` works, then clone, install, and
+run:
 
 ```bash
 git clone https://github.com/thangghm/OCR7.git
 cd OCR7
 npm ci
-npm run electron:dev
+npm run dev
 ```
 
 > Use `npm ci`, not `npm install`, for a reproducible install from `package-lock.json`.
 
-Before submitting a change, run the complete fast check:
+Before submitting a change, run the fast check and the Rust tests:
 
 ```bash
 npm run check
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Build the installer on its target operating system:
+Build the app and its installer on its target operating system:
 
 ```bash
 npm run build
 ```
 
-Artifacts are written to `release/`: an NSIS `.exe` on Windows and an arm64 `.dmg` on macOS.
+Artifacts are written to `src-tauri/target/release/bundle/`: an NSIS `.exe` in `nsis/` on Windows,
+and `OCR7.app` in `macos/` and an arm64 `.dmg` in `dmg/` on macOS.
 
 ### Commands
 
 | Command | Description |
 | --- | --- |
-| `npm run electron:dev` | Run Vite and Electron in development mode |
+| `npm run dev` | Run the app in development (`tauri dev`) |
 | `npm run lint` | Run ESLint with zero warnings allowed |
-| `npm run typecheck` | Check the renderer and Electron/Vite TypeScript projects |
+| `npm run typecheck` | Check the UI, shared code and Vite config with TypeScript |
 | `npm test` | Run mocked, offline tests with Node's test runner |
-| `npm run build:app` | Build all app bundles without creating an installer |
-| `npm run check` | Run lint, typecheck, tests and `build:app` |
-| `npm run build` | Typecheck, bundle and package the current platform |
-| `npm run benchmark:ocr` | Run the OCR benchmark (10 iterations) |
-| `npm run benchmark:capture` | Run the Electron capture benchmark |
-| `npm run test:packaging` | Validate packaging metadata |
+| `npm run check` | Run lint, typecheck, tests and the UI build |
+| `npm run build` | Build the app and the installer for the current platform (`tauri build`) |
+| `npm run tauri:vite` | Serve only the UI in a browser, without the app around it |
+| `npm run tauri:vite:build` | Build only the UI into `dist-tauri/` |
+| `npm run benchmark:ocr` | Run the Tesseract benchmark (10 iterations) |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | Run the Rust tests |
+
+`npm run tauri:dev` and `npm run tauri:build` are the same as `npm run dev` and `npm run build`.
 
 ### Libraries and frameworks
 
-`npm ci` installs everything below; no JavaScript package needs to be installed globally.
+`npm ci` installs the JavaScript packages; Cargo downloads the Rust crates on the first build.
 
 | Area | Package | Role |
 | --- | --- | --- |
-| Desktop | Electron 34, `electron-store` | Windows, capture, tray, IPC and settings |
+| Desktop | Tauri 2, `tauri-plugin-global-shortcut`, `-autostart`, `-single-instance` | Windows, tray, capture shortcut, start with system, one running copy |
+| Native, macOS | Swift: ScreenCaptureKit, Vision, AppKit | Screen capture, text recognition, overlay panels |
+| Native, Windows | GDI (`windows` crate) | Screen capture |
+| Network | `reqwest` (rustls), `tokio` | API models and translation |
+| Credentials | `keyring` | Keychain and Credential Manager |
 | UI | React 18, React DOM | Main interface and capture overlay |
-| OCR | `tesseract.js` 7 | Local OCR in a web worker |
-| Build | Vite 6, Vite Electron plugins | Renderer, main and preload bundles |
-| Language | TypeScript 5.7 | Shared static types |
+| OCR, Windows | `tesseract.js` 7 | Text recognition in a web worker |
+| Build | Vite 6 | UI bundle |
+| Language | TypeScript 5.7, Rust | UI and shared code; the app core |
 | Quality | ESLint 9, TypeScript ESLint | Linting and correctness checks |
-| Packaging | `electron-builder`, `rcedit` | Windows NSIS and macOS DMG artifacts |
-| Utilities | `cross-env`, `concurrently`, `wait-on` | Cross-platform development scripts |
-| Tests | Node.js test runner | Tests without a separate runner dependency |
+| Tests | Node.js test runner, `cargo test` | Tests without a separate runner dependency |
 
-No local Tesseract installation is needed. The first OCR run downloads its worker, core and selected
-language data from the Tesseract CDN, then caches them.
+No local Tesseract installation is needed. On Windows the first OCR run downloads its worker, core
+and selected language data from the Tesseract CDN, then caches them.
 
 ---
 
 ## 3. Install the packaged app
 
+OCR7 is free and is not code-signed, so both systems warn on the first launch. The steps below get
+past the warnings.
+
 ### Windows
 
-1. Build or obtain `OCR7 Setup 2.0.0.exe` (see [Use this repository](#2-use-this-repository)).
-2. Run the installer. It installs per user and creates Desktop and Start Menu shortcuts.
+1. Build or obtain `OCR7_2.0.0_x64-setup.exe` (see [Use this repository](#2-use-this-repository)).
+2. Run the installer. It installs for the current user and adds OCR7 to the Start menu.
 
-The installer is not code-signed, so Windows SmartScreen may show a warning. Choose
-**More info → Run anyway**.
+Windows SmartScreen may show a warning. Choose **More info → Run anyway**.
 
-### macOS (Apple Silicon)
+### macOS (Apple Silicon, macOS 14 or later)
 
-1. Build or obtain `OCR7-2.0.0-arm64.dmg`.
+1. Build or obtain `OCR7_2.0.0_aarch64.dmg`.
 2. Open the DMG and drag **OCR7** to **Applications**.
 3. The app is not signed with an Apple Developer ID, so the first launch is blocked. Open
    **System Settings → Privacy & Security** and select **Open Anyway**. Or remove the quarantine
@@ -185,7 +201,8 @@ xattr -dr com.apple.quarantine /Applications/OCR7.app
 ```
 
 4. On the first capture, allow **Screen Recording** in
-   **System Settings → Privacy & Security → Screen Recording**, then quit and reopen OCR7.
+   **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit and reopen
+   OCR7.
 
 On macOS, closing the window keeps OCR7 in the menu bar. Quit from the menu bar icon or with
 **Cmd+Q**. After an update, macOS may ask for Screen Recording permission and keychain access again.
@@ -222,7 +239,7 @@ Raw OCR text and your edits are kept separate. Copy and case formatting use the 
 | General tab | **Shortcut**, **Copy text automatically**, **Clean up text automatically**, **Close window after copy**, **Save recent results**, translation (target language, engine, model), **Start with system** |
 | Model tab | Add, edit, delete API models. Badges: **In use**, **No key** |
 
-Deleting the selected model switches back to Tesseract.
+Deleting the selected model switches back to the built-in OCR (Apple Vision or Tesseract).
 
 The **History** button in the header lists the saved results: click one to show it in the result box, or copy or delete it.
 
@@ -316,18 +333,22 @@ Click **Test** to try the unsaved configuration, then **Save Model**. A name and
 
 Limits: image up to 20 MB, response up to 10 MB, 60-second timeout.
 
-Keys and secrets are encrypted by the OS and never shown again; editing a model only shows whether a
-key is stored.
+Keys and secrets are kept in the system credential store and never shown again; editing a model only
+shows whether a key is stored.
 
 ### Where data is stored
 
 | Platform | Path |
 | --- | --- |
-| Windows | `%APPDATA%\ocr7-app` |
-| macOS | `~/Library/Application Support/ocr7-app` |
+| Windows | `%APPDATA%\com.ocr7.desktop` |
+| macOS | `~/Library/Application Support/com.ocr7.desktop` |
 
-Files: `config.json` (settings), `api-models.json` (models, encrypted keys) and `history.json` (recent results as plain text, only when history is on). To reset, close the
-app and delete the folder.
+Files: `settings.json` (settings), `models.json` (models, without keys) and `history.json` (recent
+results as plain text, only when history is on). Keys and secrets are in the system credential store
+under the name `com.ocr7.desktop`. To reset, quit the app, delete the folder and remove the
+`com.ocr7.desktop` entries in Keychain Access or Credential Manager.
+
+A development run (`npm run dev`) uses the same folder and credentials as the installed app.
 
 ---
 
@@ -335,31 +356,38 @@ app and delete the folder.
 
 ### Project layout
 
-```
-
 ```mermaid
 flowchart TB
-    UI[React renderer] <-->|typed bridge| PRE[Preload]
-    PRE <-->|validated IPC| MAIN[Electron main]
-    UI --> OCR[Tesseract worker]
-    MAIN --> CAP[Desktop capture]
-    MAIN --> NET[OCR / translation APIs]
-    MAIN --> STORE[Settings + encrypted credentials]
-    SHARED[Shared contracts + validators] --- UI
-    SHARED --- PRE
-    SHARED --- MAIN
+    UI[React UI] <-->|window.ocr7| BRIDGE[tauriBridge.ts]
+    BRIDGE <-->|commands and events| CORE[Rust core]
+    UI --> OCR[Tesseract worker, Windows]
+    CORE --> NATIVE[Native services]
+    NATIVE --> MAC[macOS: ScreenCaptureKit, Vision, panels]
+    NATIVE --> WIN[Windows: GDI capture]
+    CORE --> NET[OCR and translation APIs]
+    CORE --> STORE[JSON stores + system credential store]
+    SHARED[shared/: contracts, validation, templates] --- UI
 ```
-electron/     main process: windows, capture, IPC, API calls, model storage
-  services/     APIServiceMain, TranslationServiceMain, ModelRepository...
-  ipc/          IPC channel registration and sender checks
-shared/       code shared by main and UI: types, validation, provider templates
-src/          React UI
-  components/   Header, ControlBar, ResultArea, ActionBar, SettingsModal...
-  features/     pure state for OCR results and translations
-  services/     Tesseract runner and job management
-tests/        Node test runner, all external calls mocked
-scripts/      packaging and benchmarks
-imgs/         icons (Windows .ico, macOS .icns, menu bar templates)
+
+```
+src/            React UI
+  platform/       tauriBridge.ts: window.ocr7 on top of Tauri commands and events
+  components/     Header, ControlBar, ResultArea, ActionBar, SettingsModal...
+  features/       pure state for OCR results and translations
+  services/       OCR runner (Apple Vision through Rust, or Tesseract) and job management
+  overlay/        the capture overlay page
+shared/         TypeScript used by the UI: types, validation, settings, history, provider templates
+src-tauri/      the app core in Rust
+  src/main.rs     windows, tray, capture flow, stores, command registration
+  src/api.rs      API model requests; extraction.rs reads the text from responses
+  src/models.rs   saved models; credentials.rs keeps their keys in the system store
+  src/translate.rs  MyMemory and API model translation
+  src/hotkey.rs, autostart.rs, store_check.rs, native.rs
+  native/macos.swift  ScreenCaptureKit, Vision, overlay panels, window buttons
+  capabilities/   what the pages may call
+tests/          Node test runner, all external calls mocked
+scripts/        benchmarks and contrast checks
+imgs/           icons (Windows .ico, macOS .icns, menu bar templates)
 ```
 
 ### Where to change things
@@ -367,128 +395,64 @@ imgs/         icons (Windows .ico, macOS .icns, menu bar templates)
 | Task | Location |
 | --- | --- |
 | Add a provider | `shared/providerTemplates.ts` and `tests/providerTemplates.test.mjs` |
-| Change translation | `shared/translation.ts`, `electron/services/TranslationServiceMain.ts` |
-| Add a setting | `shared/contracts.ts`, `shared/validation.ts`, defaults in `electron/main.ts` |
-| Add an IPC channel | `electron/ipc/registerAppIpc.ts`, `electron/preload.ts` |
+| Change translation | `shared/translation.ts`, `src-tauri/src/translate.rs` (a Rust test checks that both list the same languages) |
+| Add a setting | `shared/contracts.ts`, `shared/settings.ts`, `shared/validation.ts`, `src-tauri/src/store_check.rs` |
+| Add a platform call | `PlatformAPI` in `shared/contracts.ts`, `src/platform/tauriBridge.ts`, a `#[tauri::command]` registered in `src-tauri/src/main.rs` |
 | Change the settings UI | `src/components/SettingsModal.tsx` |
-| Change the capture shortcut | `shared/hotkey.ts`, `electron/services/HotkeyManager.ts` |
+| Change the capture shortcut | `shared/hotkey.ts`, `src-tauri/src/hotkey.rs` |
 | Change text cleanup | `shared/textCleanup.ts` |
-| Change the history | `shared/history.ts`, `electron/services/HistoryRepository.ts` |
+| Change the history | `shared/history.ts`, `src/platform/tauriBridge.ts`, `src-tauri/src/store_check.rs` |
+| Change capture or OCR on macOS | `src-tauri/native/macos.swift`, `src-tauri/src/native.rs` |
 
 ### Rules
 
-- Validate everything the renderer sends in `shared/validation.ts`.
-- Keep `nodeIntegration` off; `contextIsolation` on; expose only `window.electron`.
-- `electron-store` is main process only.
+- The page is not trusted: Rust checks every input again, even when the UI already validated it in
+  `shared/validation.ts`.
+- Model and API commands accept only the main window; the capture overlays may not call them.
+- Credentials stay in Rust and the system credential store; they are never sent to the page.
+- Keep the content security policy in `tauri.conf.json` tight; add a source only when a feature
+  needs it.
 - Long jobs (OCR, API, translation) must be cancellable and must drop stale results.
 - Never log images, OCR text, keys or full URLs.
-- Keep `overlay.html` as a separate input in `vite.config.ts`.
-- Every IPC subscription needs a disposer.
+- Keep `overlay.html` as a separate input in `vite.tauri.config.ts`.
+- Every event subscription needs a disposer.
 
-### Commands
-
-| Command | Description |
-| --- | --- |
-| `npm run electron:dev` | Run the app in development |
-| `npm run check` | Lint, typecheck, tests, bundle build. Run before pushing |
-| `npm test` | Tests only |
-| `npm run lint` | ESLint, zero warnings |
-| `npm run typecheck` | TypeScript check for UI and main process |
-| `npm run build:app` | Build bundles, no installer |
-| `npm run build` | Build bundles and the installer for the current platform |
-
-### macOS notes
-
-- Platform differences live in `electron/main.ts` behind `process.platform` checks. The header
-  reads `window.electron.platform` to hide its own window buttons on macOS.
-- On macOS the capture overlay is an always-on-top panel sized to each display, not native
-  fullscreen (which would create a Space per display).
-- `scripts/afterPack.cjs` re-signs the packaged app ad hoc and verifies it. Apple Silicon will not
-  launch an app whose signature was invalidated by packaging.
-- Icons: `imgs/icon-macos.svg` is the source of `imgs/icon.icns`. The menu bar uses
-  `imgs/trayTemplate.png` and `imgs/trayTemplate@2x.png`.
-
-### Tauri build (experimental)
-
-A Tauri build lives next to the Electron one on the `tauri-spike` branch. It reuses the React UI
-and replaces the Electron main process with Rust, so the macOS app is about 7 MB (a 3 MB DMG) instead
-of about 120 MB. The Electron build (last release v1.3.0) is still the released app until the plan
-below is done.
-
-- Setup: [Rust](https://rustup.rs) (stable) and the Tauri prerequisites for your platform: Xcode
-  Command Line Tools on macOS; Microsoft C++ Build Tools and WebView2 on Windows.
-- Commands: `npm run tauri:dev` (development), `npm run tauri:build` (app and installer in
-  `src-tauri/target/release/bundle/`). The UI is built with `vite.tauri.config.ts` into `dist-tauri/`.
-- Layout: `src-tauri/src/main.rs` (windows, capture flow, commands), `hotkey.rs`,
-  `native.rs` (operating-system services; Windows screen capture uses GDI). On macOS
-  `native/macos.swift` does screen capture (ScreenCaptureKit), text recognition (Apple Vision) and
-  the overlay panels.
-  `src/platform/tauriBridge.ts` implements `window.electron` on top of Tauri, so the UI is unchanged.
-- The app identifier is `com.ocr7.desktop` on both platforms: data lives in `%APPDATA%\com.ocr7.desktop` on Windows and `~/Library/Application Support/com.ocr7.desktop` on macOS, and credentials in the system store under the same name. It does not read data from the Electron app.
+### Platform notes
 
 | Area | macOS | Windows |
 | --- | --- | --- |
-| Tray, capture shortcut, shortcut changes | Done | Done; the installer builds and was tried on one machine |
-| Region capture on every display, over fullscreen apps | Done | Works at 100% and 150% scaling and on two displays with different scaling |
-| Text recognition | Apple Vision | Tesseract in the UI, as in the Electron build |
-| History | Done | Shared code |
-| API models (saving, credentials, calling) | Done; credentials in the Keychain | Done; credentials in Credential Manager |
-| Translation (MyMemory, saved model) | Done | Done |
-| Start with system, single instance | Done; the sign-in entry is a launch agent | Done |
-| Auto-update | Not built (the Electron build has none either) | Not built (the Electron build has none either) |
-| Signing | Ad hoc only; OCR7 is free, so it stays unsigned | None; it stays unsigned |
+| Text recognition | Apple Vision, through Rust | Tesseract in the UI |
+| Screen capture | ScreenCaptureKit; needs Screen Recording permission | GDI; works across displays with different scaling |
+| Capture overlay | A panel per display that also appears over fullscreen apps | A window per display |
+| Window buttons | System buttons, centred by `native/macos.swift` | Drawn by the header |
+| Tray | Menu bar icon (`imgs/trayTemplate@2x.png`); a click opens the menu | `imgs/tray-windows.png`; a click shows or hides the window, the right button opens the menu |
+| Start with system | Launch agent `com.ocr7.desktop` | Registry entry `com.ocr7.desktop` |
+| Credentials | Keychain | Credential Manager |
+| Signing | Ad hoc only | None |
 
-### Plan: retire the Electron build
-
-Version 2.0.0 ships only the Tauri build. The Electron build stays at v1.3.0 and is then removed from
-the repository. OCR7 has not been published yet, so 2.0.0 does not import data from the Electron
-build. OCR7 is free and stays unsigned; the install steps above cover the warnings that causes.
-
-**1. Must be done before 2.0.0 is released**
-
-- [x] Windows: build and try the app again after the identifier change to `com.ocr7.desktop`.
-- [x] macOS: try API models and translation in the app.
-- [x] CI: `Package Windows` and `Package macOS` build the Tauri installers; `Checks` builds and tests
-  the Tauri app on both platforms.
-
-**2. Remove Electron from the repository (after 2.0.0 is released)**
-
-- [ ] Delete `electron/`, `vite.config.ts`, `scripts/afterPack.cjs`, `scripts/benchmark-capture.cjs`
-  and the tests that only cover `electron/`.
-- [ ] `package.json`: remove `main`, the `build` section, the `electron:dev` and `benchmark:capture`
-  scripts, and the Electron packages (`electron`, `electron-builder`, `electron-store`,
-  `vite-plugin-electron`, `vite-plugin-electron-renderer`, `rcedit`, `wait-on`); point the `build`
-  script at `tauri build`.
-- [ ] Rename `window.electron` in the UI to a neutral name and keep `src/platform/tauriBridge.ts` as
-  the only implementation; keep `shared/`, which the UI uses.
-- [ ] Rewrite this README for Tauri: badges, overview, libraries, install steps, data paths
-  (`com.ocr7.desktop`) and the developer guide.
-- [ ] Merge `tauri-spike` into `main`.
-
-**3. After that**
-
-- [ ] Auto-update with the Tauri updater plugin and signed releases on GitHub.
-- [ ] A universal macOS build if Intel Macs should be supported.
+- The header reads `window.ocr7.platform` to hide its own window buttons on macOS.
+- On macOS the overlay window becomes a panel before its web view is attached; changing it afterwards
+  crashes.
+- Icons: `imgs/icon-macos.svg` is the source of `imgs/icon.icns`, which `src-tauri/icons/icon.icns`
+  copies; the Windows build embeds `imgs/icon.ico`.
 
 ### Continuous integration
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `Checks` | push, pull request (`main`, `tauri-spike`), manual | Lint, typecheck, JS tests, the Tauri UI build and Rust tests on Windows and macOS |
-| `Package Windows` | manual | Builds the Tauri NSIS installer as an artifact |
-| `Package macOS` | manual | Builds the Tauri arm64 DMG as an artifact |
+| `Checks` | push, pull request (`main`, `tauri-spike`), manual | Lint, typecheck, JS tests, the UI build and Rust tests on Windows and macOS |
+| `Package Windows` | manual | Builds the NSIS installer as an artifact |
+| `Package macOS` | manual | Builds the arm64 DMG as an artifact |
 
 Packaging workflows never publish a release.
 
-### Development data
+### Roadmap
 
-A development run stores data separately from the installed app, so models added while developing
-do not appear in the installed app.
+- Auto-update with the Tauri updater plugin and releases on GitHub.
+- A universal macOS build if Intel Macs should be supported.
 
-| Platform | Path |
-| --- | --- |
-| Windows | `%APPDATA%\ocr7-app-dev` |
-| macOS | `~/Library/Application Support/ocr7-app-dev` |
+Up to v1.3.0, OCR7 was built with Electron. Version 2.0.0 replaced it with Tauri and does not read
+data from the Electron build.
 
 ---
 

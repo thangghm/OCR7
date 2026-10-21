@@ -9,8 +9,8 @@
 [English](README.md) · **Tiếng Việt**
 
 [![Phiên bản](https://img.shields.io/badge/version-2.0.0-0ea5e9?style=flat-square)](package.json)
-![Node.js](https://img.shields.io/badge/Node.js-24.x-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
-![Electron](https://img.shields.io/badge/Electron-34-47848F?style=flat-square&logo=electron&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-stable-B7410E?style=flat-square&logo=rust&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-149ECA?style=flat-square&logo=react&logoColor=white)
 ![Nền tảng](https://img.shields.io/badge/Windows_x64_%7C_macOS_arm64-555?style=flat-square)
 [![Giấy phép](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
@@ -28,33 +28,34 @@
 
 ## 1. ✨ Tổng quan các tính năng
 
-OCR7 là ứng dụng desktop viết bằng Electron và React. Mặc định, ứng dụng đọc chữ cục bộ bằng
-Tesseract. Tuỳ chọn, ảnh có thể được gửi tới API OCR hoặc mô hình AI đọc ảnh (OpenAI, Gemini,
-Claude, Mistral, DeepSeek và các dịch vụ khác) bằng API key của bạn.
+OCR7 là ứng dụng desktop miễn phí viết bằng Tauri, Rust và React. Ứng dụng đọc chữ ngay trên máy:
+bằng Apple Vision trên macOS và bằng Tesseract trên Windows. Tuỳ chọn, ảnh có thể được gửi tới API
+OCR hoặc mô hình AI đọc ảnh (OpenAI, Gemini, Claude, Mistral, DeepSeek và các dịch vụ khác) bằng API
+key của bạn. Ứng dụng macOS khoảng 7 MB, bộ cài Windows khoảng 3 MB.
 
 | | |
 | --- | --- |
 | Phiên bản | 2.0.0 |
-| Nền tảng | Windows (x64), macOS (Apple Silicon, arm64) |
-| OCR mặc định | Tesseract (`tesseract.js`) |
+| Nền tảng | Windows (x64), macOS 14 trở lên (Apple Silicon, arm64) |
+| OCR có sẵn | Apple Vision trên macOS, Tesseract (`tesseract.js`) trên Windows |
 | OCR tuỳ chọn | Model API: template nhà cung cấp hoặc yêu cầu HTTP tự định nghĩa |
 | Dịch | MyMemory (miễn phí) hoặc model API đã lưu |
-| Lưu key | Mã hoá bằng hệ điều hành (`safeStorage`) |
+| Lưu key | Kho bí mật của hệ điều hành: Keychain trên macOS, Credential Manager trên Windows |
 
-> **Lưu ý internet:** lần đầu chạy Tesseract sẽ tải dữ liệu ngôn ngữ từ CDN và cache lại. Model API
-> và dịch trực tuyến luôn cần internet.
+> **Lưu ý internet:** trên Windows, lần đầu chạy Tesseract sẽ tải dữ liệu ngôn ngữ từ CDN và cache
+> lại. Apple Vision trên macOS chạy không cần mạng. Model API và dịch trực tuyến luôn cần internet.
 
 ### ✨ Tính năng nổi bật
 
 | | Tính năng | Chi tiết |
 | --- | --- | --- |
-| 📸 | Chụp vùng màn hình | Chọn vùng trên mọi màn hình, hỗ trợ nhiều màn hình |
+| 📸 | Chụp vùng màn hình | Chọn vùng trên mọi màn hình, hỗ trợ nhiều màn hình và app đang fullscreen |
 | 🖼️ | Tải ảnh lên | Nhận dạng văn bản từ ảnh có sẵn, mở bằng nút upload hoặc kéo-thả vào cửa sổ |
-| 🔤 | OCR cục bộ | Tesseract là engine mặc định, không cần API key |
+| 🔤 | OCR có sẵn | Apple Vision hoặc Tesseract, không cần API key |
 | 🔌 | Nhà cung cấp OCR | Preset và API JSON, multipart, binary, polling tuỳ chỉnh |
 | ✍️ | Sửa kết quả | Tách văn bản OCR gốc, nội dung đã sửa và lỗi |
 | 🌐 | Dịch văn bản | MyMemory hoặc model API tương thích đã lưu |
-| 🔐 | Bảo vệ secret | Credential được mã hoá bằng Electron `safeStorage` |
+| 🔐 | Bảo vệ secret | Key nằm trong kho bí mật của hệ điều hành và không bao giờ được gửi tới giao diện |
 | ⛔ | Huỷ tác vụ | Tác vụ dài loại bỏ kết quả cũ sau khi huỷ |
 | ⌨️ | Phím tắt chụp | Chọn vùng từ bất kỳ đâu bằng `Ctrl+Alt+Shift+C` (`Cmd+Option+Shift+C` trên macOS); đổi trong Settings |
 | 🧹 | Dọn văn bản | Nối các dòng bị ngắt theo bố cục nguồn và sửa khoảng trắng, có hoàn tác |
@@ -64,7 +65,7 @@ Claude, Mistral, DeepSeek và các dịch vụ khác) bằng API key của bạn
 ```mermaid
 flowchart LR
     A[📸 Chụp vùng<br/>hoặc tải ảnh] --> B{Chọn engine}
-    B -->|Cục bộ| C[🔤 Tesseract]
+    B -->|Có sẵn| C[🔤 Apple Vision / Tesseract]
     B -->|Cloud| D[🔌 Model API]
     C --> E[✍️ Chỉnh sửa]
     D --> E
@@ -83,98 +84,112 @@ flowchart LR
 | [Git](https://git-scm.com/downloads) | Mới nhất | Tải và quản lý mã nguồn |
 | [Node.js](https://nodejs.org/) | **24.x** | Runtime được cố định trong [`.nvmrc`](.nvmrc) |
 | npm | Đi kèm Node.js | Cài package và chạy script |
+| [Rust](https://rustup.rs) | stable | Build ứng dụng |
+| Công cụ của nền tảng | — | macOS: Xcode Command Line Tools. Windows: Microsoft C++ Build Tools và WebView2 (có sẵn trên Windows 11) |
 | Windows x64 hoặc macOS Apple Silicon | — | Nền tảng build được hỗ trợ |
 
-Nên dùng trình quản lý phiên bản Node:
+Cách cài môi trường được khuyến nghị:
 
 ```powershell
-# Windows — mở terminal mới sau khi cài nvm-windows
+# Windows — mở terminal mới sau khi cài
 winget install CoreyButler.NVMforWindows
+winget install Rustlang.Rustup
+winget install Microsoft.VisualStudio.2022.BuildTools  # chọn "Desktop development with C++"
 nvm install 24
 nvm use 24
 ```
 
 ```bash
 # macOS — dùng Homebrew
-brew install node@24 git
+brew install node@24 git rustup
 brew link --force --overwrite node@24
-xcode-select --install  # chỉ cần khi đóng gói cho macOS
+rustup default stable
+xcode-select --install
 ```
 
-Xác nhận `node --version` trả về `v24.x.x`, sau đó tải, cài và chạy dự án:
+Xác nhận `node --version` trả về `v24.x.x` và `cargo --version` chạy được, sau đó tải, cài và chạy dự
+án:
 
 ```bash
 git clone https://github.com/thangghm/OCR7.git
 cd OCR7
 npm ci
-npm run electron:dev
+npm run dev
 ```
 
 > Dùng `npm ci` thay vì `npm install` để cài đúng phiên bản trong `package-lock.json`.
 
-Chạy toàn bộ kiểm tra nhanh trước khi gửi thay đổi:
+Chạy kiểm tra nhanh và test Rust trước khi gửi thay đổi:
 
 ```bash
 npm run check
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Tạo bộ cài trên đúng hệ điều hành đích:
+Build ứng dụng và bộ cài trên đúng hệ điều hành đích:
 
 ```bash
 npm run build
 ```
 
-Artifact nằm trong `release/`: bộ cài NSIS `.exe` trên Windows và `.dmg` arm64 trên macOS.
+Artifact nằm trong `src-tauri/target/release/bundle/`: bộ cài NSIS `.exe` trong `nsis/` trên Windows;
+`OCR7.app` trong `macos/` và `.dmg` arm64 trong `dmg/` trên macOS.
 
 ### Danh sách lệnh
 
 | Lệnh | Chức năng |
 | --- | --- |
-| `npm run electron:dev` | Chạy Vite và Electron ở chế độ phát triển |
+| `npm run dev` | Chạy ứng dụng ở chế độ phát triển (`tauri dev`) |
 | `npm run lint` | Chạy ESLint, không chấp nhận warning |
-| `npm run typecheck` | Kiểm tra TypeScript cho renderer và Electron/Vite |
+| `npm run typecheck` | Kiểm tra TypeScript cho giao diện, code dùng chung và cấu hình Vite |
 | `npm test` | Chạy test offline bằng Node test runner; API ngoài được mock |
-| `npm run build:app` | Build toàn bộ bundle nhưng không tạo bộ cài |
-| `npm run check` | Chạy lint, typecheck, test và `build:app` |
-| `npm run build` | Typecheck, build bundle và đóng gói nền tảng hiện tại |
-| `npm run benchmark:ocr` | Chạy benchmark OCR với 10 vòng |
-| `npm run benchmark:capture` | Chạy benchmark capture bằng Electron |
-| `npm run test:packaging` | Kiểm tra metadata đóng gói |
+| `npm run check` | Chạy lint, typecheck, test và build giao diện |
+| `npm run build` | Build ứng dụng và bộ cài cho nền tảng hiện tại (`tauri build`) |
+| `npm run tauri:vite` | Chỉ chạy giao diện trong trình duyệt, không có phần ứng dụng |
+| `npm run tauri:vite:build` | Chỉ build giao diện vào `dist-tauri/` |
+| `npm run benchmark:ocr` | Chạy benchmark Tesseract với 10 vòng |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | Chạy test Rust |
+
+`npm run tauri:dev` và `npm run tauri:build` giống hệt `npm run dev` và `npm run build`.
 
 ### Library, framework và package
 
-`npm ci` cài toàn bộ package bên dưới; không cần cài package JavaScript global.
+`npm ci` cài các package JavaScript; Cargo tự tải các crate Rust ở lần build đầu.
 
 | Nhóm | Library / framework | Vai trò |
 | --- | --- | --- |
-| Desktop | Electron 34, `electron-store` | Cửa sổ, capture, tray, IPC và settings |
+| Desktop | Tauri 2, `tauri-plugin-global-shortcut`, `-autostart`, `-single-instance` | Cửa sổ, tray, phím tắt chụp, khởi động cùng hệ thống, chỉ chạy một bản |
+| Native, macOS | Swift: ScreenCaptureKit, Vision, AppKit | Chụp màn hình, nhận dạng chữ, panel overlay |
+| Native, Windows | GDI (crate `windows`) | Chụp màn hình |
+| Mạng | `reqwest` (rustls), `tokio` | Model API và dịch |
+| Khoá bí mật | `keyring` | Keychain và Credential Manager |
 | Giao diện | React 18, React DOM | UI chính và overlay chọn vùng |
-| OCR | `tesseract.js` 7 | OCR cục bộ trong web worker |
-| Build | Vite 6, các plugin Electron cho Vite | Build renderer, main và preload |
-| Ngôn ngữ | TypeScript 5.7 | Kiểu dữ liệu dùng chung |
+| OCR, Windows | `tesseract.js` 7 | Nhận dạng chữ trong web worker |
+| Build | Vite 6 | Bundle giao diện |
+| Ngôn ngữ | TypeScript 5.7, Rust | Giao diện và code dùng chung; lõi ứng dụng |
 | Chất lượng | ESLint 9, TypeScript ESLint | Lint và kiểm tra lỗi |
-| Đóng gói | `electron-builder`, `rcedit` | Bộ cài Windows NSIS và macOS DMG |
-| Tiện ích | `cross-env`, `concurrently`, `wait-on` | Script phát triển đa nền tảng |
-| Test | Node.js test runner | Không cần test framework riêng |
+| Test | Node.js test runner, `cargo test` | Không cần test framework riêng |
 
-Không cần cài Tesseract vào máy. Lần OCR đầu tải worker, core và dữ liệu ngôn ngữ đã chọn từ
-Tesseract CDN rồi cache lại.
+Không cần cài Tesseract vào máy. Trên Windows, lần OCR đầu tải worker, core và dữ liệu ngôn ngữ đã
+chọn từ Tesseract CDN rồi cache lại.
 
 ---
 
 ## 3. Cài ứng dụng đã đóng gói
 
+OCR7 miễn phí và không được ký số, nên cả hai hệ điều hành đều cảnh báo ở lần mở đầu. Các bước dưới
+đây giúp vượt qua cảnh báo đó.
+
 ### Windows
 
-1. Build hoặc lấy tệp `OCR7 Setup 2.0.0.exe` (xem [Sử dụng repository](#2-sử-dụng-repository)).
-2. Chạy bộ cài. Ứng dụng được cài theo từng người dùng và tạo shortcut ở Desktop và Start Menu.
+1. Build hoặc lấy tệp `OCR7_2.0.0_x64-setup.exe` (xem [Sử dụng repository](#2-sử-dụng-repository)).
+2. Chạy bộ cài. Ứng dụng được cài cho người dùng hiện tại và có mặt trong Start menu.
 
-Bộ cài chưa được ký số nên Windows SmartScreen có thể cảnh báo. Chọn
-**More info → Run anyway**.
+Windows SmartScreen có thể cảnh báo. Chọn **More info → Run anyway**.
 
-### macOS (Apple Silicon)
+### macOS (Apple Silicon, macOS 14 trở lên)
 
-1. Build hoặc lấy tệp `OCR7-2.0.0-arm64.dmg`.
+1. Build hoặc lấy tệp `OCR7_2.0.0_aarch64.dmg`.
 2. Mở DMG và kéo **OCR7** vào **Applications**.
 3. Ứng dụng chưa được ký bằng Apple Developer ID nên lần mở đầu bị chặn. Vào
    **System Settings → Privacy & Security** và chọn **Open Anyway**. Hoặc gỡ cờ quarantine:
@@ -184,7 +199,8 @@ xattr -dr com.apple.quarantine /Applications/OCR7.app
 ```
 
 4. Ở lần chụp đầu tiên, cho phép **Screen Recording** trong
-   **System Settings → Privacy & Security → Screen Recording**, rồi thoát và mở lại OCR7.
+   **System Settings → Privacy & Security → Screen & System Audio Recording**, rồi thoát và mở lại
+   OCR7.
 
 Trên macOS, đóng cửa sổ chỉ đưa OCR7 xuống menu bar. Thoát từ biểu tượng menu bar hoặc bằng
 **Cmd+Q**. Sau khi cập nhật, macOS có thể hỏi lại quyền Screen Recording và quyền truy cập keychain.
@@ -221,7 +237,7 @@ Văn bản OCR gốc và phần bạn sửa được lưu tách biệt. Copy và
 | Tab General | **Shortcut**, **Copy text automatically**, **Clean up text automatically**, **Close window after copy**, **Save recent results**, dịch (ngôn ngữ đích, engine, model), **Start with system** |
 | Tab Model | Thêm, sửa, xoá model API. Nhãn: **In use**, **No key** |
 
-Xoá model đang chọn sẽ chuyển về Tesseract.
+Xoá model đang chọn sẽ chuyển về OCR có sẵn (Apple Vision hoặc Tesseract).
 
 Nút **History** ở header liệt kê các kết quả đã lưu: bấm vào một mục để hiện nó trong khung kết quả, hoặc copy, xoá.
 
@@ -313,18 +329,22 @@ Bấm **Test** để thử cấu hình chưa lưu, rồi **Save Model**. Cần c
 
 Giới hạn: ảnh tối đa 20 MB, phản hồi tối đa 10 MB, timeout 60 giây.
 
-Key và secret được hệ điều hành mã hoá và không hiển thị lại; khi sửa model chỉ biết đã lưu key hay
-chưa.
+Key và secret được giữ trong kho bí mật của hệ điều hành và không hiển thị lại; khi sửa model chỉ biết
+đã lưu key hay chưa.
 
 ### Dữ liệu lưu ở đâu
 
 | Nền tảng | Đường dẫn |
 | --- | --- |
-| Windows | `%APPDATA%\ocr7-app` |
-| macOS | `~/Library/Application Support/ocr7-app` |
+| Windows | `%APPDATA%\com.ocr7.desktop` |
+| macOS | `~/Library/Application Support/com.ocr7.desktop` |
 
-Tệp: `config.json` (cài đặt), `api-models.json` (model, key đã mã hoá) và `history.json` (kết quả gần đây dạng văn bản thường, chỉ khi bật lịch sử). Để reset, đóng ứng dụng
-và xoá thư mục này.
+Tệp: `settings.json` (cài đặt), `models.json` (model, không chứa key) và `history.json` (kết quả gần
+đây dạng văn bản thường, chỉ khi bật lịch sử). Key và secret nằm trong kho bí mật của hệ điều hành
+dưới tên `com.ocr7.desktop`. Để reset, thoát ứng dụng, xoá thư mục này và xoá các mục
+`com.ocr7.desktop` trong Keychain Access hoặc Credential Manager.
+
+Khi chạy phát triển (`npm run dev`), ứng dụng dùng chung thư mục và khoá bí mật với bản đã cài.
 
 ---
 
@@ -332,157 +352,102 @@ và xoá thư mục này.
 
 ### Cấu trúc dự án
 
-```
-
 ```mermaid
 flowchart TB
-    UI[React renderer] <-->|bridge có type| PRE[Preload]
-    PRE <-->|IPC được validate| MAIN[Electron main]
-    UI --> OCR[Tesseract worker]
-    MAIN --> CAP[Desktop capture]
-    MAIN --> NET[API OCR / dịch]
-    MAIN --> STORE[Settings + credential mã hoá]
-    SHARED[Contract + validator dùng chung] --- UI
-    SHARED --- PRE
-    SHARED --- MAIN
+    UI[Giao diện React] <-->|window.ocr7| BRIDGE[tauriBridge.ts]
+    BRIDGE <-->|command và event| CORE[Lõi Rust]
+    UI --> OCR[Tesseract worker, Windows]
+    CORE --> NATIVE[Dịch vụ native]
+    NATIVE --> MAC[macOS: ScreenCaptureKit, Vision, panel]
+    NATIVE --> WIN[Windows: chụp bằng GDI]
+    CORE --> NET[API OCR và dịch]
+    CORE --> STORE[Tệp JSON + kho bí mật hệ điều hành]
+    SHARED[shared/: contract, validation, template] --- UI
 ```
-electron/     tiến trình chính: cửa sổ, capture, IPC, gọi API, lưu model
-  services/     APIServiceMain, TranslationServiceMain, ModelRepository...
-  ipc/          đăng ký kênh IPC và kiểm tra sender
-shared/       mã dùng chung cho main và UI: kiểu dữ liệu, validate, template provider
-src/          giao diện React
-  components/   Header, ControlBar, ResultArea, ActionBar, SettingsModal...
-  features/     state thuần của kết quả OCR và bản dịch
-  services/     chạy Tesseract và quản lý job
-tests/        Node test runner, mọi lời gọi bên ngoài đều được mock
-scripts/      đóng gói, benchmark
-imgs/         icon (.ico cho Windows, .icns cho macOS, template menu bar)
+
+```
+src/            giao diện React
+  platform/       tauriBridge.ts: window.ocr7 dựng trên command và event của Tauri
+  components/     Header, ControlBar, ResultArea, ActionBar, SettingsModal...
+  features/       state thuần cho kết quả OCR và bản dịch
+  services/       chạy OCR (Apple Vision qua Rust, hoặc Tesseract) và quản lý job
+  overlay/        trang overlay chọn vùng
+shared/         TypeScript dùng cho giao diện: kiểu, validation, settings, lịch sử, template nhà cung cấp
+src-tauri/      lõi ứng dụng bằng Rust
+  src/main.rs     cửa sổ, tray, luồng chụp, lưu trữ, đăng ký command
+  src/api.rs      gọi model API; extraction.rs đọc chữ từ phản hồi
+  src/models.rs   model đã lưu; credentials.rs giữ key trong kho của hệ điều hành
+  src/translate.rs  dịch bằng MyMemory và model API
+  src/hotkey.rs, autostart.rs, store_check.rs, native.rs
+  native/macos.swift  ScreenCaptureKit, Vision, panel overlay, nút cửa sổ
+  capabilities/   những gì các trang được phép gọi
+tests/          Node test runner, mọi lời gọi ra ngoài đều được mock
+scripts/        benchmark và kiểm tra độ tương phản
+imgs/           icon (Windows .ico, macOS .icns, template cho menu bar)
 ```
 
 ### Sửa ở đâu
 
-| Tác vụ | Vị trí |
+| Việc | Vị trí |
 | --- | --- |
-| Thêm provider | `shared/providerTemplates.ts` và `tests/providerTemplates.test.mjs` |
-| Đổi cách dịch | `shared/translation.ts`, `electron/services/TranslationServiceMain.ts` |
-| Thêm thiết lập | `shared/contracts.ts`, `shared/validation.ts`, mặc định trong `electron/main.ts` |
-| Thêm kênh IPC | `electron/ipc/registerAppIpc.ts`, `electron/preload.ts` |
-| Chỉnh giao diện cài đặt | `src/components/SettingsModal.tsx` |
-| Đổi phím tắt chụp | `shared/hotkey.ts`, `electron/services/HotkeyManager.ts` |
-| Đổi cách dọn văn bản | `shared/textCleanup.ts` |
-| Đổi lịch sử | `shared/history.ts`, `electron/services/HistoryRepository.ts` |
+| Thêm nhà cung cấp | `shared/providerTemplates.ts` và `tests/providerTemplates.test.mjs` |
+| Sửa phần dịch | `shared/translation.ts`, `src-tauri/src/translate.rs` (một test Rust kiểm tra hai bên có cùng danh sách ngôn ngữ) |
+| Thêm một setting | `shared/contracts.ts`, `shared/settings.ts`, `shared/validation.ts`, `src-tauri/src/store_check.rs` |
+| Thêm một lời gọi tới nền tảng | `PlatformAPI` trong `shared/contracts.ts`, `src/platform/tauriBridge.ts`, một `#[tauri::command]` đăng ký trong `src-tauri/src/main.rs` |
+| Sửa giao diện Settings | `src/components/SettingsModal.tsx` |
+| Sửa phím tắt chụp | `shared/hotkey.ts`, `src-tauri/src/hotkey.rs` |
+| Sửa phần dọn văn bản | `shared/textCleanup.ts` |
+| Sửa lịch sử | `shared/history.ts`, `src/platform/tauriBridge.ts`, `src-tauri/src/store_check.rs` |
+| Sửa chụp màn hình hoặc OCR trên macOS | `src-tauri/native/macos.swift`, `src-tauri/src/native.rs` |
 
 ### Quy tắc
 
-- Validate mọi dữ liệu renderer gửi lên trong `shared/validation.ts`.
-- Giữ `nodeIntegration` tắt; `contextIsolation` bật; chỉ expose `window.electron`.
-- `electron-store` chỉ dùng ở main process.
-- Tác vụ chạy lâu (OCR, API, dịch) phải huỷ được và bỏ kết quả cũ.
-- Không log ảnh, văn bản OCR, key hay URL đầy đủ.
-- Giữ `overlay.html` là input riêng trong `vite.config.ts`.
-- Mỗi subscription IPC cần có hàm huỷ (disposer).
+- Không tin trang giao diện: Rust kiểm tra lại mọi đầu vào, kể cả khi giao diện đã kiểm bằng
+  `shared/validation.ts`.
+- Command của model và API chỉ nhận lời gọi từ cửa sổ chính; overlay chọn vùng không được gọi.
+- Khoá bí mật chỉ nằm trong Rust và kho của hệ điều hành, không bao giờ được gửi tới trang.
+- Giữ content security policy trong `tauri.conf.json` chặt; chỉ thêm nguồn khi một tính năng cần.
+- Tác vụ dài (OCR, API, dịch) phải huỷ được và phải bỏ kết quả cũ.
+- Không bao giờ ghi log ảnh, chữ OCR, key hoặc URL đầy đủ.
+- Giữ `overlay.html` là một input riêng trong `vite.tauri.config.ts`.
+- Mỗi lần đăng ký nghe event đều cần hàm huỷ.
 
-### Lệnh
-
-| Lệnh | Mô tả |
-| --- | --- |
-| `npm run electron:dev` | Chạy ứng dụng ở chế độ phát triển |
-| `npm run check` | Lint, typecheck, test, build bundle. Chạy trước khi push |
-| `npm test` | Chỉ chạy test |
-| `npm run lint` | ESLint, không chấp nhận warning |
-| `npm run typecheck` | Kiểm tra TypeScript cho UI và main process |
-| `npm run build:app` | Build bundle, không tạo bộ cài |
-| `npm run build` | Build bundle và bộ cài cho nền tảng hiện tại |
-
-### Ghi chú macOS
-
-- Khác biệt theo nền tảng nằm trong `electron/main.ts`, sau các kiểm tra `process.platform`. Header
-  đọc `window.electron.platform` để ẩn nút cửa sổ riêng của nó trên macOS.
-- Trên macOS, overlay chụp là một panel luôn ở trên cùng theo kích thước từng màn hình, không dùng
-  fullscreen gốc (vì sẽ tạo một Space riêng cho mỗi màn hình).
-- `scripts/afterPack.cjs` ký lại ad hoc ứng dụng đã đóng gói và xác minh chữ ký. Apple Silicon không
-  chạy ứng dụng có chữ ký bị vô hiệu hoá sau khi đóng gói.
-- Icon: `imgs/icon-macos.svg` là nguồn của `imgs/icon.icns`. Menu bar dùng `imgs/trayTemplate.png`
-  và `imgs/trayTemplate@2x.png`.
-
-### Bản build Tauri (thử nghiệm)
-
-Bản build Tauri nằm cạnh bản Electron trên nhánh `tauri-spike`. Nó dùng lại giao diện React và thay
-main process của Electron bằng Rust, nên ứng dụng macOS chỉ khoảng 7 MB (DMG 3 MB) thay vì khoảng
-120 MB. Bản phát hành chính thức vẫn là bản Electron (bản cuối là v1.3.0) cho tới khi xong kế hoạch bên dưới.
-
-- Chuẩn bị: [Rust](https://rustup.rs) (stable) và các yêu cầu của Tauri cho từng nền tảng: Xcode
-  Command Line Tools trên macOS; Microsoft C++ Build Tools và WebView2 trên Windows.
-- Lệnh: `npm run tauri:dev` (phát triển), `npm run tauri:build` (ứng dụng và bộ cài trong
-  `src-tauri/target/release/bundle/`). Giao diện được build bằng `vite.tauri.config.ts` vào `dist-tauri/`.
-- Cấu trúc: `src-tauri/src/main.rs` (cửa sổ, luồng chụp, các command), `hotkey.rs`,
-  `native.rs` (dịch vụ của hệ điều hành; trên Windows chụp màn hình bằng GDI). Trên macOS,
-  `native/macos.swift` lo chụp màn hình (ScreenCaptureKit), nhận dạng chữ (Apple Vision) và panel overlay.
-  `src/platform/tauriBridge.ts` dựng `window.electron` trên Tauri nên giao diện không phải sửa.
-- Identifier của ứng dụng là `com.ocr7.desktop` trên cả hai nền tảng: dữ liệu nằm trong `%APPDATA%\com.ocr7.desktop` trên Windows và `~/Library/Application Support/com.ocr7.desktop` trên macOS, khoá bí mật trong kho của hệ điều hành dưới cùng tên. Ứng dụng không đọc dữ liệu từ bản Electron.
+### Khác biệt giữa các nền tảng
 
 | Hạng mục | macOS | Windows |
 | --- | --- | --- |
-| Tray, phím tắt chụp, đổi phím tắt | Xong | Xong; bộ cài build được và đã thử trên một máy |
-| Chụp vùng trên mọi màn hình, đè lên app fullscreen | Xong | Chạy được ở scale 100% và 150%, và trên hai màn hình khác scale |
-| Nhận dạng chữ | Apple Vision | Tesseract trong giao diện, như bản Electron |
-| Lịch sử | Xong | Dùng chung code |
-| Model API (lưu, khoá bí mật, gọi API) | Xong; khoá lưu trong Keychain | Xong; khoá lưu trong Credential Manager |
-| Dịch (MyMemory, model đã lưu) | Xong | Xong |
-| Khởi động cùng hệ thống, một instance | Xong; mục đăng nhập là một launch agent | Xong |
-| Tự cập nhật | Chưa làm (bản Electron cũng không có) | Chưa làm (bản Electron cũng không có) |
-| Ký ứng dụng | Chỉ ad hoc; OCR7 miễn phí nên không ký | Không; không ký |
+| Nhận dạng chữ | Apple Vision, qua Rust | Tesseract trong giao diện |
+| Chụp màn hình | ScreenCaptureKit; cần quyền Screen Recording | GDI; chạy được trên nhiều màn hình khác scale |
+| Overlay chọn vùng | Một panel cho mỗi màn hình, hiện được cả trên app fullscreen | Một cửa sổ cho mỗi màn hình |
+| Nút cửa sổ | Nút của hệ thống, được `native/macos.swift` canh giữa | Do header tự vẽ |
+| Tray | Biểu tượng menu bar (`imgs/trayTemplate@2x.png`); bấm vào mở menu | `imgs/tray-windows.png`; bấm vào hiện hoặc ẩn cửa sổ, chuột phải mở menu |
+| Khởi động cùng hệ thống | Launch agent `com.ocr7.desktop` | Mục registry `com.ocr7.desktop` |
+| Khoá bí mật | Keychain | Credential Manager |
+| Ký ứng dụng | Chỉ ad hoc | Không |
 
-### Kế hoạch: bỏ bản Electron
-
-Phiên bản 2.0.0 chỉ phát hành bản Tauri. Bản Electron dừng ở v1.3.0 rồi được xoá khỏi repo. Bản
-OCR7 chưa từng được phát hành công khai, nên 2.0.0 không nhập dữ liệu từ bản Electron.
-OCR7 miễn phí và không ký; các bước cài đặt ở trên đã hướng dẫn cách vượt qua cảnh báo do việc này.
-
-**1. Phải xong trước khi phát hành 2.0.0**
-
-- [x] Windows: build và thử lại ứng dụng sau khi đổi identifier sang `com.ocr7.desktop`.
-- [x] macOS: thử model API và dịch trong ứng dụng.
-- [x] CI: `Package Windows` và `Package macOS` build bộ cài Tauri; `Checks` build và test bản Tauri trên
-  cả hai nền tảng.
-
-**2. Xoá Electron khỏi repo (sau khi phát hành 2.0.0)**
-
-- [ ] Xoá `electron/`, `vite.config.ts`, `scripts/afterPack.cjs`, `scripts/benchmark-capture.cjs` và các
-  test chỉ dành cho `electron/`.
-- [ ] `package.json`: bỏ `main`, mục `build`, script `electron:dev` và `benchmark:capture`, và các gói
-  Electron (`electron`, `electron-builder`, `electron-store`, `vite-plugin-electron`,
-  `vite-plugin-electron-renderer`, `rcedit`, `wait-on`); cho script `build` chạy `tauri build`.
-- [ ] Đổi `window.electron` trong giao diện sang tên trung lập, giữ `src/platform/tauriBridge.ts` là bản
-  cài đặt duy nhất; giữ `shared/` vì giao diện dùng nó.
-- [ ] Viết lại README này cho Tauri: badge, tổng quan, thư viện, cách cài, đường dẫn dữ liệu
-  (`com.ocr7.desktop`) và hướng dẫn cho developer.
-- [ ] Merge `tauri-spike` vào `main`.
-
-**3. Sau đó**
-
-- [ ] Tự cập nhật bằng plugin updater của Tauri và bản phát hành có ký trên GitHub.
-- [ ] Bản macOS universal nếu cần hỗ trợ Mac Intel.
+- Header đọc `window.ocr7.platform` để ẩn nút cửa sổ tự vẽ trên macOS.
+- Trên macOS, cửa sổ overlay phải được đổi thành panel trước khi gắn web view; đổi sau đó sẽ làm
+  ứng dụng crash.
+- Icon: `imgs/icon-macos.svg` là nguồn của `imgs/icon.icns`, và `src-tauri/icons/icon.icns` là bản
+  sao của nó; bản Windows nhúng `imgs/icon.ico`.
 
 ### Tích hợp liên tục
 
 | Workflow | Kích hoạt | Tác dụng |
 | --- | --- | --- |
-| `Checks` | push, pull request (`main`, `tauri-spike`), chạy tay | Lint, typecheck, test JS, build giao diện Tauri và test Rust trên Windows và macOS |
-| `Package Windows` | chạy tay | Build bộ cài NSIS của Tauri thành artifact |
-| `Package macOS` | chạy tay | Build DMG arm64 của Tauri thành artifact |
+| `Checks` | push, pull request (`main`, `tauri-spike`), chạy tay | Lint, typecheck, test JS, build giao diện và test Rust trên Windows và macOS |
+| `Package Windows` | chạy tay | Build bộ cài NSIS thành artifact |
+| `Package macOS` | chạy tay | Build DMG arm64 thành artifact |
 
 Các workflow đóng gói không bao giờ phát hành release.
 
-### Dữ liệu khi phát triển
+### Dự định
 
-Chạy phát triển lưu dữ liệu tách riêng với bản đã cài, nên model thêm lúc phát triển không xuất
-hiện trong ứng dụng đã cài.
+- Tự cập nhật bằng plugin updater của Tauri và bản phát hành trên GitHub.
+- Bản macOS universal nếu cần hỗ trợ Mac Intel.
 
-| Nền tảng | Đường dẫn |
-| --- | --- |
-| Windows | `%APPDATA%\ocr7-app-dev` |
-| macOS | `~/Library/Application Support/ocr7-app-dev` |
+Tới v1.3.0, OCR7 được viết bằng Electron. Phiên bản 2.0.0 thay Electron bằng Tauri và không đọc dữ
+liệu từ bản Electron.
 
 ---
 
