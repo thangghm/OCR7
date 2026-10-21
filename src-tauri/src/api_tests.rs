@@ -29,6 +29,7 @@ fn model(url: &str) -> RuntimeModel {
         response_format: ResponseFormat::Json,
         execution: Execution::Sync,
         secrets: Vec::new(),
+        provider_preset: None,
     }
 }
 
@@ -43,22 +44,22 @@ fn bearer(value: &str) -> Option<RuntimeAuth> {
 // -- a small HTTP server on the loopback address -----------------------------------------------
 
 #[derive(Clone)]
-struct Seen {
-    line: String,
-    headers: Vec<(String, String)>,
-    body: Vec<u8>,
+pub(crate) struct Seen {
+    pub(crate) line: String,
+    pub(crate) headers: Vec<(String, String)>,
+    pub(crate) body: Vec<u8>,
 }
 
 impl Seen {
-    fn header(&self, name: &str) -> Option<&str> {
+    pub(crate) fn header(&self, name: &str) -> Option<&str> {
         self.headers.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str())
     }
-    fn text(&self) -> String {
+    pub(crate) fn text(&self) -> String {
         String::from_utf8_lossy(&self.body).into_owned()
     }
 }
 
-enum Reply {
+pub(crate) enum Reply {
     Respond(u16, Vec<(&'static str, String)>, Vec<u8>),
     /// Accepts the request and never answers.
     Stall,
@@ -68,20 +69,20 @@ enum Reply {
     Flood(usize),
 }
 
-fn json_reply(value: Value) -> Reply {
+pub(crate) fn json_reply(value: Value) -> Reply {
     Reply::Respond(200, vec![("Content-Type", "application/json".into())], value.to_string().into_bytes())
 }
 
-struct Server {
-    url: String,
+pub(crate) struct Server {
+    pub(crate) url: String,
     seen: Arc<Mutex<Vec<Seen>>>,
 }
 
 impl Server {
-    fn count(&self) -> usize {
+    pub(crate) fn count(&self) -> usize {
         self.seen.lock().unwrap().len()
     }
-    fn request(&self, index: usize) -> Seen {
+    pub(crate) fn request(&self, index: usize) -> Seen {
         self.seen.lock().unwrap()[index].clone()
     }
 }
@@ -90,7 +91,7 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|window| window == needle)
 }
 
-async fn serve(handler: impl Fn(usize, &Seen) -> Reply + Send + Sync + 'static) -> Server {
+pub(crate) async fn serve(handler: impl Fn(usize, &Seen) -> Reply + Send + Sync + 'static) -> Server {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
     let seen: Arc<Mutex<Vec<Seen>>> = Arc::new(Mutex::new(Vec::new()));

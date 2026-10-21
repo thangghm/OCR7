@@ -1,7 +1,7 @@
 /**
  * Implements the `window.electron` contract on top of Tauri, so the React UI runs unchanged in the
- * Tauri build. Capture, OCR, settings and API models (saving and calling them) go to the Rust side; the features the Tauri
- * build does not carry yet (translation) answer with an error.
+ * Tauri build. Capture, OCR, settings, API models and translation go to the Rust side, which also
+ * keeps the credentials of saved models.
  */
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
@@ -13,13 +13,12 @@ import type {
     HistoryEntry,
     HotkeyStatus,
     OCRResult,
+    TranslateResult,
 } from '../../shared/contracts'
 import { checkHotkey } from '../../shared/hotkey'
 import { addHistoryEntry, isHistoryId, normalizeHistory } from '../../shared/history'
 import { normalizeSettings } from '../../shared/settings'
 import { validateSettingUpdate } from '../../shared/validation'
-
-const NOT_AVAILABLE = 'Not available in the Tauri build yet'
 
 /** Rust commands fail with plain text; the UI reads `error.message`, so the text becomes an Error. */
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -102,8 +101,8 @@ const tauriApi: ElectronAPI = {
     },
 
     translate: {
-        call: () => Promise.reject(new Error(NOT_AVAILABLE)),
-        cancel: () => {},
+        call: request => call<TranslateResult>('translate_call', { request }),
+        cancel: jobId => void call('translate_cancel', { jobId }).catch(() => undefined),
     },
 
     hotkey: {

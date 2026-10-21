@@ -33,17 +33,17 @@ pub const MAX_RESPONSE_BYTES: usize = 10 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 5;
 const PREVIEW_CHARS: usize = 200;
 
-pub struct ApiError {
-    code: &'static str,
-    message: String,
+pub(crate) struct ApiError {
+    pub(crate) code: &'static str,
+    pub(crate) message: String,
 }
 
-fn fail(code: &'static str, message: impl Into<String>) -> ApiError {
+pub(crate) fn fail(code: &'static str, message: impl Into<String>) -> ApiError {
     ApiError { code, message: message.into() }
 }
 
 #[derive(Serialize)]
-pub struct ErrorBody {
+pub(crate) struct ErrorBody {
     code: &'static str,
     message: String,
 }
@@ -66,7 +66,7 @@ pub struct TestResult {
     error: Option<ErrorBody>,
 }
 
-fn recognition(result: Result<String, ApiError>) -> RecognitionResult {
+pub(crate) fn recognition(result: Result<String, ApiError>) -> RecognitionResult {
     match result {
         Ok(text) => RecognitionResult { text, success: true, error: None },
         Err(error) => RecognitionResult {
@@ -213,9 +213,9 @@ fn authorization_value(kind: AuthType, value: &str, encoding: Option<BasicEncodi
     }
 }
 
-type Headers = Vec<(String, String)>;
+pub(crate) type Headers = Vec<(String, String)>;
 
-fn find_header(headers: &Headers, name: &str) -> Option<usize> {
+pub(crate) fn find_header(headers: &Headers, name: &str) -> Option<usize> {
     headers.iter().position(|(key, _)| key.eq_ignore_ascii_case(name))
 }
 
@@ -226,14 +226,14 @@ fn remove_header(headers: &mut Headers, name: &str) {
 // ---------------------------------------------------------------------------------------------
 // The request
 
-enum Body {
+pub(crate) enum Body {
     None,
     Text(String),
     Binary(Vec<u8>),
     Multipart(Vec<(String, Part)>),
 }
 
-enum Part {
+pub(crate) enum Part {
     Text(String),
     Image { bytes: Vec<u8>, mime: String, filename: String },
 }
@@ -244,7 +244,8 @@ struct Prepared {
     body: Body,
 }
 
-fn prepare(model: &RuntimeModel, image: &Image) -> Result<Prepared, ApiError> {
+/// The address and headers of a model's request, with secrets filled in and the authorization added.
+pub(crate) fn target(model: &RuntimeModel) -> Result<(String, Headers), ApiError> {
     let mut headers: Headers = Vec::new();
     for (name, value) in &model.headers {
         headers.push((name.clone(), resolve_secrets(value, &model.secrets)?));
@@ -254,7 +255,11 @@ fn prepare(model: &RuntimeModel, image: &Image) -> Result<Prepared, ApiError> {
         remove_header(&mut headers, name);
         headers.push((name.to_string(), authorization_value(auth.kind, &auth.value, auth.value_encoding)));
     }
-    let url = resolve_secrets(&model.url, &model.secrets)?;
+    Ok((resolve_secrets(&model.url, &model.secrets)?, headers))
+}
+
+fn prepare(model: &RuntimeModel, image: &Image) -> Result<Prepared, ApiError> {
+    let (url, mut headers) = target(model)?;
 
     let body = match model.request_body_type {
         BodyType::Multipart => {
@@ -310,7 +315,7 @@ fn same_origin(left: &Url, right: &Url) -> bool {
 }
 
 /// Follows redirects only inside the provider's origin.
-fn client_for(origin: Url) -> Result<Client, ApiError> {
+pub(crate) fn client_for(origin: Url) -> Result<Client, ApiError> {
     let policy = reqwest::redirect::Policy::custom(move |attempt| {
         if attempt.previous().len() >= MAX_REDIRECTS {
             attempt.error("too many redirects")
@@ -327,7 +332,7 @@ fn client_for(origin: Url) -> Result<Client, ApiError> {
         .map_err(|_| fail("NETWORK_ERROR", "API request failed"))
 }
 
-async fn send(client: &Client, method: Method, url: &str, headers: &Headers, body: Body) -> Result<Response, ApiError> {
+pub(crate) async fn send(client: &Client, method: Method, url: &str, headers: &Headers, body: Body) -> Result<Response, ApiError> {
     let mut request = client.request(method, url);
     for (name, value) in headers {
         let name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| fail("INVALID_REQUEST", "Header name or value is invalid"))?;
@@ -359,8 +364,8 @@ async fn send(client: &Client, method: Method, url: &str, headers: &Headers, bod
 }
 
 /// The response body as text, refused as soon as it passes 10 MB.
-async fn read_text(mut response: Response) -> Result<String, ApiError> {
-    let too_big = || fail("LIMIT_EXCEEDED", "API response exceeds the 10 MB limit");
+pub(crate) async fn read_text(mut response: Response, what: &str) -> Result<String, ApiError> {
+    let too_big = || fail("LIMIT_EXCEEDED", format!("{what} exceeds the 10 MB limit"));
     if response.content_length().is_some_and(|length| length > MAX_RESPONSE_BYTES as u64) {
         return Err(too_big());
     }
@@ -405,7 +410,7 @@ async fn poll(
         .get(operation_selector.as_str())
         .and_then(|value| value.to_str().ok())
         .map(str::to_string);
-    let initial_text = read_text(initial).await?;
+    let initial_text = read_text(initial, "API response").await?;
     if !initial_ok {
         return Err(fail("PROVIDER_ERROR", format!("API request failed with status {initial_status}")));
     }
@@ -438,7 +443,7 @@ async fn poll(
             .get("retry-after")
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.trim().parse::<f64>().ok());
-        let text = read_text(response).await?;
+        let text = read_text(response, "API response").await?;
         if !status.is_success() {
             return Err(fail("PROVIDER_ERROR", format!("Polling failed with status {}", status.as_u16())));
         }
@@ -479,24 +484,34 @@ async fn run(model: &RuntimeModel, image_data: &str) -> Result<String, ApiError>
         return poll(model, &model.execution, response, &prepared.url, &prepared.headers, &client).await;
     }
     let status = response.status();
-    let text = read_text(response).await?;
+    let text = read_text(response, "API response").await?;
     if !status.is_success() {
         return Err(fail("PROVIDER_ERROR", format!("API request failed with status {}", status.as_u16())));
     }
     extract_payload(model, &text)
 }
 
-/// Reads the text of an image through the model's API. Cancelling or running past `timeout` drops
+/// Runs `work` under one timer and a cancellation token. Cancelling or running past `timeout` drops
 /// the work, which also closes any request in flight.
+pub(crate) async fn with_limits(
+    work: impl std::future::Future<Output = Result<String, ApiError>>,
+    cancel: &CancellationToken,
+    timeout: Duration,
+    what: &str,
+) -> Result<String, ApiError> {
+    tokio::select! {
+        outcome = work => outcome,
+        _ = cancel.cancelled() => Err(fail("CANCELLED", format!("{what} cancelled"))),
+        _ = tokio::time::sleep(timeout) => {
+            Err(fail("TIMEOUT", format!("{what} timed out after {} ms", timeout.as_millis())))
+        }
+    }
+}
+
+/// Reads the text of an image through the model's API.
 pub async fn recognize(model: &RuntimeModel, image_data: &str, cancel: &CancellationToken, timeout: Duration) -> RecognitionResult {
     let started = Instant::now();
-    let result = tokio::select! {
-        outcome = run(model, image_data) => outcome,
-        _ = cancel.cancelled() => Err(fail("CANCELLED", "API request cancelled")),
-        _ = tokio::time::sleep(timeout) => {
-            Err(fail("TIMEOUT", format!("API request timed out after {} ms", timeout.as_millis())))
-        }
-    };
+    let result = with_limits(run(model, image_data), cancel, timeout, "API request").await;
     eprintln!(
         "[API] recognize: {} in {} ms",
         match &result {
@@ -530,7 +545,7 @@ pub struct ApiJobs {
 }
 
 impl ApiJobs {
-    fn start(&self, job_id: &str) -> (u64, CancellationToken) {
+    pub(crate) fn start(&self, job_id: &str) -> (u64, CancellationToken) {
         let mut counter = self.counter.lock().unwrap_or_else(|p| p.into_inner());
         *counter += 1;
         let token = CancellationToken::new();
@@ -541,13 +556,13 @@ impl ApiJobs {
         (*counter, token)
     }
 
-    fn cancel(&self, job_id: &str) {
+    pub(crate) fn cancel(&self, job_id: &str) {
         if let Some((_, token)) = self.jobs.lock().unwrap_or_else(|p| p.into_inner()).remove(job_id) {
             token.cancel();
         }
     }
 
-    fn finish(&self, job_id: &str, generation: u64) {
+    pub(crate) fn finish(&self, job_id: &str, generation: u64) {
         let mut jobs = self.jobs.lock().unwrap_or_else(|p| p.into_inner());
         if jobs.get(job_id).is_some_and(|(current, _)| *current == generation) {
             jobs.remove(job_id);
@@ -621,4 +636,4 @@ pub async fn api_cancel(window: WebviewWindow, jobs: tauri::State<'_, ApiJobs>, 
 
 #[cfg(test)]
 #[path = "api_tests.rs"]
-mod tests;
+pub(crate) mod tests;

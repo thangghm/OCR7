@@ -8,6 +8,7 @@ mod extraction;
 mod hotkey;
 mod models;
 mod native;
+mod translate;
 
 use std::fs;
 use std::path::PathBuf;
@@ -457,6 +458,8 @@ fn main() {
             api::api_call,
             api::api_test,
             api::api_cancel,
+            translate::translate_call,
+            translate::translate_cancel,
             hotkey_status,
             hotkey_set,
             hotkey_set_suspended,

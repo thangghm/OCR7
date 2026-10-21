@@ -763,6 +763,7 @@ pub struct RuntimeModel {
     pub response_format: ResponseFormat,
     pub execution: Execution,
     pub secrets: Vec<RuntimeSecret>,
+    pub provider_preset: Option<String>,
 }
 
 impl<R: RawStore> Repository<R> {
@@ -802,6 +803,7 @@ impl<R: RawStore> Repository<R> {
             response_format: model.response_format,
             execution: model.execution,
             secrets,
+            provider_preset: model.provider_preset,
         })
     }
 
@@ -861,6 +863,7 @@ impl<R: RawStore> Repository<R> {
             response_format: input.response_format,
             execution: input.execution,
             secrets,
+            provider_preset: input.provider_preset,
         })
     }
 }
