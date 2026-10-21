@@ -344,7 +344,7 @@ export function SettingsModal({
     const loadSettings = async () => {
         try {
             setIsLoadingSettings(true)
-            const settings = await window.electron?.settings?.get()
+            const settings = await window.ocr7?.settings?.get()
             if (settings) {
                 setToggles({
                     closeAfterCopy: settings.closeAfterCopy,
@@ -373,7 +373,7 @@ export function SettingsModal({
         try {
             setFeedback(null)
             setToggles(current => ({ ...current, [key]: value }))
-            await window.electron?.settings?.set(key, value)
+            await window.ocr7?.settings?.set(key, value)
             console.log('[SettingsModal] Setting updated:', key, '=', value)
         } catch (error) {
             setToggles(current => ({ ...current, [key]: previous }))
@@ -390,7 +390,7 @@ export function SettingsModal({
             setFeedback(null)
             setTheme(next)
             applyTheme(next)
-            await window.electron?.settings?.set('theme', next)
+            await window.ocr7?.settings?.set('theme', next)
         } catch (error) {
             setTheme(previous)
             applyTheme(previous)
@@ -411,7 +411,7 @@ export function SettingsModal({
         try {
             setFeedback(null)
             setHistoryLimit(next)
-            await window.electron?.settings?.set('historyLimit', next)
+            await window.ocr7?.settings?.set('historyLimit', next)
             console.log('[SettingsModal] Setting updated: historyLimit =', next)
         } catch (error) {
             setHistoryLimit(previous)
@@ -434,7 +434,7 @@ export function SettingsModal({
         try {
             setFeedback(null)
             apply(value)
-            await window.electron?.settings?.set(key, value)
+            await window.ocr7?.settings?.set(key, value)
         } catch (error) {
             apply(previous)
             setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Failed to update setting' })
@@ -443,7 +443,7 @@ export function SettingsModal({
 
     const loadModels = async () => {
         try {
-            const models = await window.electron?.models?.list()
+            const models = await window.ocr7?.models?.list()
             if (models) {
                 setApiModels(models)
                 console.log('[SettingsModal] Loaded models:', models.length)
@@ -747,13 +747,13 @@ export function SettingsModal({
 
             if (editingModelId) {
                 // Update existing model
-                const updated = await window.electron.models.update(editingModelId, modelData)
+                const updated = await window.ocr7.models.update(editingModelId, modelData)
                 setApiModels(models => models.map(model => model.id === updated.id ? updated : model))
                 onModelsChange?.({ type: 'saved', modelId: updated.id })
                 console.log('[SettingsModal] Model updated successfully')
             } else {
                 // Add new model
-                const added = await window.electron.models.add(modelData)
+                const added = await window.ocr7.models.add(modelData)
                 setApiModels(models => [...models, added])
                 onModelsChange?.({ type: 'saved', modelId: added.id })
                 console.log('[SettingsModal] Model saved successfully')
@@ -780,7 +780,7 @@ export function SettingsModal({
         try {
             const input = buildActiveModelInput()
             signature = fingerprint(input)
-            const result = await window.electron.api.test(
+            const result = await window.ocr7.api.test(
                 jobId,
                 editingModelId,
                 input,
@@ -814,7 +814,7 @@ export function SettingsModal({
     const handleDeleteModel = async (modelId: string) => {
         try {
             setFeedback(null)
-            const models = await window.electron.models.delete(modelId)
+            const models = await window.ocr7.models.delete(modelId)
             console.log('[SettingsModal] Model deleted:', modelId)
             setApiModels(models)
             onModelsChange?.({ type: 'deleted', modelId })
@@ -832,7 +832,7 @@ export function SettingsModal({
 
     const handleEditModel = async (summary: APIModelSummary) => {
         try {
-            const model = await window.electron.models.get(summary.id)
+            const model = await window.ocr7.models.get(summary.id)
             if (!model) return
             setIsAdding(true)
             resetCards()

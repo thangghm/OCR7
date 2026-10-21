@@ -40,8 +40,8 @@ export function HistoryDialog({ isOpen, onClose, onUse, onOpenSettings }: Histor
     const load = useCallback(async () => {
         try {
             const [list, settings] = await Promise.all([
-                window.electron.history.list(),
-                window.electron.settings.get(),
+                window.ocr7.history.list(),
+                window.ocr7.settings.get(),
             ])
             setEntries(list)
             setEnabled(settings.historyEnabled)
@@ -96,7 +96,7 @@ export function HistoryDialog({ isOpen, onClose, onUse, onOpenSettings }: Histor
 
     const remove = async (entry: HistoryEntry) => {
         try {
-            setEntries(await window.electron.history.delete(entry.id))
+            setEntries(await window.ocr7.history.delete(entry.id))
             setError(null)
         } catch {
             setError('The entry could not be deleted')
@@ -110,7 +110,7 @@ export function HistoryDialog({ isOpen, onClose, onUse, onOpenSettings }: Histor
         }
         setConfirmingClear(false)
         try {
-            await window.electron.history.clear()
+            await window.ocr7.history.clear()
             setEntries([])
             setError(null)
         } catch {

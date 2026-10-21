@@ -75,7 +75,7 @@ export function CaptureOverlay() {
 
         const rect = getNormalizedRect()
         if (rect && rect.width > 10 && rect.height > 10) {
-            window.electron?.capture?.selectRegion({
+            window.ocr7?.capture?.selectRegion({
                 ...captureContext,
                 x: rect.x,
                 y: rect.y,
@@ -83,7 +83,7 @@ export function CaptureOverlay() {
                 height: rect.height,
             })
         } else {
-            window.electron?.capture?.cancel(captureContext.sessionId)
+            window.ocr7?.capture?.cancel(captureContext.sessionId)
         }
     }
 
@@ -91,7 +91,7 @@ export function CaptureOverlay() {
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
-                window.electron?.capture?.cancel(captureContext.sessionId)
+                window.ocr7?.capture?.cancel(captureContext.sessionId)
             }
         }
 

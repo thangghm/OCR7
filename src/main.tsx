@@ -22,12 +22,12 @@ if (!container) {
 
 console.log('[Renderer] main.tsx: Mounting React app to DOM')
 
-// The UI reads `window.electron` while its modules load, so it is imported once the bridge is in place.
+// The UI reads `window.ocr7` while its modules load, so it is imported once the bridge is in place.
 // The saved theme is applied first, so the window never paints in the wrong colors.
 void whenPlatformReady()
     .then(async () => {
         try {
-            applyTheme((await window.electron.settings.get()).theme)
+            applyTheme((await window.ocr7.settings.get()).theme)
         } catch {
             applyTheme('auto')
         }

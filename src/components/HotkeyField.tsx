@@ -10,7 +10,7 @@ import type { HotkeyStatus } from '../../shared/contracts'
 import { DEFAULT_CAPTURE_HOTKEY, checkHotkey, formatHotkey, hotkeyFromKeyEvent } from '../../shared/hotkey'
 import './HotkeyField.css'
 
-const platform = window.electron?.platform ?? 'win32'
+const platform = window.ocr7?.platform ?? 'win32'
 
 export function HotkeyField() {
     const [status, setStatus] = useState<HotkeyStatus | null>(null)
@@ -19,7 +19,7 @@ export function HotkeyField() {
 
     useEffect(() => {
         let cancelled = false
-        window.electron?.hotkey?.getStatus()
+        window.ocr7?.hotkey?.getStatus()
             .then(next => { if (!cancelled) setStatus(next) })
             .catch(() => { if (!cancelled) setMessage('The shortcut status could not be loaded') })
         return () => { cancelled = true }
@@ -27,7 +27,7 @@ export function HotkeyField() {
 
     const apply = useCallback(async (accelerator: string) => {
         try {
-            setStatus(await window.electron.hotkey.set(accelerator))
+            setStatus(await window.ocr7.hotkey.set(accelerator))
             setMessage(null)
             return true
         } catch (error) {
@@ -38,7 +38,7 @@ export function HotkeyField() {
 
     const stopRecording = useCallback(() => {
         setRecording(false)
-        window.electron?.hotkey?.setSuspended(false)
+        window.ocr7?.hotkey?.setSuspended(false)
     }, [])
 
     useEffect(() => {
@@ -68,13 +68,13 @@ export function HotkeyField() {
             window.removeEventListener('keydown', onKeyDown, true)
             window.removeEventListener('blur', stopRecording)
             // Leaving while recording (closing Settings) must not leave the shortcut paused.
-            window.electron?.hotkey?.setSuspended(false)
+            window.ocr7?.hotkey?.setSuspended(false)
         }
     }, [recording, apply, stopRecording])
 
     const startRecording = () => {
         setMessage(null)
-        window.electron?.hotkey?.setSuspended(true)
+        window.ocr7?.hotkey?.setSuspended(true)
         setRecording(true)
     }
 

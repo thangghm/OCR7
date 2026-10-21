@@ -86,7 +86,7 @@ function App() {
     // The chosen languages are remembered between sessions.
     useEffect(() => {
         let cancelled = false
-        window.electron?.settings?.get()
+        window.ocr7?.settings?.get()
             .then(settings => { if (!cancelled) setLanguages(settings.ocrLanguages) })
             .catch(() => console.warn('[App] Could not load the saved OCR languages'))
         return () => { cancelled = true }
@@ -94,7 +94,7 @@ function App() {
 
     const handleLanguagesChange = (next: string[]) => {
         setLanguages(next)
-        window.electron?.settings?.set('ocrLanguages', next)
+        window.ocr7?.settings?.set('ocrLanguages', next)
             .catch(() => console.warn('[App] Could not save the OCR languages'))
     }
 
@@ -109,7 +109,7 @@ function App() {
     const cancelTranslation = useCallback(() => {
         const jobId = translateJobRef.current
         translateJobRef.current = null
-        if (jobId) window.electron.translate.cancel(jobId)
+        if (jobId) window.ocr7.translate.cancel(jobId)
     }, [])
 
     // A new OCR result or a manual edit invalidates the translation of the previous text.
@@ -135,7 +135,7 @@ function App() {
         const jobs = jobControllerRef.current!
         const { job, replaced } = jobs.begin(engine)
 
-        if (replaced?.engine === 'api') window.electron.api.cancel(replaced.id)
+        if (replaced?.engine === 'api') window.ocr7.api.cancel(replaced.id)
         if (replaced?.engine === 'tesseract') void ocrService.terminate()
         console.log('[App] processImageWithOCR: Job started', { jobId: job.id, engine })
         let recognizedText = ''
@@ -143,7 +143,7 @@ function App() {
         // Cleanup and history follow the settings.
         const deliverResult = async (text: string) => {
             try {
-                const settings = await window.electron.settings.get()
+                const settings = await window.ocr7.settings.get()
                 // A newer capture may have started while the settings were being read.
                 if (!jobs.isCurrent(job.id)) return
                 let finalText = text
@@ -158,7 +158,7 @@ function App() {
                         setCleanupUndo(text)
                     }
                 }
-                if (settings.historyEnabled && finalText.trim()) await window.electron.history.add(finalText)
+                if (settings.historyEnabled && finalText.trim()) await window.ocr7.history.add(finalText)
             } catch {
                 console.warn('[App] processImageWithOCR: Delivering the result failed')
             }
@@ -180,7 +180,7 @@ function App() {
                 setStatusText('Sending to API...')
 
                 jobs.markRunning(job.id)
-                const result = await window.electron.api.call(job.id, currentModel, imageData)
+                const result = await window.ocr7.api.call(job.id, currentModel, imageData)
 
                 if (!jobs.isCurrent(job.id)) return
 
@@ -247,8 +247,8 @@ function App() {
             setTextState(failOCRResult(`Capture error: ${error}`))
         }
 
-        const unsubscribeComplete = window.electron?.capture?.onComplete(handleCaptureComplete)
-        const unsubscribeError = window.electron?.capture?.onError(handleCaptureError)
+        const unsubscribeComplete = window.ocr7?.capture?.onComplete(handleCaptureComplete)
+        const unsubscribeError = window.ocr7?.capture?.onError(handleCaptureError)
 
         // Cleanup on unmount
         return () => {
@@ -256,7 +256,7 @@ function App() {
             unsubscribeComplete?.()
             unsubscribeError?.()
             const cancelled = jobControllerRef.current?.cancelActive()
-            if (cancelled?.engine === 'api') window.electron.api.cancel(cancelled.id)
+            if (cancelled?.engine === 'api') window.ocr7.api.cancel(cancelled.id)
             void ocrService.terminate()
         }
     }, [processImageWithOCR])
@@ -381,10 +381,9 @@ function App() {
 
     const handleCaptureClick = () => {
         console.log('[App] handleCaptureClick: Starting screen capture')
-        // Start real screen capture via Electron
-        if (window.electron?.capture) {
+        if (window.ocr7?.capture) {
             console.log('[App] handleCaptureClick: Calling capture.start()')
-            window.electron.capture.start()
+            window.ocr7.capture.start()
         } else {
             console.error('[App] handleCaptureClick: capture API not available!')
         }
@@ -395,7 +394,7 @@ function App() {
         const jobs = jobControllerRef.current!
         const cancelled = jobs.cancelActive()
         if (!cancelled) return
-        if (cancelled.engine === 'api') window.electron.api.cancel(cancelled.id)
+        if (cancelled.engine === 'api') window.ocr7.api.cancel(cancelled.id)
         if (cancelled.engine === 'tesseract') await ocrService.terminate()
         jobs.settleCancellation()
         setIsProcessing(false)
@@ -424,13 +423,13 @@ function App() {
         }
 
         try {
-            const settings = await window.electron.settings.get()
+            const settings = await window.ocr7.settings.get()
             if (translateJobRef.current !== jobId) return
             if (settings.translateEngine === 'model' && !settings.translateModelId) {
                 finish(state => failTranslation(state, editedTextRef.current, 'Choose a translation model in Settings'))
                 return
             }
-            const result = await window.electron.translate.call({
+            const result = await window.ocr7.translate.call({
                 jobId,
                 text: sourceText,
                 targetLang: settings.translateTargetLanguage,
@@ -457,7 +456,7 @@ function App() {
 
     const handleCopy = () => {
         console.log('[App] handleCopy: Text copied')
-        window.electron?.closeAfterCopy()
+        window.ocr7?.closeAfterCopy()
     }
 
     const handleResultTextChange = (text: string) => {

@@ -5,7 +5,7 @@ import { readFileSync } from 'fs'
 
 const { version } = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as { version: string }
 
-// The renderer build for Tauri: the same pages as the Electron build, without the Electron plugins.
+// The UI build for Tauri: the main window and the capture overlay.
 export default defineConfig({
     plugins: [react()],
     define: {

@@ -1,7 +1,7 @@
 /**
  * Global capture hotkey: parsing, rules and display.
  *
- * Accelerators use Electron's syntax. `CommandOrControl` is Command on macOS and Control elsewhere, so
+ * Accelerators use the syntax of Tauri's global shortcut plugin. `CommandOrControl` is Command on macOS and Control elsewhere, so
  * the default works on both. A physical Control key on macOS is stored as `Control`.
  */
 

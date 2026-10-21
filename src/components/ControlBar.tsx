@@ -35,7 +35,7 @@ export function ControlBar({
     useEffect(() => {
         const loadModels = async () => {
             try {
-                const models = await window.electron.models.list()
+                const models = await window.ocr7.models.list()
                 setApiModels(models)
                 console.log('[ControlBar] Loaded API models:', models.length)
             } catch {

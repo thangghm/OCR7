@@ -28,15 +28,6 @@ export interface AppError {
     message: string
 }
 
-export type IPCResult<T> =
-    | { ok: true; value: T }
-    | { ok: false; error: AppError }
-
-export const ok = <T>(value: T): IPCResult<T> => ({ ok: true, value })
-export const err = (code: AppErrorCode, message: string): IPCResult<never> => ({
-    ok: false,
-    error: { code, message },
-})
 
 export type TranslateEngine = 'mymemory' | 'model'
 
@@ -61,7 +52,7 @@ export interface AppSettings {
     historyLimit: number
     /** One to three OCR language codes, in priority order. */
     ocrLanguages: string[]
-    /** Global capture shortcut in Electron accelerator syntax; empty when turned off. Changed only through the hotkey channel. */
+    /** Global capture shortcut in accelerator syntax (`CommandOrControl+Alt+Shift+C`); empty when turned off. Changed only through `hotkey.set`. */
     captureHotkey: string
 }
 
@@ -262,7 +253,7 @@ export interface TranslateResult {
     error?: AppError
 }
 
-export interface ElectronAPI {
+export interface PlatformAPI {
     platform: NodeJS.Platform
     ping: () => Promise<string>
     minimize: () => void

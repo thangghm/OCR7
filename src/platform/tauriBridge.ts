@@ -1,7 +1,6 @@
 /**
- * Implements the `window.electron` contract on top of Tauri, so the React UI runs unchanged in the
- * Tauri build. Capture, OCR, settings, API models and translation go to the Rust side, which also
- * keeps the credentials of saved models.
+ * Implements the `window.ocr7` contract on top of Tauri. Capture, OCR, settings, API models and
+ * translation go to the Rust side, which also keeps the credentials of saved models.
  */
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
@@ -9,7 +8,7 @@ import type {
     APIRecognitionResult,
     APITestResult,
     AppSettings,
-    ElectronAPI,
+    PlatformAPI,
     HistoryEntry,
     HotkeyStatus,
     OCRResult,
@@ -57,7 +56,7 @@ function writeStore(name: string, value: unknown): Promise<void> {
 
 let historySequence = 0
 
-const tauriApi: ElectronAPI = {
+const tauriApi: PlatformAPI = {
     // Replaced by the real platform in installTauriBridge.
     platform: 'darwin',
     ping: async () => 'pong',
@@ -110,10 +109,10 @@ const tauriApi: ElectronAPI = {
     hotkey: {
         getStatus: () => invoke('hotkey_status'),
         set: async accelerator => {
-            // The same rules as the Electron build; an empty value turns the shortcut off.
+            // The shared hotkey rules; an empty value turns the shortcut off.
             const checked = accelerator === ''
                 ? { ok: true as const, accelerator: '' }
-                : checkHotkey(accelerator, window.electron.platform)
+                : checkHotkey(accelerator, window.ocr7.platform)
             if (!checked.ok) throw new Error(checked.reason)
             return invoke<HotkeyStatus>('hotkey_set', { accelerator: checked.accelerator })
         },
@@ -141,7 +140,7 @@ const tauriApi: ElectronAPI = {
         clear: () => writeStore('history', []),
     },
 
-    // Hides the window only when the "close after copy" setting is on, as in the Electron build.
+    // Hides the window only when the "close after copy" setting is on.
     closeAfterCopy: () => {
         void readSettings()
             .then(settings => (settings.closeAfterCopy ? invoke('window_hide') : undefined))
@@ -162,5 +161,5 @@ interface PlatformInfo {
 export async function installTauriBridge(): Promise<void> {
     const info = await invoke<PlatformInfo>('platform_info')
     const { ocr, ...rest } = tauriApi
-    window.electron = { ...rest, platform: info.platform, ...(info.nativeOcr ? { ocr } : {}) }
+    window.ocr7 = { ...rest, platform: info.platform, ...(info.nativeOcr ? { ocr } : {}) }
 }

@@ -40,7 +40,7 @@ interface HeaderProps {
 }
 
 // macOS shows its native traffic-light buttons at the left edge of the header instead.
-const usesNativeWindowControls = window.electron?.platform === 'darwin'
+const usesNativeWindowControls = window.ocr7?.platform === 'darwin'
 
 export function Header({ onSettingsClick, isSettingsOpen, onHistoryClick, isHistoryOpen }: HeaderProps) {
     const logoCell = useLogoCellSize()
@@ -48,17 +48,17 @@ export function Header({ onSettingsClick, isSettingsOpen, onHistoryClick, isHist
 
     const handleMinimize = () => {
         console.log('[Header] handleMinimize: Clicked')
-        window.electron?.minimize()
+        window.ocr7?.minimize()
     }
 
     const handleExpand = () => {
         console.log('[Header] handleExpand: Clicked')
-        window.electron?.expand()
+        window.ocr7?.expand()
     }
 
     const handleClose = () => {
         console.log('[Header] handleClose: Clicked')
-        window.electron?.close()
+        window.ocr7?.close()
     }
 
     return (
