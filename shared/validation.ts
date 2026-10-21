@@ -28,6 +28,7 @@ const SETTING_KEYS = new Set<AppSettingKey>([
     'translateEngine',
     'translateModelId',
     'autoCleanup',
+    'theme',
     'historyEnabled',
     'historyLimit',
     'ocrLanguages',
@@ -370,6 +371,10 @@ export function validateSettingUpdate(key: unknown, value: unknown): { key: AppS
     }
     if (key === 'ocrQuality') {
         if (value !== 'fast' && value !== 'best') throw new ContractValidationError('OCR quality is invalid')
+        return { key, value }
+    }
+    if (key === 'theme') {
+        if (value !== 'light' && value !== 'dark' && value !== 'auto') throw new ContractValidationError('Theme is invalid')
         return { key, value }
     }
     if (key === 'translateTargetLanguage') {

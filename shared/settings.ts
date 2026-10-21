@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     translateEngine: 'mymemory',
     translateModelId: '',
     autoCleanup: false,
+    theme: 'auto',
     historyEnabled: false,
     historyLimit: DEFAULT_HISTORY_LIMIT,
     ocrLanguages: [...DEFAULT_OCR_LANGUAGES],
@@ -50,6 +51,7 @@ export function normalizeSettings(raw: unknown): AppSettings {
                 ? stored.translateModelId
                 : defaults.translateModelId,
         autoCleanup: bool(stored.autoCleanup, defaults.autoCleanup),
+        theme: stored.theme === 'light' || stored.theme === 'dark' || stored.theme === 'auto' ? stored.theme : defaults.theme,
         historyEnabled: bool(stored.historyEnabled, defaults.historyEnabled),
         historyLimit: isHistoryLimit(stored.historyLimit) ? stored.historyLimit : defaults.historyLimit,
         ocrLanguages: parseOcrLanguages(stored.ocrLanguages) ?? [...defaults.ocrLanguages],

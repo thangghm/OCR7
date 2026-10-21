@@ -3,17 +3,17 @@
 /* Same footprint as the settings panel: everything under the header. */
 .history-overlay {
     position: fixed;
-    top: 40px;
+    top: var(--h-header);
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 100;
+    z-index: var(--z-dialog);
     display: flex;
     flex-direction: column;
     overflow-y: auto;
-    background-color: #ffffff;
+    background-color: var(--color-surface);
     border-radius: 0 0 var(--window-radius) var(--window-radius);
-    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow-dialog);
 }
 
 .history-overlay::-webkit-scrollbar {
@@ -21,69 +21,69 @@
 }
 
 .history-overlay::-webkit-scrollbar-thumb {
-    background-color: #ccc;
-    border-radius: 3px;
+    background-color: var(--color-border-strong);
+    border-radius: var(--radius-sm);
 }
 
 .history-titlebar {
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: var(--z-raised);
     display: flex;
     flex: none;
     align-items: center;
     justify-content: space-between;
-    height: 36px;
-    padding: 0 8px 0 16px;
-    background-color: #f2f2f2;
+    height: var(--h-subbar);
+    padding: 0 var(--sp-8) 0 var(--sp-16);
+    background-color: var(--color-surface-sunken);
 }
 
 .history-titlebar-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-8);
 }
 
 .history-close {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
+    width: var(--h-control-sm);
+    height: var(--h-control-sm);
     padding: 0;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: transparent;
-    color: #666;
+    color: var(--color-text-muted);
     cursor: pointer;
 }
 
 .history-close:hover {
-    background-color: rgba(0, 0, 0, 0.08);
-    color: #111;
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
 }
 
 .history-clear {
-    padding: 3px 8px;
-    border: 1px solid #d1d5db;
-    border-radius: 4px;
-    background: #fff;
-    color: #333;
+    padding: var(--sp-4) var(--sp-8);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
     font-family: inherit;
-    font-size: 11px;
+    font-size: var(--fs-11);
     cursor: pointer;
 }
 
 .history-clear.confirming {
-    border-color: #ef4444;
-    background: #ef4444;
-    color: #fff;
+    border-color: var(--color-danger);
+    background: var(--color-danger);
+    color: var(--color-on-primary);
 }
 
 .history-error {
-    margin: 8px 16px 0;
-    color: #991b1b;
-    font-size: 11px;
+    margin: var(--sp-8) var(--sp-16) 0;
+    color: var(--color-danger-text);
+    font-size: var(--fs-11);
 }
 
 .history-empty {
@@ -92,10 +92,10 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 16px;
-    color: #64748b;
-    font-size: 12px;
+    gap: var(--sp-8);
+    padding: var(--sp-16);
+    color: var(--color-text-muted);
+    font-size: var(--fs-12);
     text-align: center;
 }
 
@@ -103,24 +103,24 @@
     padding: 0;
     border: none;
     background: none;
-    color: var(--primary-action);
+    color: var(--color-primary-text);
     font-family: inherit;
-    font-size: 12px;
+    font-size: var(--fs-12);
     cursor: pointer;
 }
 
 .history-list {
     margin: 0;
-    padding: 0 12px 0 16px;
+    padding: 0 var(--sp-12) 0 var(--sp-16);
     list-style: none;
 }
 
 .history-item {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 0;
-    border-bottom: 1px solid #f1f1f1;
+    gap: var(--sp-8);
+    padding: var(--sp-8) 0;
+    border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .history-text {
@@ -129,11 +129,11 @@
     flex: 1 1 0;
     overflow: hidden;
     flex-direction: column;
-    gap: 1px;
+    gap: var(--sp-2);
     min-width: 0;
-    padding: 2px 4px;
+    padding: var(--sp-2) var(--sp-4);
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: none;
     font-family: inherit;
     text-align: left;
@@ -141,7 +141,7 @@
 }
 
 .history-text:hover {
-    background-color: #f5f5f5;
+    background-color: var(--color-surface-hover);
 }
 
 .history-preview {
@@ -149,15 +149,15 @@
     width: 100%;
     min-width: 0;
     overflow: hidden;
-    color: #333;
-    font-size: 12px;
+    color: var(--color-text);
+    font-size: var(--fs-12);
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .history-time {
-    color: #64748b;
-    font-size: 10px;
+    color: var(--color-text-muted);
+    font-size: var(--fs-10);
 }
 
 .history-action {
@@ -165,26 +165,26 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
+    width: var(--h-control-sm);
+    height: var(--h-control-sm);
     padding: 0;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: none;
-    color: #6b7280;
+    color: var(--color-text-muted);
     cursor: pointer;
 }
 
 .history-action:hover {
-    background-color: #f3f4f6;
-    color: var(--primary-action);
+    background-color: var(--color-surface-hover);
+    color: var(--color-primary-text);
 }
 
 .history-action.copied {
-    color: #10b981;
+    color: var(--color-success-text);
 }
 
 .history-action.danger:hover {
-    background-color: #fee2e2;
-    color: #b91c1c;
+    background-color: var(--color-danger-soft);
+    color: var(--color-danger-text);
 }

@@ -4,58 +4,58 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-8);
 }
 
 .hotkey-button {
     min-width: 108px;
-    padding: 5px 8px;
-    border: 1px solid #d1d5db;
-    border-radius: 4px;
-    background: #fff;
-    color: #1f2937;
+    padding: var(--sp-4) var(--sp-8);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-sunken);
+    color: var(--color-text);
     font-family: inherit;
-    font-size: 12px;
+    font-size: var(--fs-12);
     cursor: pointer;
 }
 
 .hotkey-button:hover:not(:disabled) {
-    border-color: #9ca3af;
+    border-color: var(--color-border-strong);
 }
 
 .hotkey-button.recording {
-    border-color: var(--primary-action);
-    color: var(--primary-action);
+    border-color: var(--color-primary);
+    color: var(--color-primary-text);
 }
 
 .hotkey-button:disabled {
-    opacity: 0.6;
+    opacity: var(--opacity-disabled);
     cursor: default;
 }
 
 .hotkey-link {
-    padding: 2px 0;
+    padding: var(--sp-2) 0;
     border: none;
     background: none;
-    color: var(--primary-action);
+    color: var(--color-primary-text);
     font-family: inherit;
-    font-size: 11px;
+    font-size: var(--fs-11);
     cursor: pointer;
 }
 
 .hotkey-link:disabled {
-    color: #9ca3af;
+    color: var(--color-text-disabled);
     cursor: default;
 }
 
 .hotkey-message {
-    font-size: 10px;
+    font-size: var(--fs-10);
 }
 
 .hotkey-message.warning {
-    color: #92400e;
+    color: var(--color-warning-text);
 }
 
 .hotkey-message.error {
-    color: #991b1b;
+    color: var(--color-danger-text);
 }

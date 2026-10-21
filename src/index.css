@@ -1,1 +1,355 @@
-/* Global CSS Reset and Base Styles */
+/*
+ * OCR7 design system.
+ *
+ * This file is the only place that holds raw colors, sizes and timings. Component styles use the
+ * tokens below and nothing else (tests/designTokens.test.mjs enforces that), so changing a value
+ * here changes the whole app and both themes stay in step.
+ *
+ * Layers
+ *   1. Primitives  - the raw palette (--gray-*, --blue-*, ...). Never used by components.
+ *   2. Semantic    - what a color is for (--color-surface, --color-text-muted, ...). Components use
+ *                    these. Each theme sets them again, so a component never needs to know the theme.
+ *   3. Scales      - spacing, type, radius, size, shadow, motion and layering. They are the same in
+ *                    both themes.
+ *
+ * Themes: the page carries data-theme="light" or "dark" on <html> (src/theme.ts resolves "auto"
+ * from the system, and public/theme-boot.js sets it before the first paint). The capture overlay
+ * sits on top of screen content, so it keeps its own fixed colors and does not follow the theme.
+ *
+ * Rules of the grid
+ *   - Space is a 4px grid: 2 (hairline), 4, 8, 12, 16, 24. Never 3, 5, 6, 7, 9 or 10.
+ *   - Text sizes: 10 caps/labels, 11 secondary, 12 controls, 14 body, 16 titles.
+ *   - Controls are 24, 28 or 32px tall. Icons are 12, 14 or 16px.
+ *   - Text on a fill must reach 4.5:1 and UI edges and icons 3:1 (scripts/contrast.mjs checks it).
+ */
+
+/* ---------------------------------------------------------------------------------------------
+   1. Primitives
+   --------------------------------------------------------------------------------------------- */
+:root {
+  --white: #ffffff;
+  --black: #000000;
+
+  --gray-50: #f9fafb;
+  --gray-100: #f3f4f6;
+  --gray-200: #e5e7eb;
+  --gray-300: #d1d5db;
+  --gray-400: #9ca3af;
+  --gray-500: #6b7280;
+  --gray-600: #4b5563;
+  --gray-700: #374151;
+  --gray-800: #1f2937;
+  --gray-900: #111827;
+
+  --blue-50: #eff6ff;
+  --blue-100: #dbeafe;
+  --blue-300: #93c5fd;
+  --blue-400: #60a5fa;
+  --blue-500: #3b82f6;
+  --blue-600: #2563eb;
+  --blue-700: #1d4ed8;
+
+  --red-100: #fee2e2;
+  --red-300: #fca5a5;
+  --red-500: #ef4444;
+  --red-600: #dc2626;
+  --red-700: #b91c1c;
+
+  --green-100: #dcfce7;
+  --green-300: #86efac;
+  --green-500: #10b981;
+  --green-700: #15803d;
+
+  --amber-100: #fef3c7;
+  --amber-300: #fcd34d;
+  --amber-500: #f59e0b;
+  --amber-800: #92400e;
+
+  --violet-100: #ede9fe;
+  --violet-300: #c4b5fd;
+  --violet-700: #6d28d9;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   2. Semantic colors - light theme (default)
+   --------------------------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Surfaces, from the window outward. */
+  --color-bg: #e5e5e5; /* the window body */
+  --color-surface: var(--white); /* inputs, the result box, dialogs, menus */
+  --color-surface-hover: var(--gray-100);
+  --color-surface-sunken: var(--gray-100); /* disabled fills, code, inset areas */
+  --color-surface-selected: var(--blue-50);
+
+  /* The title bar is dark in both themes. */
+  --color-header-bg: #2c2c2c;
+  --color-header-fg: var(--white);
+  --color-header-muted: #a3a3a3;
+  --color-header-hover: rgba(255, 255, 255, 0.15);
+  --color-header-divider: #4a4a4a;
+
+  --color-border: var(--gray-300);
+  --color-border-strong: var(--gray-400); /* hover edge of a control */
+  --color-border-subtle: var(--gray-200); /* dividers inside a surface */
+
+  --color-text: var(--gray-800);
+  --color-text-muted: var(--gray-600);
+  --color-text-disabled: var(--gray-400);
+
+  /* A dark fill used as an "on" state (the active case button, the Add button). */
+  --color-solid: var(--gray-800);
+  --color-on-solid: var(--white);
+
+  /* The switch: the knob must stand out from its track in both states. */
+  --color-toggle-off: var(--gray-500);
+  --color-toggle-knob: var(--white);
+
+  /* Brand blue. --color-primary carries icons and large fills; a button that carries a text label
+     uses --color-primary-strong, which keeps white text above 4.5:1. */
+  --color-primary: var(--blue-500);
+  --color-primary-strong: var(--blue-600);
+  --color-primary-hover: var(--blue-700);
+  --color-primary-text: var(--blue-700); /* links and accents on a surface */
+  --color-primary-soft: var(--blue-100);
+  --color-primary-soft-text: var(--blue-700);
+  --color-on-primary: var(--white);
+
+  --color-danger: var(--red-500);
+  --color-danger-strong: var(--red-600);
+  --color-danger-soft: var(--red-100);
+  --color-danger-text: var(--red-700);
+  --color-danger-border: var(--red-300);
+
+  --color-success: var(--green-500);
+  --color-success-soft: var(--green-100);
+  --color-success-text: var(--green-700);
+  --color-success-border: var(--green-300);
+
+  --color-warning: var(--amber-500);
+  --color-warning-soft: var(--amber-100);
+  --color-warning-text: var(--amber-800);
+  --color-warning-border: var(--amber-300);
+
+  /* A fifth hue for labels that classify things (provider kinds, template variables). */
+  --color-violet-soft: var(--violet-100);
+  --color-violet-text: var(--violet-700);
+
+  /* Code and request previews are dark in both themes. */
+  --color-code-bg: #1e1e1e;
+  --color-code-text: #d4d4d4;
+
+  /* The ring marks keyboard focus and must stand out; the halo only softens a focused field, whose border is blue. */
+  --color-focus-ring: var(--blue-600);
+  --color-focus-halo: rgba(59, 130, 246, 0.25);
+  --color-veil: rgba(229, 229, 229, 0.92); /* over the window while a file is dragged in */
+  --color-scrollbar: #c1c1c1;
+  --color-scrollbar-hover: #a8a8a8;
+  --color-shadow: rgba(0, 0, 0, 0.14);
+  --color-shadow-hairline: rgba(0, 0, 0, 0.06);
+
+  /* The arrow of a drop-down. An image cannot read a color token, so each theme has its own. */
+  --icon-chevron-down: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+}
+
+/* Dark theme. Only the semantic layer changes. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #1b1c1f;
+  --color-surface: #26272b;
+  --color-surface-hover: #2e2f34;
+  --color-surface-sunken: #202124;
+  --color-surface-selected: rgba(59, 130, 246, 0.18);
+
+  --color-header-bg: #131416;
+  --color-header-fg: #f3f4f6;
+  --color-header-muted: #9ca3af;
+  --color-header-hover: rgba(255, 255, 255, 0.12);
+  --color-header-divider: #3a3c42;
+
+  --color-border: #3a3c42;
+  --color-border-strong: #5b5e66;
+  --color-border-subtle: #2f3136;
+
+  --color-text: var(--gray-200);
+  --color-text-muted: var(--gray-400);
+  --color-text-disabled: var(--gray-500);
+
+  --color-solid: var(--gray-200);
+  --color-on-solid: var(--gray-900);
+
+  --color-toggle-off: #5b5e66;
+  --color-toggle-knob: var(--gray-200);
+
+  --color-primary: var(--blue-500);
+  --color-primary-strong: var(--blue-600);
+  --color-primary-hover: var(--blue-700);
+  --color-primary-text: var(--blue-400);
+  --color-primary-soft: rgba(59, 130, 246, 0.2);
+  --color-primary-soft-text: var(--blue-300);
+  --color-on-primary: var(--white);
+
+  --color-danger: var(--red-500);
+  --color-danger-strong: var(--red-600);
+  --color-danger-soft: rgba(239, 68, 68, 0.18);
+  --color-danger-text: var(--red-300);
+  --color-danger-border: rgba(239, 68, 68, 0.5);
+
+  --color-success: var(--green-500);
+  --color-success-soft: rgba(16, 185, 129, 0.18);
+  --color-success-text: #6ee7b7;
+  --color-success-border: rgba(16, 185, 129, 0.45);
+
+  --color-warning: var(--amber-500);
+  --color-warning-soft: rgba(245, 158, 11, 0.18);
+  --color-warning-text: var(--amber-300);
+  --color-warning-border: rgba(245, 158, 11, 0.45);
+
+  --color-violet-soft: rgba(139, 92, 246, 0.2);
+  --color-violet-text: var(--violet-300);
+
+  --color-code-bg: #131416;
+  --color-code-text: #d4d4d4;
+
+  --color-focus-ring: var(--blue-400);
+  --color-focus-halo: rgba(96, 165, 250, 0.3);
+  --color-veil: rgba(27, 28, 31, 0.92);
+  --color-scrollbar: #4b4e55;
+  --color-scrollbar-hover: #6b6f78;
+  --color-shadow: rgba(0, 0, 0, 0.5);
+  --color-shadow-hairline: rgba(255, 255, 255, 0.08);
+
+  --icon-chevron-down: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%239ca3af' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+}
+
+/* ---------------------------------------------------------------------------------------------
+   3. Scales
+   --------------------------------------------------------------------------------------------- */
+:root {
+  /* Space: a 4px grid, with 2px for hairlines. */
+  --sp-2: 2px;
+  --sp-4: 4px;
+  --sp-8: 8px;
+  --sp-12: 12px;
+  --sp-16: 16px;
+  --sp-24: 24px;
+
+  /* Type */
+  --font-sans: 'Inter Tight Variable', 'Inter Tight', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+  --fs-10: 10px;
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --lh-none: 1;
+  --lh-snug: 1.4;
+  --lh-normal: 1.5;
+  --tracking-caps: 0.5px; /* upper-case labels */
+
+  /* Shape */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-full: 999px;
+  --window-radius: var(--radius-lg);
+
+  /* Sizes of controls and icons */
+  --h-control-sm: 24px;
+  --h-control-md: 28px;
+  --h-control-lg: 32px;
+  --icon-sm: 12px;
+  --icon-md: 14px;
+  --icon-lg: 16px;
+
+  /* Layout. --h-header must equal HEADER_HEIGHT in src-tauri/src/main.rs, where the macOS traffic lights
+     are centered in it; --inset-native-controls leaves room for those three buttons. */
+  --h-header: 40px;
+  --h-subbar: 36px; /* the title bar of a dialog and the tab bar */
+  --inset-native-controls: 86px;
+
+  /* Elevation */
+  --shadow-window: 0 0 0 1px var(--color-shadow-hairline), 0 8px 32px var(--color-shadow);
+  --shadow-popover: 0 6px 16px var(--color-shadow);
+  --shadow-dialog: 0 -4px 24px var(--color-shadow);
+  --shadow-control: 0 1px 2px var(--color-shadow);
+  --shadow-focus: 0 0 0 2px var(--color-focus-halo);
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --ease: ease;
+  --transition-colors: background-color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease), opacity var(--duration-fast) var(--ease);
+
+  /* Opacity of a control that is disabled or at rest */
+  --opacity-disabled: 0.5;
+  --opacity-muted: 0.7;
+
+  /* Layering */
+  --z-raised: 1;
+  --z-header: 10;
+  --z-popover: 50;
+  --z-dialog: 100;
+  --z-veil: 200;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Base
+   --------------------------------------------------------------------------------------------- */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--fs-14);
+  line-height: var(--lh-normal);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+/* A visible ring for keyboard focus on every control; components may draw their own. */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-scrollbar);
+  border-radius: var(--radius-sm);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-scrollbar-hover);
+}

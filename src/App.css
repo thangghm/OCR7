@@ -1,52 +1,4 @@
-/* OCR7 App Styles */
-
-:root {
-  /* Color palette */
-  --primary-action: #3B82F6;
-  --secondary-action: #FFFFFF;
-  --background-main: #E5E5E5;
-  --background-header: #2C2C2C;
-  --text-primary: #1F2937;
-  --text-secondary: #6B7280;
-  --accent-error: #EF4444;
-  --accent-success: #10B981;
-
-  /* Window styling */
-  --window-radius: 8px;
-}
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-html,
-body,
-#root {
-  height: 100%;
-  width: 100%;
-  overflow: hidden;
-}
-
-/* A visible ring for keyboard focus on every control; components may draw their own. */
-button:focus-visible,
-select:focus-visible,
-input:focus-visible {
-  outline: 2px solid rgba(59, 130, 246, 0.5);
-  outline-offset: 1px;
-}
-
-body {
-  font-family: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background-color: var(--background-main);
-  color: var(--text-primary);
-  font-size: 14px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  user-select: none;
-}
+/* OCR7 app shell. Colors, sizes and timings come from the tokens in index.css. */
 
 .app-container {
   position: relative;
@@ -54,24 +6,22 @@ body {
   flex-direction: column;
   height: 100vh;
   width: 100vw;
-  background-color: var(--background-main);
+  background-color: var(--color-bg);
   border-radius: var(--window-radius);
   overflow: hidden;
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.06),
-    0 8px 32px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--shadow-window);
 }
 
 /* Drag-and-drop target shown while an image file is dragged over the window */
 .drop-overlay {
   position: absolute;
   inset: 0;
-  z-index: 200;
+  z-index: var(--z-veil);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
-  background-color: rgba(229, 229, 229, 0.92);
+  padding: var(--sp-12);
+  background-color: var(--color-veil);
   border-radius: var(--window-radius);
   /* Drag events keep reaching the elements underneath, so the enter/leave depth stays balanced. */
   pointer-events: none;
@@ -82,37 +32,18 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--sp-8);
   width: 100%;
   height: 100%;
-  border: 2px dashed var(--primary-action);
+  border: 2px dashed var(--color-primary);
   border-radius: var(--window-radius);
-  color: var(--primary-action);
-  font-weight: 600;
+  color: var(--color-primary-text);
+  font-weight: var(--fw-semibold);
   text-align: center;
 }
 
 .drop-overlay-hint {
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-/* Scrollbar Styles */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #c1c1c1;
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #a8a8a8;
+  color: var(--color-text-muted);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-regular);
 }

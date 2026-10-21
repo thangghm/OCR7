@@ -1,60 +1,52 @@
-/* ProgressBar Component Styles */
+/* ProgressBar: the strip that replaces the action bar while a job runs. */
 
 .progress-container {
-    padding: 3px 10px;
-    /* Reduced vertical padding */
-    background-color: var(--background-main);
     display: flex;
     align-items: center;
-    gap: 8px;
-    height: 28px;
-    /* Fixed small height */
+    gap: var(--sp-8);
+    height: var(--h-control-md);
+    padding: 0 var(--sp-12);
+    background-color: var(--color-bg);
 }
 
-/* Label */
 .progress-label {
-    font-size: 9px;
-    /* Reduced font size */
-    font-weight: 600;
-    color: var(--text-secondary);
-    letter-spacing: 0.5px;
-    white-space: nowrap;
     min-width: 60px;
+    font-size: var(--fs-10);
+    font-weight: var(--fw-semibold);
+    color: var(--color-text-muted);
+    letter-spacing: var(--tracking-caps);
+    white-space: nowrap;
 }
 
-/* Bar Wrapper */
 .progress-bar-wrapper {
     flex: 1;
-    /* Grow to fill space */
-    height: 4px;
-    /* Thinner bar */
-    background-color: #e5e7eb;
-    border-radius: 2px;
+    height: var(--sp-4);
+    background-color: var(--color-surface);
+    border-radius: var(--radius-xs);
     overflow: hidden;
 }
 
 .progress-fill {
     height: 100%;
-    background-color: var(--primary-action);
-    border-radius: 2px;
-    transition: width 0.2s ease;
+    background-color: var(--color-primary);
+    border-radius: var(--radius-xs);
+    transition: width var(--duration-base) var(--ease);
 }
 
-/* Stop Button */
 .progress-stop-btn {
-    padding: 4px;
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: var(--sp-4);
     background: transparent;
-    color: var(--accent-error);
+    color: var(--color-danger);
     border: none;
+    border-radius: var(--radius-sm);
     cursor: pointer;
-    transition: color 0.15s ease;
-    border-radius: 4px;
+    transition: var(--transition-colors);
 }
 
 .progress-stop-btn:hover {
-    background-color: rgba(220, 38, 38, 0.1);
-    color: #dc2626;
+    background-color: var(--color-danger-soft);
+    color: var(--color-danger-text);
 }

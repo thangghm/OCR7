@@ -1,10 +1,10 @@
-/* ControlBar Component Styles */
+/* ControlBar: the language and model drop-downs under the header. */
 
 .control-bar {
     display: flex;
-    gap: 8px;
-    padding: 8px 10px;
-    background-color: var(--background-main);
+    gap: var(--sp-8);
+    padding: var(--sp-8) var(--sp-12);
+    background-color: var(--color-bg);
 }
 
 .control-item {
@@ -12,39 +12,47 @@
 }
 
 .control-item.disabled {
-    opacity: 0.5;
+    opacity: var(--opacity-disabled);
     cursor: not-allowed;
 }
 
 .control-select {
     width: 100%;
-    padding: 6px 28px 6px 10px;
-    font-size: 12px;
+    height: var(--h-control-lg);
+    padding: 0 calc(var(--sp-12) + var(--icon-lg)) 0 var(--sp-12);
+    font-size: var(--fs-12);
     font-family: inherit;
-    color: var(--text-primary);
-    background-color: white;
-    border: 1px solid #d1d5db;
-    border-radius: 4px;
+    color: var(--color-text);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
     cursor: pointer;
     appearance: none;
-    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
-    background-position: right 6px center;
+    background-image: var(--icon-chevron-down);
+    background-position: right var(--sp-8) center;
     background-repeat: no-repeat;
-    background-size: 16px;
+    background-size: var(--icon-lg);
+    transition: var(--transition-colors);
 }
 
 .control-select:hover {
-    border-color: #9ca3af;
+    border-color: var(--color-border-strong);
 }
 
 .control-select:focus {
     outline: none;
-    border-color: var(--primary-action);
-    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-focus);
 }
 
 .control-select:disabled {
-    background-color: #f3f4f6;
-    color: #9ca3af;
+    background-color: var(--color-surface-sunken);
+    color: var(--color-text-disabled);
     cursor: not-allowed;
+}
+
+/* A drop-down list is drawn by the system, so it takes its colors from the page. */
+.control-select option {
+    background-color: var(--color-surface);
+    color: var(--color-text);
 }

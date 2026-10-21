@@ -28,5 +28,10 @@ export default [
         files: ['electron/**/*.ts', 'shared/**/*.ts', 'vite.config.ts', 'vite.tauri.config.ts', 'eslint.config.js', 'scripts/**/*.{cjs,mjs}', 'tests/**/*.mjs'],
         languageOptions: { globals: globals.node },
     },
+    {
+        // A plain browser script that runs before the app loads.
+        files: ['public/**/*.js'],
+        languageOptions: { sourceType: 'script', globals: globals.browser },
+    },
     { linterOptions: { reportUnusedDisableDirectives: 'error' } },
 ]

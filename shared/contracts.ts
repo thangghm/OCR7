@@ -40,6 +40,9 @@ export const err = (code: AppErrorCode, message: string): IPCResult<never> => ({
 
 export type TranslateEngine = 'mymemory' | 'model'
 
+/** The color theme: follow the system (`auto`) or stay light or dark. */
+export type ThemePreference = 'light' | 'dark' | 'auto'
+
 export interface AppSettings {
     ocrQuality: 'fast' | 'best'
     closeAfterCopy: boolean
@@ -50,6 +53,8 @@ export interface AppSettings {
     translateModelId: string
     /** Clean the recognized text up as soon as OCR finishes (the cleanup button does the same by hand). */
     autoCleanup: boolean
+    /** Light, dark, or follow the system theme. */
+    theme: ThemePreference
     /** Keep the most recent recognized texts (text only, never images). */
     historyEnabled: boolean
     /** How many results the history keeps, 1 to 50. */

@@ -16,6 +16,7 @@ test('a store written by an older version keeps its values and gains the new def
     assert.deepEqual(normalizeSettings(legacy), {
         ...legacy,
         autoCleanup: false,
+        theme: 'auto',
         historyEnabled: false,
         historyLimit: 10,
         ocrLanguages: ['eng'],
@@ -32,6 +33,7 @@ test('malformed stored settings fall back per key without discarding valid ones'
     const result = normalizeSettings({
         ocrQuality: 'ultra',
         closeAfterCopy: 'yes',
+        theme: 'sepia',
         translateTargetLanguage: 'zz-not-a-language',
         translateModelId: 'not-a-model-id',
         ocrLanguages: ['eng', 'eng'],
@@ -42,6 +44,7 @@ test('malformed stored settings fall back per key without discarding valid ones'
     assert.equal(result.captureHotkey, DEFAULT_SETTINGS.captureHotkey)
     assert.equal(result.ocrQuality, DEFAULT_SETTINGS.ocrQuality)
     assert.equal(result.closeAfterCopy, false)
+    assert.equal(result.theme, 'auto')
     assert.equal(result.translateTargetLanguage, DEFAULT_SETTINGS.translateTargetLanguage)
     assert.equal(result.translateModelId, '')
     assert.deepEqual(result.ocrLanguages, ['eng'])
@@ -56,6 +59,18 @@ test('OCR language lists are limited to three unique supported languages', () =>
     }
     assert.equal(formatOcrLanguageTag(['vie', 'eng', 'kor']), 'Vi-En-Kr')
     assert.equal(formatOcrLanguageTag(['eng']), 'En')
+})
+
+test('the theme is light, dark or auto and nothing else', () => {
+    for (const theme of ['light', 'dark', 'auto']) {
+        assert.equal(normalizeSettings({ theme }).theme, theme)
+        assert.deepEqual(validateSettingUpdate('theme', theme), { key: 'theme', value: theme })
+    }
+    assert.equal(DEFAULT_SETTINGS.theme, 'auto')
+    for (const invalid of ['Dark', 'system', '', null, true, 1]) {
+        assert.equal(normalizeSettings({ theme: invalid }).theme, 'auto')
+        assert.throws(() => validateSettingUpdate('theme', invalid), ContractValidationError)
+    }
 })
 
 test('new settings are validated before they reach the store', () => {

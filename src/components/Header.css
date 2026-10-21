@@ -1,36 +1,35 @@
-/* Header Component Styles */
+/* Header: the title bar. Always dark, in both themes. */
 
 .header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 6px 8px;
-    background-color: var(--background-header);
-    color: white;
+    height: var(--h-header);
+    padding: 0 var(--sp-8);
+    background-color: var(--color-header-bg);
+    color: var(--color-header-fg);
     -webkit-app-region: drag;
-    min-height: 32px;
     border-radius: var(--window-radius) var(--window-radius) 0 0;
 }
 
 .header-native-controls {
     /* Leaves room for the macOS traffic-light buttons (three 14px buttons 23px apart from 13px in,
        as on macOS 26) plus the same 13px before the logo. */
-    padding-left: 86px;
+    padding-left: var(--inset-native-controls);
 }
 
 .header-left {
     display: flex;
     /* The version sits on the logo's bottom edge. */
     align-items: flex-end;
-    gap: 6px;
+    gap: var(--sp-8);
 }
 
 .header-version {
-    color: #8a8a8a;
-    font-size: 9px;
-    font-weight: 500;
-    line-height: 1;
-    letter-spacing: 0.2px;
+    color: var(--color-header-muted);
+    font-size: var(--fs-10);
+    font-weight: var(--fw-medium);
+    line-height: var(--lh-none);
     /* Pulls the digits' baseline down onto the logo's bottom edge. */
     margin-bottom: -1px;
     user-select: none;
@@ -41,73 +40,55 @@
     display: block;
 }
 
-/* Align the logo with the left edge of the control and result boxes (10px). */
+/* The logo starts on the 12px gutter that the control and result boxes use. */
 .header:not(.header-native-controls) .header-left {
-    margin-left: 2px;
-}
-
-.header-title {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    color: #999;
-}
-
-.header-badge {
-    font-size: 9px;
-    font-weight: 500;
-    background-color: #666;
-    color: #ccc;
-    padding: 1px 4px;
-    border-radius: 2px;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
+    margin-left: var(--sp-4);
 }
 
 .header-right {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-8);
     -webkit-app-region: no-drag;
     position: relative;
-    z-index: 10;
+    z-index: var(--z-header);
 }
 
 .header-btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: var(--h-control-md);
+    height: var(--h-control-md);
     background: transparent;
     border: none;
-    border-radius: 4px;
-    color: #aaa;
+    border-radius: var(--radius-sm);
+    color: var(--color-header-muted);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: var(--transition-colors);
     -webkit-app-region: no-drag;
     pointer-events: auto;
 }
 
 .header-btn:hover,
 .header-btn.active {
-    background-color: rgba(255, 255, 255, 0.15);
-    color: white;
+    background-color: var(--color-header-hover);
+    color: var(--color-header-fg);
 }
 
 .header-divider {
     width: 1px;
-    height: 16px;
-    background-color: #444;
-    margin: 0 4px;
+    height: var(--icon-lg);
+    background-color: var(--color-header-divider);
+    margin: 0 var(--sp-4);
 }
 
 .window-control {
-    width: 24px;
-    height: 24px;
+    width: var(--h-control-sm);
+    height: var(--h-control-sm);
 }
 
 .close-btn:hover {
-    background-color: #e53935;
-    color: white;
+    background-color: var(--color-danger-strong);
+    color: var(--color-on-primary);
 }
