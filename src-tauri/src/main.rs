@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod api;
+mod autostart;
 mod credentials;
 mod extraction;
 mod hotkey;
@@ -411,11 +412,21 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn main() {
+    let context = tauri::generate_context!();
+    // The sign-in entry is named like the app identifier, which is how the Electron build named its own,
+    // so enabling it here replaces that entry instead of starting both apps at sign-in.
+    let autostart_name = context.config().identifier.clone();
     tauri::Builder::default()
         .manage(CaptureState::default())
         .manage(Hotkeys::default())
         .manage(models::Models::default())
         .manage(api::ApiJobs::default())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .app_name(autostart_name)
+                .arg(autostart::AUTOSTART_ARG)
+                .build(),
+        )
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -431,6 +442,12 @@ fn main() {
             native::center_traffic_lights(&window, HEADER_HEIGHT, TRAFFIC_LIGHT_INSET);
             create_tray(app.handle())?;
             hotkey::init(app.handle());
+            // The sign-in list follows the saved setting. A start by the system stays in the tray.
+            let enabled = read_store(app.handle(), "settings").get("startWithSystem").and_then(Value::as_bool).unwrap_or(false);
+            let _ = autostart::apply(app.handle(), enabled);
+            if !autostart::started_by_system() {
+                let _ = window.show();
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -450,6 +467,7 @@ fn main() {
             ocr_recognize,
             store_read,
             store_write,
+            autostart::autostart_apply,
             models::models_list,
             models::models_get,
             models::models_add,
@@ -467,6 +485,6 @@ fn main() {
             window_hide,
             window_toggle_size,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running OCR7");
 }

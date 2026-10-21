@@ -77,6 +77,8 @@ const tauriApi: ElectronAPI = {
         get: readSettings,
         set: async (key, value) => {
             const update = validateSettingUpdate(key, value)
+            // The system's sign-in list is changed first, so a refusal leaves the saved setting as it was.
+            if (update.key === 'startWithSystem') await call('autostart_apply', { enabled: update.value })
             const next = { ...await readSettings(), [update.key]: update.value }
             await writeStore('settings', next)
             if (update.key === 'historyLimit') await writeStore('history', await readHistory())

@@ -420,7 +420,7 @@ and replaces the Electron main process with Rust, so the macOS app is about 2 MB
   `native/macos.swift` does screen capture (ScreenCaptureKit), text recognition (Apple Vision) and
   the overlay panels.
   `src/platform/tauriBridge.ts` implements `window.electron` on top of Tauri, so the UI is unchanged.
-- Data is kept apart from the Electron app (identifier `com.ocr7.tauri-spike`).
+- The app identifier is `com.ocr7.app`: data lives in `%APPDATA%\com.ocr7.app` on Windows and credentials in the system store under the same name. It does not read data from the Electron app.
 
 | Area | macOS | Windows |
 | --- | --- | --- |
@@ -429,7 +429,7 @@ and replaces the Electron main process with Rust, so the macOS app is about 2 MB
 | Text recognition | Apple Vision | Tesseract in the UI, as in the Electron build |
 | History | Done | Shared code |
 | API models (saving, credentials, calling) | Written; not yet built or tried on a Mac | Done; credentials in Credential Manager |
-| Translation | Not ported | Not ported |
+| Translation (MyMemory, saved model) | Written; not yet built or tried on a Mac | Done |
 | Start with system, single instance, auto-update | Not ported | Not ported |
 | Importing settings, history, models and keys from the Electron app | Not ported | Not ported |
 | Signing | Ad hoc only | None |

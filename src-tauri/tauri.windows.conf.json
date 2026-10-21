@@ -3,6 +3,7 @@
     "windows": [
       {
         "label": "main",
+        "visible": false,
         "title": "OCR7",
         "url": "index.html",
         "width": 450,

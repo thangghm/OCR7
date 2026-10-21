@@ -416,7 +416,7 @@ phát hành chính thức vẫn là bản Electron.
   `native.rs` (dịch vụ của hệ điều hành; trên Windows chụp màn hình bằng GDI). Trên macOS,
   `native/macos.swift` lo chụp màn hình (ScreenCaptureKit), nhận dạng chữ (Apple Vision) và panel overlay.
   `src/platform/tauriBridge.ts` dựng `window.electron` trên Tauri nên giao diện không phải sửa.
-- Dữ liệu tách riêng với ứng dụng Electron (identifier `com.ocr7.tauri-spike`).
+- Identifier của ứng dụng là `com.ocr7.app`: dữ liệu nằm trong `%APPDATA%\com.ocr7.app` trên Windows và khoá bí mật trong kho của hệ điều hành dưới cùng tên. Ứng dụng không đọc dữ liệu từ bản Electron.
 
 | Hạng mục | macOS | Windows |
 | --- | --- | --- |
@@ -425,7 +425,7 @@ phát hành chính thức vẫn là bản Electron.
 | Nhận dạng chữ | Apple Vision | Tesseract trong giao diện, như bản Electron |
 | Lịch sử | Xong | Dùng chung code |
 | Model API (lưu, khoá bí mật, gọi API) | Đã viết; chưa build, chưa thử trên Mac | Xong; khoá lưu trong Credential Manager |
-| Dịch | Chưa chuyển | Chưa chuyển |
+| Dịch (MyMemory, model đã lưu) | Đã viết; chưa build, chưa thử trên Mac | Xong |
 | Khởi động cùng hệ thống, một instance, tự cập nhật | Chưa chuyển | Chưa chuyển |
 | Nhập settings, lịch sử, model và key từ bản Electron | Chưa chuyển | Chưa chuyển |
 | Ký ứng dụng | Chỉ ad hoc | Chưa có |
