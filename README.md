@@ -424,7 +424,7 @@ below is done.
   `native/macos.swift` does screen capture (ScreenCaptureKit), text recognition (Apple Vision) and
   the overlay panels.
   `src/platform/tauriBridge.ts` implements `window.electron` on top of Tauri, so the UI is unchanged.
-- The app identifier is `com.ocr7.desktop` on both platforms: data lives in `%APPDATA%\com.ocr7.desktop` on Windows and `~/Library/Application Support/com.ocr7.desktop` on macOS, and credentials in the system store under the same name. It does not read data from the Electron app. The start-with-system entry keeps the Electron build's name, `com.ocr7.app`, so on Windows it replaces the Electron entry.
+- The app identifier is `com.ocr7.desktop` on both platforms: data lives in `%APPDATA%\com.ocr7.desktop` on Windows and `~/Library/Application Support/com.ocr7.desktop` on macOS, and credentials in the system store under the same name. It does not read data from the Electron app.
 
 | Area | macOS | Windows |
 | --- | --- | --- |

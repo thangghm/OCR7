@@ -427,7 +427,7 @@ fn main() {
         .manage(api::ApiJobs::default())
         .plugin(
             tauri_plugin_autostart::Builder::new()
-                .app_name(autostart::ENTRY_NAME)
+                .app_name(context.config().identifier.clone())
                 .arg(autostart::AUTOSTART_ARG)
                 .build(),
         )
