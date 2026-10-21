@@ -424,9 +424,9 @@ phát hành chính thức vẫn là bản Electron.
 | Chụp vùng trên mọi màn hình, đè lên app fullscreen | Xong | Chạy được ở scale 100% và 150%, và trên hai màn hình khác scale |
 | Nhận dạng chữ | Apple Vision | Tesseract trong giao diện, như bản Electron |
 | Lịch sử | Xong | Dùng chung code |
-| Model API (lưu, khoá bí mật, gọi API) | Đã viết; chưa build, chưa thử trên Mac | Xong; khoá lưu trong Credential Manager |
-| Dịch (MyMemory, model đã lưu) | Đã viết; chưa build, chưa thử trên Mac | Xong |
-| Khởi động cùng hệ thống, một instance | Đã viết; chưa thử trên Mac | Xong |
+| Model API (lưu, khoá bí mật, gọi API) | Build được; khoá lưu trong Keychain; chưa thử trong app | Xong; khoá lưu trong Credential Manager |
+| Dịch (MyMemory, model đã lưu) | Build được; chưa thử trong app | Xong |
+| Khởi động cùng hệ thống, một instance | Xong; mục đăng nhập là một launch agent | Xong |
 | Tự cập nhật | Chưa chuyển | Chưa chuyển |
 | Nhập settings, lịch sử, model và key từ bản Electron | Chưa chuyển | Chưa chuyển |
 | Ký ứng dụng | Chỉ ad hoc | Chưa có |

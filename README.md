@@ -428,9 +428,9 @@ and replaces the Electron main process with Rust, so the macOS app is about 2 MB
 | Region capture on every display, over fullscreen apps | Done | Works at 100% and 150% scaling and on two displays with different scaling |
 | Text recognition | Apple Vision | Tesseract in the UI, as in the Electron build |
 | History | Done | Shared code |
-| API models (saving, credentials, calling) | Written; not yet built or tried on a Mac | Done; credentials in Credential Manager |
-| Translation (MyMemory, saved model) | Written; not yet built or tried on a Mac | Done |
-| Start with system, single instance | Written; not yet tried on a Mac | Done |
+| API models (saving, credentials, calling) | Builds; credentials are stored in the Keychain; not yet tried in the app | Done; credentials in Credential Manager |
+| Translation (MyMemory, saved model) | Builds; not yet tried in the app | Done |
+| Start with system, single instance | Done; the sign-in entry is a launch agent | Done |
 | Auto-update | Not ported | Not ported |
 | Importing settings, history, models and keys from the Electron app | Not ported | Not ported |
 | Signing | Ad hoc only | None |
