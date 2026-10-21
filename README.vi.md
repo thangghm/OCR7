@@ -405,8 +405,8 @@ imgs/         icon (.ico cho Windows, .icns cho macOS, template menu bar)
 ### Bản build Tauri (thử nghiệm)
 
 Bản build Tauri nằm cạnh bản Electron trên nhánh `tauri-spike`. Nó dùng lại giao diện React và thay
-main process của Electron bằng Rust, nên ứng dụng macOS chỉ khoảng 2 MB thay vì khoảng 120 MB. Bản
-phát hành chính thức vẫn là bản Electron.
+main process của Electron bằng Rust, nên ứng dụng macOS chỉ khoảng 7 MB (DMG 3 MB) thay vì khoảng
+120 MB. Bản phát hành chính thức vẫn là bản Electron (bản cuối là v1.3.0) cho tới khi xong kế hoạch bên dưới.
 
 - Chuẩn bị: [Rust](https://rustup.rs) (stable) và các yêu cầu của Tauri cho từng nền tảng: Xcode
   Command Line Tools trên macOS; Microsoft C++ Build Tools và WebView2 trên Windows.
@@ -427,9 +427,45 @@ phát hành chính thức vẫn là bản Electron.
 | Model API (lưu, khoá bí mật, gọi API) | Build được; khoá lưu trong Keychain; chưa thử trong app | Xong; khoá lưu trong Credential Manager |
 | Dịch (MyMemory, model đã lưu) | Build được; chưa thử trong app | Xong |
 | Khởi động cùng hệ thống, một instance | Xong; mục đăng nhập là một launch agent | Xong |
-| Tự cập nhật | Chưa chuyển | Chưa chuyển |
+| Tự cập nhật | Chưa làm (bản Electron cũng không có) | Chưa làm (bản Electron cũng không có) |
 | Nhập settings, lịch sử, model và key từ bản Electron | Chưa chuyển | Chưa chuyển |
 | Ký ứng dụng | Chỉ ad hoc | Chưa có |
+
+### Kế hoạch: bỏ bản Electron
+
+Phiên bản 2.0.0 chỉ phát hành bản Tauri. Bản Electron dừng ở v1.3.0 rồi được xoá khỏi repo. Bản
+Electron v1.3.0 không có tự cập nhật, nên người dùng tự cài 2.0.0.
+
+**1. Phải xong trước khi phát hành 2.0.0**
+
+- [ ] Windows: build và thử lại ứng dụng sau khi đổi identifier sang `com.ocr7.desktop`.
+- [ ] macOS: thử model API và dịch trong ứng dụng.
+- [ ] Nhập dữ liệu từ bản Electron ở lần chạy đầu: settings, lịch sử và model trong
+  `%APPDATA%\ocr7-app` và `~/Library/Application Support/ocr7-app`. Khoá bí mật ở đó được mã hoá bằng
+  `safeStorage` của Electron; cần quyết định giải mã chúng hay nhập model không kèm khoá và hỏi lại.
+- [ ] Bộ cài Windows: gỡ hoặc thay bản Electron đã cài, để người dùng không có hai mục OCR7 trong Apps.
+- [ ] Ký ứng dụng: Developer ID và notarize trên macOS (thiếu nó thì quyền Screen Recording mất sau mỗi
+  lần cập nhật), và chứng chỉ ký code trên Windows nếu cần tránh cảnh báo SmartScreen.
+- [ ] CI: `Package Windows` và `Package macOS` build bộ cài Tauri; `Checks` build và test bản Tauri trên
+  cả hai nền tảng.
+
+**2. Xoá Electron khỏi repo (sau khi phát hành 2.0.0)**
+
+- [ ] Xoá `electron/`, `vite.config.ts`, `scripts/afterPack.cjs`, `scripts/benchmark-capture.cjs` và các
+  test chỉ dành cho `electron/`.
+- [ ] `package.json`: bỏ `main`, mục `build`, script `electron:dev` và `benchmark:capture`, và các gói
+  Electron (`electron`, `electron-builder`, `electron-store`, `vite-plugin-electron`,
+  `vite-plugin-electron-renderer`, `rcedit`, `wait-on`); cho script `build` chạy `tauri build`.
+- [ ] Đổi `window.electron` trong giao diện sang tên trung lập, giữ `src/platform/tauriBridge.ts` là bản
+  cài đặt duy nhất; giữ `shared/` vì giao diện dùng nó.
+- [ ] Viết lại README này cho Tauri: badge, tổng quan, thư viện, cách cài, đường dẫn dữ liệu
+  (`com.ocr7.desktop`) và hướng dẫn cho developer.
+- [ ] Merge `tauri-spike` vào `main`.
+
+**3. Sau đó**
+
+- [ ] Tự cập nhật bằng plugin updater của Tauri và bản phát hành có ký trên GitHub.
+- [ ] Bản macOS universal nếu cần hỗ trợ Mac Intel.
 
 ### Tích hợp liên tục
 

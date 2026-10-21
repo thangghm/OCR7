@@ -408,8 +408,9 @@ imgs/         icons (Windows .ico, macOS .icns, menu bar templates)
 ### Tauri build (experimental)
 
 A Tauri build lives next to the Electron one on the `tauri-spike` branch. It reuses the React UI
-and replaces the Electron main process with Rust, so the macOS app is about 2 MB instead of about
-120 MB. The Electron build is still the released app.
+and replaces the Electron main process with Rust, so the macOS app is about 7 MB (a 3 MB DMG) instead
+of about 120 MB. The Electron build (last release v1.3.0) is still the released app until the plan
+below is done.
 
 - Setup: [Rust](https://rustup.rs) (stable) and the Tauri prerequisites for your platform: Xcode
   Command Line Tools on macOS; Microsoft C++ Build Tools and WebView2 on Windows.
@@ -431,9 +432,48 @@ and replaces the Electron main process with Rust, so the macOS app is about 2 MB
 | API models (saving, credentials, calling) | Builds; credentials are stored in the Keychain; not yet tried in the app | Done; credentials in Credential Manager |
 | Translation (MyMemory, saved model) | Builds; not yet tried in the app | Done |
 | Start with system, single instance | Done; the sign-in entry is a launch agent | Done |
-| Auto-update | Not ported | Not ported |
+| Auto-update | Not built (the Electron build has none either) | Not built (the Electron build has none either) |
 | Importing settings, history, models and keys from the Electron app | Not ported | Not ported |
 | Signing | Ad hoc only | None |
+
+### Plan: retire the Electron build
+
+Version 2.0.0 ships only the Tauri build. The Electron build stays at v1.3.0 and is then removed from
+the repository. Electron v1.3.0 has no auto-update, so its users install 2.0.0 by hand.
+
+**1. Must be done before 2.0.0 is released**
+
+- [ ] Windows: build and try the app again after the identifier change to `com.ocr7.desktop`.
+- [ ] macOS: try API models and translation in the app.
+- [ ] Import from the Electron app on first start: settings, history and models from
+  `%APPDATA%\ocr7-app` and `~/Library/Application Support/ocr7-app`. Credentials there are encrypted with
+  Electron `safeStorage`; decide whether to decrypt them or to import models without keys and ask for
+  them again.
+- [ ] Windows installer: remove or replace the Electron install so the user does not end up with two
+  OCR7 entries in Apps.
+- [ ] Signing: Developer ID and notarization on macOS (without it the Screen Recording permission is
+  lost after every update), and a code-signing certificate on Windows if SmartScreen warnings matter.
+- [ ] CI: `Package Windows` and `Package macOS` build the Tauri installers; `Checks` builds and tests
+  the Tauri app on both platforms.
+
+**2. Remove Electron from the repository (after 2.0.0 is released)**
+
+- [ ] Delete `electron/`, `vite.config.ts`, `scripts/afterPack.cjs`, `scripts/benchmark-capture.cjs`
+  and the tests that only cover `electron/`.
+- [ ] `package.json`: remove `main`, the `build` section, the `electron:dev` and `benchmark:capture`
+  scripts, and the Electron packages (`electron`, `electron-builder`, `electron-store`,
+  `vite-plugin-electron`, `vite-plugin-electron-renderer`, `rcedit`, `wait-on`); point the `build`
+  script at `tauri build`.
+- [ ] Rename `window.electron` in the UI to a neutral name and keep `src/platform/tauriBridge.ts` as
+  the only implementation; keep `shared/`, which the UI uses.
+- [ ] Rewrite this README for Tauri: badges, overview, libraries, install steps, data paths
+  (`com.ocr7.desktop`) and the developer guide.
+- [ ] Merge `tauri-spike` into `main`.
+
+**3. After that**
+
+- [ ] Auto-update with the Tauri updater plugin and signed releases on GitHub.
+- [ ] A universal macOS build if Intel Macs should be supported.
 
 ### Continuous integration
 
