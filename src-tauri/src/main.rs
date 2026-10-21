@@ -4,7 +4,6 @@
 
 mod hotkey;
 mod native;
-mod toast;
 
 use std::fs;
 use std::path::PathBuf;
@@ -17,16 +16,16 @@ use serde_json::Value;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
+#[cfg(not(target_os = "macos"))]
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
 use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow, Window, WindowEvent,
 };
-use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::ShortcutState;
 
 use hotkey::{HotkeyStatus, Hotkeys};
-use toast::{ToastKind, Toaster};
 
 const STORE_NAMES: [&str; 2] = ["settings", "history"];
 /// Height of the app header (.header in Header.css); the traffic lights sit in its middle.
@@ -36,7 +35,7 @@ const TRAFFIC_LIGHT_INSET: f64 = 13.0;
 
 struct CaptureSession {
     id: String,
-    /// False when the capture started while OCR7 was hidden in the tray.
+    /// False when the capture started while OCR7 was hidden in the tray: cancelling keeps it hidden.
     restore_main_window: bool,
 }
 
@@ -57,12 +56,6 @@ struct CaptureSelection {
     height: f64,
 }
 
-#[derive(Serialize)]
-struct AutoCopyResult {
-    copied: bool,
-    length: usize,
-}
-
 #[derive(Serialize, Deserialize)]
 struct OcrResult {
     text: String,
@@ -75,6 +68,7 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
 
 fn show_main_window(app: &AppHandle) {
     if let Some(window) = main_window(app) {
+        let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
     }
@@ -94,14 +88,10 @@ fn is_main_window_visible(app: &AppHandle) -> bool {
     })
 }
 
-/// The window shows capture problems when it was open; a hidden OCR7 uses a corner notice instead.
-fn report_capture_problem(app: &AppHandle, restore_main_window: bool, message: &str, kind: ToastKind) {
-    if restore_main_window {
-        show_main_window(app);
-        let _ = app.emit_to("main", "capture:error", message);
-    } else {
-        toast::show(app, kind, None);
-    }
+/// Capture problems are always reported in the window.
+fn report_capture_problem(app: &AppHandle, message: &str) {
+    show_main_window(app);
+    let _ = app.emit_to("main", "capture:error", message);
 }
 
 fn start_capture(app: &AppHandle) {
@@ -110,9 +100,7 @@ fn start_capture(app: &AppHandle) {
         native::request_screen_capture();
         report_capture_problem(
             app,
-            restore_main_window,
             "Allow OCR7 in System Settings → Privacy & Security → Screen Recording, then reopen OCR7",
-            ToastKind::Permission,
         );
         return;
     }
@@ -126,10 +114,6 @@ fn start_capture(app: &AppHandle) {
     *state.session.lock().unwrap() = Some(CaptureSession { id: session_id.clone(), restore_main_window });
 
     close_overlays(app);
-    // A hidden OCR7 answers right away: the notice stays through selecting, grabbing and reading.
-    if !restore_main_window {
-        toast::show(app, ToastKind::Selecting, None);
-    }
     if let Some(window) = main_window(app) {
         let _ = window.hide();
     }
@@ -139,12 +123,7 @@ fn start_capture(app: &AppHandle) {
             eprintln!("[Tauri] overlay could not be created: {error}");
             close_overlays(app);
             *state.session.lock().unwrap() = None;
-            report_capture_problem(
-                app,
-                restore_main_window,
-                &format!("Screen capture could not be started ({error})"),
-                ToastKind::CaptureFailed,
-            );
+            report_capture_problem(app, &format!("Screen capture could not be started ({error})"));
             return;
         }
     }
@@ -206,7 +185,6 @@ async fn capture_cancel(app: AppHandle, session_id: String) {
     };
     let Some(session) = session else { return };
     close_overlays(&app);
-    toast::dismiss_pending(&app);
     if session.restore_main_window {
         show_main_window(&app);
     }
@@ -222,37 +200,29 @@ async fn capture_region(app: AppHandle, selection: CaptureSelection) -> Result<(
             _ => None,
         }
     };
-    let Some(session) = session else { return Ok(()) };
-    let started = std::time::Instant::now();
-    // The notice would otherwise sit in the corner of the picture.
-    if !session.restore_main_window {
-        toast::conceal(&app);
+    if session.is_none() {
+        return Ok(());
     }
+    let started = std::time::Instant::now();
     close_overlays(&app);
     // Gives the window server time to remove the overlays before the screen is read.
     std::thread::sleep(Duration::from_millis(150));
 
     let display_id: u32 = selection.display_id.parse().map_err(|_| "display id is invalid".to_string())?;
+    let capture_app = app.clone();
     let png = tauri::async_runtime::spawn_blocking(move || {
-        native::capture_region(display_id, selection.x, selection.y, selection.width, selection.height)
+        native::capture_region(&capture_app, display_id, selection.x, selection.y, selection.width, selection.height)
     })
     .await
     .ok()
     .flatten();
     let Some(png) = png else {
-        report_capture_problem(&app, session.restore_main_window, "Screen capture failed", ToastKind::CaptureFailed);
+        report_capture_problem(&app, "Screen capture failed");
         return Ok(());
     };
 
-    // The window comes back if it was open, and also while automatic copy is off: a hidden OCR7
-    // would otherwise recognize the text where nobody can see it.
-    let auto_copy = read_store(&app, "settings").get("autoCopy").and_then(Value::as_bool).unwrap_or(false);
-    if session.restore_main_window || !auto_copy {
-        show_main_window(&app);
-        toast::dismiss_pending(&app);
-    } else if !is_main_window_visible(&app) {
-        toast::show(&app, ToastKind::Working, None);
-    }
+    // The window always comes back, whether OCR7 was hidden or open, so the text can be read and edited.
+    show_main_window(&app);
     let data_url = format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(&png));
     let _ = app.emit_to("main", "capture:complete", data_url);
     println!("[Tauri] capture finished in {} ms ({} bytes)", started.elapsed().as_millis(), png.len());
@@ -341,37 +311,6 @@ fn store_write(app: AppHandle, name: String, value: Value) -> Result<(), String>
     write_store(&app, &name, &value)
 }
 
-/// Copies recognized text; while OCR7 is hidden the corner notice is the only sign that it worked.
-#[tauri::command]
-async fn clipboard_auto_copy(app: AppHandle, text: String) -> Result<AutoCopyResult, String> {
-    let hidden = !is_main_window_visible(&app);
-    if text.trim().is_empty() {
-        if hidden {
-            toast::show(&app, ToastKind::Empty, None);
-        }
-        return Ok(AutoCopyResult { copied: false, length: 0 });
-    }
-    app.clipboard().write_text(text.clone()).map_err(|error| error.to_string())?;
-    // The UI counts UTF-16 units, like JavaScript string lengths.
-    let length = text.encode_utf16().count();
-    if hidden {
-        toast::show(&app, ToastKind::Copied, Some(length));
-    }
-    Ok(AutoCopyResult { copied: true, length })
-}
-
-#[tauri::command]
-async fn notify_progress(app: AppHandle, percent: f64) {
-    toast::progress(&app, percent.clamp(0.0, 100.0).round() as u8);
-}
-
-#[tauri::command]
-async fn notify_ocr_failed(app: AppHandle) {
-    if !is_main_window_visible(&app) {
-        toast::show(&app, ToastKind::OcrFailed, None);
-    }
-}
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct PlatformInfo {
@@ -437,7 +376,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let icon = Image::from_bytes(include_bytes!("../../imgs/trayTemplate@2x.png"))?;
     #[cfg(not(target_os = "macos"))]
     let icon = Image::from_bytes(include_bytes!("../../imgs/icon.ico"))?;
-    TrayIconBuilder::with_id("main")
+    let builder = TrayIconBuilder::with_id("main")
         .icon(icon)
         .icon_as_template(cfg!(target_os = "macos"))
         .tooltip("OCR7")
@@ -446,8 +385,23 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             "show" => show_main_window(app),
             "quit" => app.exit(0),
             _ => {}
-        })
-        .build(app)?;
+        });
+    // As in the Electron build: on Windows a click shows or hides the window and the menu opens with
+    // the right button. On macOS a click on a menu bar item always opens its menu.
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.show_menu_on_left_click(false).on_tray_icon_event(|tray, event| {
+        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+            let app = tray.app_handle();
+            if is_main_window_visible(app) {
+                if let Some(window) = main_window(app) {
+                    let _ = window.hide();
+                }
+            } else {
+                show_main_window(app);
+            }
+        }
+    });
+    builder.build(app)?;
     Ok(())
 }
 
@@ -455,8 +409,6 @@ fn main() {
     tauri::Builder::default()
         .manage(CaptureState::default())
         .manage(Hotkeys::default())
-        .manage(Toaster::default())
-        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -491,9 +443,6 @@ fn main() {
             ocr_recognize,
             store_read,
             store_write,
-            clipboard_auto_copy,
-            notify_progress,
-            notify_ocr_failed,
             hotkey_status,
             hotkey_set,
             hotkey_set_suspended,

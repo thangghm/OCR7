@@ -15,7 +15,6 @@ test('a store written by an older version keeps its values and gains the new def
     }
     assert.deepEqual(normalizeSettings(legacy), {
         ...legacy,
-        autoCopy: false,
         autoCleanup: false,
         historyEnabled: false,
         historyLimit: 10,
@@ -24,11 +23,15 @@ test('a store written by an older version keeps its values and gains the new def
     })
 })
 
+test('the removed automatic copy setting is dropped from stored data and rejected as an update', () => {
+    assert.equal('autoCopy' in normalizeSettings({ autoCopy: true }), false)
+    assert.throws(() => validateSettingUpdate('autoCopy', true), ContractValidationError)
+})
+
 test('malformed stored settings fall back per key without discarding valid ones', () => {
     const result = normalizeSettings({
         ocrQuality: 'ultra',
         closeAfterCopy: 'yes',
-        autoCopy: true,
         translateTargetLanguage: 'zz-not-a-language',
         translateModelId: 'not-a-model-id',
         ocrLanguages: ['eng', 'eng'],
@@ -39,7 +42,6 @@ test('malformed stored settings fall back per key without discarding valid ones'
     assert.equal(result.captureHotkey, DEFAULT_SETTINGS.captureHotkey)
     assert.equal(result.ocrQuality, DEFAULT_SETTINGS.ocrQuality)
     assert.equal(result.closeAfterCopy, false)
-    assert.equal(result.autoCopy, true)
     assert.equal(result.translateTargetLanguage, DEFAULT_SETTINGS.translateTargetLanguage)
     assert.equal(result.translateModelId, '')
     assert.deepEqual(result.ocrLanguages, ['eng'])
@@ -58,7 +60,7 @@ test('OCR language lists are limited to three unique supported languages', () =>
 
 test('new settings are validated before they reach the store', () => {
     assert.deepEqual(validateSettingUpdate('ocrLanguages', ['vie', 'eng']), { key: 'ocrLanguages', value: ['vie', 'eng'] })
-    for (const key of ['autoCopy', 'autoCleanup', 'historyEnabled']) {
+    for (const key of ['autoCleanup', 'historyEnabled']) {
         assert.deepEqual(validateSettingUpdate(key, true), { key, value: true })
         assert.throws(() => validateSettingUpdate(key, 'true'), ContractValidationError)
     }

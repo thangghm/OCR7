@@ -91,15 +91,13 @@ const tauriApi: ElectronAPI = {
         getStatus: () => invoke('hotkey_status'),
         set: async accelerator => {
             // The same rules as the Electron build; an empty value turns the shortcut off.
-            const checked = accelerator === '' ? { ok: true as const, accelerator: '' } : checkHotkey(accelerator, 'darwin')
+            const checked = accelerator === ''
+                ? { ok: true as const, accelerator: '' }
+                : checkHotkey(accelerator, window.electron.platform)
             if (!checked.ok) throw new Error(checked.reason)
             return invoke<HotkeyStatus>('hotkey_set', { accelerator: checked.accelerator })
         },
         setSuspended: suspended => void invoke('hotkey_set_suspended', { suspended }),
-    },
-
-    clipboard: {
-        autoCopy: text => invoke('clipboard_auto_copy', { text }),
     },
 
     history: {
@@ -123,12 +121,12 @@ const tauriApi: ElectronAPI = {
         clear: () => writeStore('history', []),
     },
 
-    notify: {
-        ocrFailed: () => void invoke('notify_ocr_failed'),
-        progress: percent => void invoke('notify_progress', { percent }),
+    // Hides the window only when the "close after copy" setting is on, as in the Electron build.
+    closeAfterCopy: () => {
+        void readSettings()
+            .then(settings => (settings.closeAfterCopy ? invoke('window_hide') : undefined))
+            .catch(() => undefined)
     },
-
-    closeAfterCopy: () => void invoke('window_hide'),
 
     // Apple Vision on macOS; removed on platforms without a native OCR, so Tesseract is used.
     ocr: {

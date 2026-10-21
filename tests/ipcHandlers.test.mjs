@@ -27,7 +27,7 @@ const event = (id, frameId = 1) => ({
 
 function setup() {
     const ipcMain = new FakeIpcMain()
-    const calls = { history: [], historyDeleted: [], historyCleared: 0, historyTrimmed: 0, historyEnabled: true, copied: [], failureNotices: 0, progress: [], hotkeySet: [], suspended: [], settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0, translate: 0, cancelled: [], translateModel: null }
+    const calls = { history: [], historyDeleted: [], historyCleared: 0, historyTrimmed: 0, historyEnabled: true, hotkeySet: [], suspended: [], settingWrites: 0, api: 0, apiTest: 0, draft: 0, capture: 0, translate: 0, cancelled: [], translateModel: null }
     const mainWindow = { webContents: webContents(10) }
     const overlay = { webContents: webContents(20) }
     const options = {
@@ -48,12 +48,6 @@ function setup() {
                 return { ocrQuality: 'fast', closeAfterCopy: false, startWithSystem: false }
             },
         },
-        autoCopy: text => {
-            calls.copied.push(text)
-            return { copied: text.trim() !== '', length: text.length }
-        },
-        notifyOcrFailed: () => { calls.failureNotices++ },
-        notifyProgress: percent => { calls.progress.push(percent) },
         history: {
             list: () => [],
             add: text => { calls.history.push(text); return true },
@@ -246,36 +240,6 @@ test('hotkey channels validate input, check the sender, and only save accepted s
     dispose()
 })
 
-test('auto-copy and failure notices accept only the main window and bounded text', async () => {
-    const { ipcMain, calls, dispose } = setup()
-    const bad = await ipcMain.handlers.get('clipboard:autoCopy')(event(10), { text: 'not a string' })
-    assert.equal(bad.ok, false)
-    assert.equal(bad.error.code, 'INVALID_REQUEST')
-    const tooLong = await ipcMain.handlers.get('clipboard:autoCopy')(event(10), 'x'.repeat(2_000_001))
-    assert.equal(tooLong.ok, false)
-    const foreign = await ipcMain.handlers.get('clipboard:autoCopy')(event(20), 'hello')
-    assert.equal(foreign.error.code, 'FORBIDDEN')
-    assert.equal(calls.copied.length, 0)
-
-    assert.deepEqual(await ipcMain.handlers.get('clipboard:autoCopy')(event(10), 'hello'), {
-        ok: true,
-        value: { copied: true, length: 5 },
-    })
-    assert.deepEqual(calls.copied, ['hello'])
-
-    ipcMain.listeners.get('notify:ocrFailed')(event(20))
-    assert.equal(calls.failureNotices, 0)
-    ipcMain.listeners.get('notify:ocrFailed')(event(10))
-    assert.equal(calls.failureNotices, 1)
-
-    ipcMain.listeners.get('notify:progress')(event(20), 40)
-    ipcMain.listeners.get('notify:progress')(event(10), 40.4)
-    ipcMain.listeners.get('notify:progress')(event(10), 250)
-    ipcMain.listeners.get('notify:progress')(event(10), 'x')
-    assert.deepEqual(calls.progress, [40, 100])
-    dispose()
-})
-
 test('history channels validate input, check the sender, and honour the history setting', async () => {
     const { ipcMain, calls, dispose } = setup()
     const add = ipcMain.handlers.get('history:add')
@@ -305,7 +269,7 @@ test('history channels validate input, check the sender, and honour the history 
     assert.equal((await ipcMain.handlers.get('settings:set')(event(10), 'historyLimit', 5)).ok, true)
     assert.equal(calls.historyTrimmed, 1)
     assert.equal((await ipcMain.handlers.get('settings:set')(event(10), 'historyLimit', 51)).ok, false)
-    assert.equal((await ipcMain.handlers.get('settings:set')(event(10), 'autoCopy', true)).ok, true)
+    assert.equal((await ipcMain.handlers.get('settings:set')(event(10), 'autoCleanup', true)).ok, true)
     assert.equal(calls.historyTrimmed, 1)
     dispose()
 })

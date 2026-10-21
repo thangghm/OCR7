@@ -221,38 +221,6 @@ public func ocr7PrepareOverlay(_ windowPointer: UnsafeMutableRawPointer, _ displ
     window.orderFrontRegardless()
 }
 
-/// A notice panel: never key, never main, and transparent to the mouse.
-private final class ToastPanel: NSPanel {
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-}
-
-/// Turns a webview window into the corner notice, placed in the top-right corner of the work area
-/// of the display the pointer is on, above other apps' fullscreen windows. Main thread only.
-@_cdecl("ocr7_prepare_toast")
-public func ocr7PrepareToast(_ windowPointer: UnsafeMutableRawPointer, _ width: Double, _ height: Double, _ margin: Double) {
-    let window = Unmanaged<NSWindow>.fromOpaque(windowPointer).takeUnretainedValue()
-    object_setClass(window, ToastPanel.self)
-    window.styleMask.insert(.nonactivatingPanel)
-    window.level = .screenSaver
-    window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-    window.ignoresMouseEvents = true
-    window.hasShadow = false
-    let pointer = NSEvent.mouseLocation
-    if let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) ?? NSScreen.main {
-        // The visible frame leaves out the menu bar and the Dock.
-        let area = screen.visibleFrame
-        window.setFrame(NSRect(x: area.maxX - width - margin, y: area.maxY - height - margin, width: width, height: height), display: true)
-    }
-    window.orderFrontRegardless()
-}
-
-/// Brings back a notice that was hidden while the screen was read. Main thread only.
-@_cdecl("ocr7_show_toast")
-public func ocr7ShowToast(_ windowPointer: UnsafeMutableRawPointer) {
-    Unmanaged<NSWindow>.fromOpaque(windowPointer).takeUnretainedValue().orderFrontRegardless()
-}
-
 /// Places the traffic-light buttons in the vertical middle of a custom header of `headerHeight`
 /// points, `leftInset` points from the left edge.
 private func layoutTrafficLights(_ window: NSWindow, _ headerHeight: CGFloat, _ leftInset: CGFloat) {

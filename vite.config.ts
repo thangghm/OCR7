@@ -63,8 +63,7 @@ export default defineConfig({
         rollupOptions: {
             input: {
                 main: 'index.html',
-                overlay: 'overlay.html',
-                toast: 'toast.html'
+                overlay: 'overlay.html'
             }
         }
     }

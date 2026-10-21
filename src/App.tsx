@@ -98,11 +98,6 @@ function App() {
             .catch(() => console.warn('[App] Could not save the OCR languages'))
     }
 
-    // A hidden OCR7 mirrors the progress in its corner notice; the main process ignores it otherwise.
-    useEffect(() => {
-        if (isProcessing) window.electron?.notify?.progress(progress)
-    }, [isProcessing, progress])
-
     useEffect(() => {
         modelRef.current = model
     }, [model])
@@ -145,8 +140,7 @@ function App() {
         console.log('[App] processImageWithOCR: Job started', { jobId: job.id, engine })
         let recognizedText = ''
 
-        // Cleanup and copying follow the settings. Copying goes through the main process so it also works
-        // while the window is hidden in the tray.
+        // Cleanup and history follow the settings.
         const deliverResult = async (text: string) => {
             try {
                 const settings = await window.electron.settings.get()
@@ -164,7 +158,6 @@ function App() {
                         setCleanupUndo(text)
                     }
                 }
-                if (settings.autoCopy) await window.electron.clipboard.autoCopy(finalText)
                 if (settings.historyEnabled && finalText.trim()) await window.electron.history.add(finalText)
             } catch {
                 console.warn('[App] processImageWithOCR: Delivering the result failed')
@@ -233,7 +226,6 @@ function App() {
                 setTextState(beginOCRResult())
             } else {
                 setTextState(failOCRResult(message))
-                window.electron?.notify?.ocrFailed()
             }
             setIsProcessing(false)
             setProgress(0)

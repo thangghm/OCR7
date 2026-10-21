@@ -11,7 +11,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
     translateTargetLanguage: 'vi',
     translateEngine: 'mymemory',
     translateModelId: '',
-    autoCopy: false,
     autoCleanup: false,
     historyEnabled: false,
     historyLimit: DEFAULT_HISTORY_LIMIT,
@@ -50,7 +49,6 @@ export function normalizeSettings(raw: unknown): AppSettings {
             typeof stored.translateModelId === 'string' && /^(model_[A-Za-z0-9_-]{1,100})?$/.test(stored.translateModelId)
                 ? stored.translateModelId
                 : defaults.translateModelId,
-        autoCopy: bool(stored.autoCopy, defaults.autoCopy),
         autoCleanup: bool(stored.autoCleanup, defaults.autoCleanup),
         historyEnabled: bool(stored.historyEnabled, defaults.historyEnabled),
         historyLimit: isHistoryLimit(stored.historyLimit) ? stored.historyLimit : defaults.historyLimit,

@@ -57,7 +57,6 @@ Mistral, DeepSeek and others) with your own API key.
 | 🔐 | Protected secrets | Credentials are encrypted with Electron `safeStorage` |
 | ⛔ | Cancellation | Long-running jobs reject stale results |
 | ⌨️ | Capture shortcut | Select a region from anywhere with `Ctrl+Alt+Shift+C` (`Cmd+Option+Shift+C` on macOS); change it in Settings |
-| 📋 | Automatic copy | Copies the result as soon as it is ready; a small notice appears in the corner while OCR7 is hidden |
 | 🧹 | Text cleanup | Joins lines broken by the source layout and fixes spacing, with undo |
 | 🗣️ | Several languages | Up to three OCR languages at once, shown as short tags such as `Vi-En-Kr` |
 | 🕘 | History | Optional: the last 10 results (up to 50, set in Settings) as plain text, to copy again or delete |
@@ -227,10 +226,9 @@ The **History** button in the header lists the saved results: click one to show 
 ### Capture shortcut and hidden mode
 
 The capture shortcut selects a region from any application. The default is `Ctrl+Alt+Shift+C`
-(`Cmd+Option+Shift+C` on macOS). When OCR7 is hidden in the tray, the capture runs without opening the
-window. A small notice appears in the corner as soon as the capture starts, shows a progress bar while
-the text is read, and, with **Copy text automatically** on, confirms that the text was copied (it shows
-only a character count, never the text).
+(`Cmd+Option+Shift+C` on macOS). Once the region is selected, the window always opens, whether OCR7
+was hidden in the tray or already open, so the text can be read and edited. Cancelling the selection
+with `Esc` keeps a hidden OCR7 hidden.
 
 To change the shortcut, open **Settings**, click the shortcut and press the new combination. It needs
 at least two modifier keys, and OCR7 saves it only after the operating system accepts it. If another
@@ -371,7 +369,6 @@ imgs/         icons (Windows .ico, macOS .icns, menu bar templates)
 | Add an IPC channel | `electron/ipc/registerAppIpc.ts`, `electron/preload.ts` |
 | Change the settings UI | `src/components/SettingsModal.tsx` |
 | Change the capture shortcut | `shared/hotkey.ts`, `electron/services/HotkeyManager.ts` |
-| Change the corner notice | `shared/toast.ts`, `electron/toast.ts`, `toast.html` |
 | Change text cleanup | `shared/textCleanup.ts` |
 | Change the history | `shared/history.ts`, `electron/services/HistoryRepository.ts` |
 
@@ -418,18 +415,19 @@ and replaces the Electron main process with Rust, so the macOS app is about 2 MB
   Command Line Tools on macOS; Microsoft C++ Build Tools and WebView2 on Windows.
 - Commands: `npm run tauri:dev` (development), `npm run tauri:build` (app and installer in
   `src-tauri/target/release/bundle/`). The UI is built with `vite.tauri.config.ts` into `dist-tauri/`.
-- Layout: `src-tauri/src/main.rs` (windows, capture flow, commands), `hotkey.rs`, `toast.rs`,
-  `native.rs` (operating-system services). On macOS `native/macos.swift` does screen capture
-  (ScreenCaptureKit), text recognition (Apple Vision), the overlay panels and the corner notice.
+- Layout: `src-tauri/src/main.rs` (windows, capture flow, commands), `hotkey.rs`,
+  `native.rs` (operating-system services; Windows screen capture uses GDI). On macOS
+  `native/macos.swift` does screen capture (ScreenCaptureKit), text recognition (Apple Vision) and
+  the overlay panels.
   `src/platform/tauriBridge.ts` implements `window.electron` on top of Tauri, so the UI is unchanged.
 - Data is kept apart from the Electron app (identifier `com.ocr7.tauri-spike`).
 
 | Area | macOS | Windows |
 | --- | --- | --- |
-| Tray, capture shortcut, shortcut changes | Done | Written; not yet built or tested |
-| Region capture on every display, over fullscreen apps | Done | Not implemented (reports a capture failure) |
+| Tray, capture shortcut, shortcut changes | Done | Builds and runs; tray, hide and shortcut tried on one machine |
+| Region capture on every display, over fullscreen apps | Done | Works on a single display; scaling and several displays not yet tested |
 | Text recognition | Apple Vision | Tesseract in the UI, as in the Electron build |
-| Corner notice while hidden, auto-copy, history | Done | Notice placement not implemented |
+| History | Done | Shared code |
 | API models, translation | Not ported | Not ported |
 | Start with system, single instance, auto-update | Not ported | Not ported |
 | Importing settings, history, models and keys from the Electron app | Not ported | Not ported |

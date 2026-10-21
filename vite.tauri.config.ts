@@ -19,15 +19,18 @@ export default defineConfig({
     clearScreen: false,
     server: {
         port: 5174,
-        strictPort: true
+        strictPort: true,
+        // Cargo locks files under src-tauri/target while compiling; watching them crashes Vite with EBUSY on Windows.
+        watch: {
+            ignored: ['**/src-tauri/**']
+        }
     },
     build: {
         outDir: 'dist-tauri',
         rollupOptions: {
             input: {
                 main: 'index.html',
-                overlay: 'overlay.html',
-                toast: 'toast.html'
+                overlay: 'overlay.html'
             }
         }
     }

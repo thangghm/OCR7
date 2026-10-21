@@ -48,9 +48,7 @@ export interface AppSettings {
     translateEngine: TranslateEngine
     /** Saved API model used when `translateEngine` is `model`; empty when unset. */
     translateModelId: string
-    /** Copy the recognized text to the clipboard as soon as OCR finishes. */
-    autoCopy: boolean
-    /** Run the text cleanup before auto-copy (and when the cleanup button is used). */
+    /** Clean the recognized text up as soon as OCR finishes (the cleanup button does the same by hand). */
     autoCleanup: boolean
     /** Keep the most recent recognized texts (text only, never images). */
     historyEnabled: boolean
@@ -67,12 +65,6 @@ export interface HistoryEntry {
     id: string
     text: string
     createdAt: number
-}
-
-export interface AutoCopyResult {
-    /** False when the text was blank, so the clipboard was left alone. */
-    copied: boolean
-    length: number
 }
 
 export interface HotkeyStatus {
@@ -304,22 +296,12 @@ export interface ElectronAPI {
         /** Pauses the global shortcut while a new combination is recorded. */
         setSuspended: (suspended: boolean) => void
     }
-    clipboard: {
-        /** Copies recognized text from the main process, which works while the window is hidden. */
-        autoCopy: (text: string) => Promise<AutoCopyResult>
-    }
     history: {
         list: () => Promise<HistoryEntry[]>
         /** Stores a result when the history setting is on; resolves to whether it was stored. */
         add: (text: string) => Promise<boolean>
         delete: (id: string) => Promise<HistoryEntry[]>
         clear: () => Promise<void>
-    }
-    notify: {
-        /** Lets a hidden OCR7 tell the user that recognition failed. */
-        ocrFailed: () => void
-        /** Moves the progress bar of the corner notice while OCR7 runs hidden (0-100). */
-        progress: (percent: number) => void
     }
     closeAfterCopy: () => void
     /** Present in builds that read text with the operating system's OCR instead of Tesseract. */

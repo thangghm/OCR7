@@ -57,7 +57,6 @@ Claude, Mistral, DeepSeek và các dịch vụ khác) bằng API key của bạn
 | 🔐 | Bảo vệ secret | Credential được mã hoá bằng Electron `safeStorage` |
 | ⛔ | Huỷ tác vụ | Tác vụ dài loại bỏ kết quả cũ sau khi huỷ |
 | ⌨️ | Phím tắt chụp | Chọn vùng từ bất kỳ đâu bằng `Ctrl+Alt+Shift+C` (`Cmd+Option+Shift+C` trên macOS); đổi trong Settings |
-| 📋 | Tự động copy | Copy kết quả ngay khi xong; có thông báo nhỏ ở góc màn hình khi OCR7 đang ẩn |
 | 🧹 | Dọn văn bản | Nối các dòng bị ngắt theo bố cục nguồn và sửa khoảng trắng, có hoàn tác |
 | 🗣️ | Nhiều ngôn ngữ | Tối đa ba ngôn ngữ OCR cùng lúc, hiển thị dạng viết tắt như `Vi-En-Kr` |
 | 🕘 | Lịch sử | Tuỳ chọn: 10 kết quả gần nhất (tối đa 50, chỉnh trong Settings) dạng văn bản, để copy lại hoặc xoá |
@@ -226,9 +225,8 @@ Nút **History** ở header liệt kê các kết quả đã lưu: bấm vào m�
 ### Phím tắt chụp và chế độ chạy ẩn
 
 Phím tắt chụp cho phép chọn vùng từ bất kỳ ứng dụng nào. Mặc định là `Ctrl+Alt+Shift+C`
-(`Cmd+Option+Shift+C` trên macOS). Khi OCR7 đang ẩn trong tray, việc chụp chạy mà không mở cửa sổ;
-một thông báo nhỏ ở góc màn hình hiện ngay khi bắt đầu chụp, có thanh tiến trình khi đọc chữ và, nếu bật
-**Copy text automatically**, xác nhận đã copy (chỉ hiện số ký tự, không bao giờ hiện nội dung).
+(`Cmd+Option+Shift+C` trên macOS). Chọn vùng xong thì cửa sổ luôn mở, dù OCR7 đang ẩn trong tray hay
+đang mở, để bạn xem và chỉnh sửa chữ. Huỷ chọn vùng bằng `Esc` thì OCR7 đang ẩn vẫn giữ nguyên trạng thái ẩn.
 
 Để đổi phím, mở **Settings**, bấm vào phím tắt rồi nhấn tổ hợp mới. Cần ít nhất hai phím bổ trợ, và
 OCR7 chỉ lưu sau khi hệ điều hành chấp nhận. Nếu ứng dụng khác đã dùng tổ hợp đó, phím cũ vẫn giữ
@@ -368,7 +366,6 @@ imgs/         icon (.ico cho Windows, .icns cho macOS, template menu bar)
 | Thêm kênh IPC | `electron/ipc/registerAppIpc.ts`, `electron/preload.ts` |
 | Chỉnh giao diện cài đặt | `src/components/SettingsModal.tsx` |
 | Đổi phím tắt chụp | `shared/hotkey.ts`, `electron/services/HotkeyManager.ts` |
-| Đổi thông báo ở góc | `shared/toast.ts`, `electron/toast.ts`, `toast.html` |
 | Đổi cách dọn văn bản | `shared/textCleanup.ts` |
 | Đổi lịch sử | `shared/history.ts`, `electron/services/HistoryRepository.ts` |
 
@@ -415,18 +412,18 @@ phát hành chính thức vẫn là bản Electron.
   Command Line Tools trên macOS; Microsoft C++ Build Tools và WebView2 trên Windows.
 - Lệnh: `npm run tauri:dev` (phát triển), `npm run tauri:build` (ứng dụng và bộ cài trong
   `src-tauri/target/release/bundle/`). Giao diện được build bằng `vite.tauri.config.ts` vào `dist-tauri/`.
-- Cấu trúc: `src-tauri/src/main.rs` (cửa sổ, luồng chụp, các command), `hotkey.rs`, `toast.rs`,
-  `native.rs` (dịch vụ của hệ điều hành). Trên macOS, `native/macos.swift` lo chụp màn hình
-  (ScreenCaptureKit), nhận dạng chữ (Apple Vision), panel overlay và thông báo góc màn hình.
+- Cấu trúc: `src-tauri/src/main.rs` (cửa sổ, luồng chụp, các command), `hotkey.rs`,
+  `native.rs` (dịch vụ của hệ điều hành; trên Windows chụp màn hình bằng GDI). Trên macOS,
+  `native/macos.swift` lo chụp màn hình (ScreenCaptureKit), nhận dạng chữ (Apple Vision) và panel overlay.
   `src/platform/tauriBridge.ts` dựng `window.electron` trên Tauri nên giao diện không phải sửa.
 - Dữ liệu tách riêng với ứng dụng Electron (identifier `com.ocr7.tauri-spike`).
 
 | Hạng mục | macOS | Windows |
 | --- | --- | --- |
-| Tray, phím tắt chụp, đổi phím tắt | Xong | Đã viết; chưa build, chưa thử |
-| Chụp vùng trên mọi màn hình, đè lên app fullscreen | Xong | Chưa làm (báo chụp lỗi) |
+| Tray, phím tắt chụp, đổi phím tắt | Xong | Build và chạy được; tray, ẩn hiện và phím tắt đã thử trên một máy |
+| Chụp vùng trên mọi màn hình, đè lên app fullscreen | Xong | Chạy được trên một màn hình; scale và nhiều màn hình chưa thử |
 | Nhận dạng chữ | Apple Vision | Tesseract trong giao diện, như bản Electron |
-| Thông báo góc khi chạy ẩn, tự copy, lịch sử | Xong | Chưa đặt vị trí thông báo |
+| Lịch sử | Xong | Dùng chung code |
 | Model API, dịch | Chưa chuyển | Chưa chuyển |
 | Khởi động cùng hệ thống, một instance, tự cập nhật | Chưa chuyển | Chưa chuyển |
 | Nhập settings, lịch sử, model và key từ bản Electron | Chưa chuyển | Chưa chuyển |

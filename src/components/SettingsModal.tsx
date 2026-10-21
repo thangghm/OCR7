@@ -38,7 +38,7 @@ import { HotkeyField } from './HotkeyField'
 import { builtInOcrName } from '../features/models/modelSelection'
 import './SettingsModal.css'
 
-type GeneralToggleKey = 'closeAfterCopy' | 'startWithSystem' | 'autoCopy' | 'autoCleanup' | 'historyEnabled'
+type GeneralToggleKey = 'closeAfterCopy' | 'startWithSystem' | 'autoCleanup' | 'historyEnabled'
 
 interface SettingsModalProps {
     isOpen: boolean
@@ -243,7 +243,6 @@ export function SettingsModal({
     const [toggles, setToggles] = useState<Record<GeneralToggleKey, boolean>>({
         closeAfterCopy: false,
         startWithSystem: false,
-        autoCopy: false,
         autoCleanup: false,
         historyEnabled: false,
     })
@@ -297,7 +296,6 @@ export function SettingsModal({
                 setToggles({
                     closeAfterCopy: settings.closeAfterCopy,
                     startWithSystem: settings.startWithSystem,
-                    autoCopy: settings.autoCopy,
                     autoCleanup: settings.autoCleanup,
                     historyEnabled: settings.historyEnabled,
                 })
@@ -875,13 +873,6 @@ export function SettingsModal({
                     <div className="section-header">
                         <span className="label">After recognition</span>
                     </div>
-                    <ToggleRow
-                        label="Copy text automatically"
-                        hint="Copies when ready; a small notice shows if OCR7 is hidden"
-                        checked={toggles.autoCopy}
-                        disabled={isLoadingSettings}
-                        onChange={(checked) => handleToggleSetting('autoCopy', checked)}
-                    />
                     <ToggleRow
                         label="Clean up text automatically"
                         hint="Join broken lines and fix spacing"

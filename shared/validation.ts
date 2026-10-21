@@ -27,7 +27,6 @@ const SETTING_KEYS = new Set<AppSettingKey>([
     'translateTargetLanguage',
     'translateEngine',
     'translateModelId',
-    'autoCopy',
     'autoCleanup',
     'historyEnabled',
     'historyLimit',
@@ -348,22 +347,6 @@ export function validateJobId(value: unknown): string {
 export function validateImageData(value: unknown): string {
     if (typeof value !== 'string' || !/^data:image\/[A-Za-z0-9.+-]+;base64,/.test(value)) {
         throw new ContractValidationError('Image data must be a base64 image data URL')
-    }
-    return value
-}
-
-/** Text the renderer asks the main process to copy; large enough for any OCR result, small enough to bound memory. */
-export const MAX_CLIPBOARD_TEXT_LENGTH = 2_000_000
-
-export function validateProgressPercent(value: unknown): number {
-    if (typeof value !== 'number' || !Number.isFinite(value)) throw new ContractValidationError('Progress must be a number')
-    return Math.max(0, Math.min(100, Math.round(value)))
-}
-
-export function validateClipboardText(value: unknown): string {
-    if (typeof value !== 'string') throw new ContractValidationError('Clipboard text must be text')
-    if (value.length > MAX_CLIPBOARD_TEXT_LENGTH) {
-        throw new ContractValidationError(`Clipboard text exceeds ${MAX_CLIPBOARD_TEXT_LENGTH} characters`)
     }
     return value
 }
