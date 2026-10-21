@@ -2,9 +2,9 @@ name: Checks
 
 on:
   push:
-    branches: [main, tauri-spike]
+    branches: [main]
   pull_request:
-    branches: [main, tauri-spike]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
