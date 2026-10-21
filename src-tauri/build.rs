@@ -4,6 +4,8 @@ fn main() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         build_macos_native();
     }
+    // The Windows icon is embedded in the executable; rebuild it when the icon file changes.
+    println!("cargo:rerun-if-changed=../imgs/icon.ico");
     tauri_build::build();
 }
 
