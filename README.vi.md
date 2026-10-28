@@ -102,7 +102,9 @@ phản hồi 10 MB và 60 giây.
 ## Phát triển
 
 OCR7 là ứng dụng [Tauri](https://tauri.app). Giao diện viết bằng React và TypeScript; lõi viết bằng
-Rust, với Swift cho phần chụp màn hình và Apple Vision trên macOS. Giao diện chỉ giao tiếp với lõi qua
+Rust, với Swift cho phần chụp màn hình và Apple Vision trên macOS. Trên Windows, phần chọn vùng được vẽ
+bằng cửa sổ layered gốc (`src-tauri/src/overlay_win.rs`) thay vì web view, vì web view trong suốt làm đen
+video do GPU render phía sau. Giao diện chỉ giao tiếp với lõi qua
 `src/platform/tauriBridge.ts`; lõi kiểm tra lại mọi yêu cầu và không để API key tới giao diện.
 
 Yêu cầu: Node.js 24 (xem `.nvmrc`), Rust stable và

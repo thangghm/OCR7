@@ -9,6 +9,8 @@ mod extraction;
 mod hotkey;
 mod models;
 mod native;
+#[cfg(windows)]
+mod overlay_win;
 mod store_check;
 #[cfg(test)]
 mod store_check_tests;
@@ -123,8 +125,17 @@ fn start_capture(app: &AppHandle) {
     *state.session.lock().unwrap() = Some(CaptureSession { id: session_id.clone(), restore_main_window });
 
     close_overlays(app);
+    #[cfg(windows)]
+    overlay_win::close();
     if let Some(window) = main_window(app) {
         let _ = window.hide();
+    }
+
+    // Windows: native layered windows, so video behind the overlay stays visible. The web view
+    // overlay below stays as the fallback if they cannot be created.
+    #[cfg(windows)]
+    if start_native_overlay(app, &session_id) {
+        return;
     }
 
     for (index, display) in native::displays(app).into_iter().enumerate() {
@@ -134,6 +145,56 @@ fn start_capture(app: &AppHandle) {
             *state.session.lock().unwrap() = None;
             report_capture_problem(app, &format!("Screen capture could not be started ({error})"));
             return;
+        }
+    }
+}
+
+#[cfg(windows)]
+fn start_native_overlay(app: &AppHandle, session_id: &str) -> bool {
+    let Some(window) = main_window(app) else { return false };
+    let Ok(monitors) = window.available_monitors() else { return false };
+    let monitors: Vec<overlay_win::Monitor> = monitors
+        .iter()
+        .map(|monitor| overlay_win::Monitor {
+            left: monitor.position().x,
+            top: monitor.position().y,
+            width: monitor.size().width as i32,
+            height: monitor.size().height as i32,
+            scale: monitor.scale_factor(),
+        })
+        .collect();
+    let (handle, session_id) = (app.clone(), session_id.to_string());
+    match overlay_win::start(monitors, move |outcome| finish_native_capture(&handle, &session_id, outcome)) {
+        Ok(()) => true,
+        Err(error) => {
+            eprintln!("[Tauri] native overlay could not be created: {error}");
+            false
+        }
+    }
+}
+
+/// Runs on the overlay thread once its windows are gone, so the screen can be read right away.
+#[cfg(windows)]
+fn finish_native_capture(app: &AppHandle, session_id: &str, outcome: overlay_win::Outcome) {
+    let session = {
+        let state = app.state::<CaptureState>();
+        let mut current = state.session.lock().unwrap();
+        match current.as_ref() {
+            Some(session) if session.id == session_id => current.take(),
+            _ => None,
+        }
+    };
+    // None: a newer capture replaced this one.
+    let Some(session) = session else { return };
+    match outcome {
+        overlay_win::Outcome::Cancelled => {
+            if session.restore_main_window {
+                show_main_window(app);
+            }
+        }
+        overlay_win::Outcome::Region { left, top, width, height } => {
+            let started = std::time::Instant::now();
+            deliver_capture(app, started, native::capture_physical(left, top, width, height));
         }
     }
 }
@@ -225,17 +286,22 @@ async fn capture_region(app: AppHandle, selection: CaptureSelection) -> Result<(
     .await
     .ok()
     .flatten();
+    deliver_capture(&app, started, png);
+    Ok(())
+}
+
+/// Hands a captured image to the UI, or reports that the capture failed.
+fn deliver_capture(app: &AppHandle, started: std::time::Instant, png: Option<Vec<u8>>) {
     let Some(png) = png else {
-        report_capture_problem(&app, "Screen capture failed");
-        return Ok(());
+        report_capture_problem(app, "Screen capture failed");
+        return;
     };
 
     // The window always comes back, whether OCR7 was hidden or open, so the text can be read and edited.
-    show_main_window(&app);
+    show_main_window(app);
     let data_url = format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(&png));
     let _ = app.emit_to("main", "capture:complete", data_url);
     println!("[Tauri] capture finished in {} ms ({} bytes)", started.elapsed().as_millis(), png.len());
-    Ok(())
 }
 
 /// Maps the Tesseract language string the UI uses ("vie+eng") to Vision identifiers.

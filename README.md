@@ -105,7 +105,9 @@ response. Requests are limited to a 20 MB image, a 10 MB response and 60 seconds
 ## Development
 
 OCR7 is a [Tauri](https://tauri.app) app. The interface is React and TypeScript; the core is Rust,
-with Swift for screen capture and Apple Vision on macOS. The interface talks to the core only through
+with Swift for screen capture and Apple Vision on macOS. On Windows the region selection is drawn by
+native layered windows (`src-tauri/src/overlay_win.rs`) rather than a web view, because a transparent
+web view blacks out GPU-rendered video behind it. The interface talks to the core only through
 `src/platform/tauriBridge.ts`, and the core checks every request again and keeps API keys away from
 the interface.
 

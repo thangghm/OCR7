@@ -269,6 +269,12 @@ mod other {
         super::gdi::capture_png(left, top, width, height)
     }
 
+    /// PNG bytes of a rectangle in physical pixels of the virtual desktop.
+    #[cfg(windows)]
+    pub fn capture_physical(left: i32, top: i32, width: i32, height: i32) -> Option<Vec<u8>> {
+        super::gdi::capture_png(left, top, width, height)
+    }
+
     #[cfg(not(windows))]
     pub fn capture_region(_app: &tauri::AppHandle, _display_id: u32, _x: f64, _y: f64, _width: f64, _height: f64) -> Option<Vec<u8>> {
         None
