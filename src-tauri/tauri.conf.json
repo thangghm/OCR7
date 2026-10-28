@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "OCR7",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "identifier": "com.ocr7.desktop",
   "build": {
     "beforeDevCommand": "npm run tauri:vite",

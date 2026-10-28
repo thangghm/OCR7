@@ -8,7 +8,7 @@ Copy text from anywhere on the screen.
 
 **English** · [Tiếng Việt](README.vi.md)
 
-[![Version](https://img.shields.io/badge/version-2.0.0-0ea5e9?style=flat-square)](https://github.com/thangghm/OCR7/releases/latest)
+[![Version](https://img.shields.io/badge/version-2.0.1-0ea5e9?style=flat-square)](https://github.com/thangghm/OCR7/releases/latest)
 ![Platform](https://img.shields.io/badge/Windows_x64_%7C_macOS_arm64-555?style=flat-square)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 
@@ -37,21 +37,21 @@ Download the installer for your system from the
 
 | System | File |
 | --- | --- |
-| Windows 10 or 11, 64-bit | `OCR7_2.0.0_x64-setup.exe` |
-| macOS 14 or later, Apple Silicon | `OCR7_2.0.0_aarch64.dmg` |
+| Windows 10 or 11, 64-bit | `OCR7_2.0.1_x64-setup.exe` |
+| macOS 14 or later, Apple Silicon | `OCR7_2.0.1_aarch64.dmg` |
 
 OCR7 is not code-signed, so Windows and macOS warn about it the first time it runs. The steps below
 are needed once.
 
 ### Windows
 
-1. Run `OCR7_2.0.0_x64-setup.exe`.
+1. Run `OCR7_2.0.1_x64-setup.exe`.
 2. If SmartScreen shows **Windows protected your PC**, choose **More info**, then **Run anyway**.
 3. The installer installs OCR7 for the current user and adds it to the Start menu.
 
 ### macOS
 
-1. Open `OCR7_2.0.0_aarch64.dmg` and drag **OCR7** to **Applications**.
+1. Open `OCR7_2.0.1_aarch64.dmg` and drag **OCR7** to **Applications**.
 2. Open OCR7. macOS blocks it because it is not from an identified developer.
 3. Open **System Settings → Privacy & Security**, scroll to the message about OCR7 and choose
    **Open Anyway**. Alternatively, run:

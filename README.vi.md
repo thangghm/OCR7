@@ -8,7 +8,7 @@ Sao chép chữ từ bất kỳ đâu trên màn hình.
 
 [English](README.md) · **Tiếng Việt**
 
-[![Phiên bản](https://img.shields.io/badge/version-2.0.0-0ea5e9?style=flat-square)](https://github.com/thangghm/OCR7/releases/latest)
+[![Phiên bản](https://img.shields.io/badge/version-2.0.1-0ea5e9?style=flat-square)](https://github.com/thangghm/OCR7/releases/latest)
 ![Nền tảng](https://img.shields.io/badge/Windows_x64_%7C_macOS_arm64-555?style=flat-square)
 [![Giấy phép](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 
@@ -37,21 +37,21 @@ Tải bộ cài cho hệ điều hành của bạn ở
 
 | Hệ điều hành | Tệp |
 | --- | --- |
-| Windows 10 hoặc 11, 64-bit | `OCR7_2.0.0_x64-setup.exe` |
-| macOS 14 trở lên, Apple Silicon | `OCR7_2.0.0_aarch64.dmg` |
+| Windows 10 hoặc 11, 64-bit | `OCR7_2.0.1_x64-setup.exe` |
+| macOS 14 trở lên, Apple Silicon | `OCR7_2.0.1_aarch64.dmg` |
 
 OCR7 không được ký số, nên Windows và macOS sẽ cảnh báo ở lần chạy đầu. Các bước dưới đây chỉ cần làm
 một lần.
 
 ### Windows
 
-1. Chạy `OCR7_2.0.0_x64-setup.exe`.
+1. Chạy `OCR7_2.0.1_x64-setup.exe`.
 2. Nếu SmartScreen hiện **Windows protected your PC**, chọn **More info**, rồi **Run anyway**.
 3. Bộ cài cài OCR7 cho người dùng hiện tại và thêm vào Start menu.
 
 ### macOS
 
-1. Mở `OCR7_2.0.0_aarch64.dmg` và kéo **OCR7** vào **Applications**.
+1. Mở `OCR7_2.0.1_aarch64.dmg` và kéo **OCR7** vào **Applications**.
 2. Mở OCR7. macOS sẽ chặn vì ứng dụng không đến từ nhà phát triển được xác minh.
 3. Mở **System Settings → Privacy & Security**, kéo xuống dòng thông báo về OCR7 và chọn
    **Open Anyway**. Hoặc chạy lệnh:
